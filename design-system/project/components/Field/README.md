@@ -3,6 +3,7 @@
 输入框：大字号、粗边框，一次只填一项。
 
 - `<label class="dc-field">`：`dc-field-label`（图标 + 字段名，“存款金额”）、`dc-input-wrap`（64px 高，含 `dc-input` 和单位 `dc-input-unit`）、`dc-field-hint`。
+- 不让浏览器填旧值：除了登录、改密码的账号和密码框，所有输入框都加 `autocomplete="off"`（金额、张数、数量、取件码、原因、搜索框都是）。张数和备用金的默认值只来自页面自己的规则（如上班卡取上次实点），不来自浏览器记住的输入。
 - 金额输入用 `inputmode="numeric"`，数字 24px 加粗、等宽；单位 HTB 写在框内右侧。
 - 聚焦：边框变 `dolphin-deep` 并出现 `focus-ring`。
 - 出错加 `is-error`：边框和提示变 `danger`，提示前放 `warning` 图标，先说原因、再说怎么改（“超出可用余额 1,280 HTB，请重新输入”），不说“输入非法”“格式错误”。

@@ -1489,6 +1489,9 @@ span.dc-week-btn { cursor: default; }
 .dc-drop small { display: block; font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
 .dc-drop.is-over { border-color: var(--dolphin); background: var(--cloud-100); }
 .dc-file-name { display: block; overflow-wrap: anywhere; font-weight: 600; }
+.dc-field-count { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dc-transfer-text { margin: 0; padding: var(--space-4); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 16px/26px var(--font-sans); color: var(--ink); background: var(--surface-raised); border: 2px solid var(--line); border-radius: var(--radius-md); }
+.dc-transfer-text:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dc-list-item .dc-progress-track { height: 8px; margin-top: var(--space-2); }
 .dc-pickup { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; }
 .dc-pickup-code { display: flex; gap: var(--space-2); margin: 0; font: 800 64px/1 var(--font-sans); font-variant-numeric: tabular-nums; }
