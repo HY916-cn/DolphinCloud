@@ -1411,7 +1411,7 @@ span.dc-week-btn { cursor: default; }
 .dc-pb-fields .dc-gauge.is-sm { vertical-align: top; }
 
 /* 公开页面：利率看板（/board）。整屏是一个尺寸容器，16:9 的舞台随它等比缩放；字号以 --u（舞台宽度的 1%）计。
-   便当盒式拼块：活期（大数字）、贷款（2×2）、定期（5 行）、指数、理财，宽高各不相同；每块一个两字标题，后面一个时间标签 */
+   横屏轮播三页：存款（活期、定期）、贷款、理财，一页一类；竖屏排成一列，自动滚动 */
 .dc-board { box-sizing: border-box; display: grid; place-items: center; height: 100vh; height: 100dvh; overflow-y: auto; background: var(--surface); color: var(--ink); container: board / size; }
 .dc-board-stage { container-type: inline-size; box-sizing: border-box; width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; --u: 1cqw; }
 .dc-board-body { box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: calc(2 * var(--u)); height: 100%; padding: calc(2.4 * var(--u)) calc(2.8 * var(--u)); }
@@ -1421,53 +1421,63 @@ span.dc-week-btn { cursor: default; }
 .dc-board-status { font: 600 max(14px, calc(1.5 * var(--u)))/1.3 var(--font-sans); color: var(--ink-muted); }
 .dc-board-status.is-danger { color: var(--danger); }
 .dc-board-status .dc-icon, .dc-clock-foot .dc-icon { display: inline-block; width: 1.3em; height: 1.3em; margin-right: 0.3em; vertical-align: -0.25em; color: inherit; }
-/* 三列 3.8 : 3.4 : 4.8（定期一行“24 周 3.25%”要放得下）：左列上活期（第一行略高，托住最大的数字）、下贷款，中列定期，右列理财占满三行 */
-.dc-board-grid { display: grid; grid-template-columns: 3.8fr 3.4fr 4.8fr; grid-template-rows: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr)); grid-template-areas: "current term wealth" "loan term wealth" "loan term wealth"; gap: calc(1.6 * var(--u)); min-height: 0; }
-/* 信用分暂停：贷款只有一个数，左列活期、贷款各占一半 */
-.dc-board-grid.is-flat-loan { grid-template-rows: repeat(2, minmax(0, 1fr)); grid-template-areas: "current term wealth" "loan term wealth"; }
-.dc-board-panel { box-sizing: border-box; display: flex; flex-direction: column; gap: calc(1.2 * var(--u)); min-width: 0; min-height: 0; margin: 0; padding: calc(2 * var(--u)) calc(2.2 * var(--u)); background: var(--surface-raised); border: 2px solid var(--line); border-radius: calc(1.8 * var(--u)); box-shadow: var(--shadow-card); }
-.dc-board-panel.is-current { grid-area: current; background: var(--cloud-100); }
-.dc-board-panel.is-loan { grid-area: loan; }
-.dc-board-panel.is-term { grid-area: term; }
-.dc-board-panel.is-wealth { grid-area: wealth; }
-.dc-board-panel h2 { display: flex; align-items: center; gap: calc(1 * var(--u)); margin: 0; font: 800 calc(2.6 * var(--u))/1.2 var(--font-sans); letter-spacing: 0.02em; }
+/* 页头下面是轮播区：三页叠在同一格，当前页 is-active；换页时淡入并略微右移 */
+.dc-board-slides { display: grid; min-height: 0; }
+.dc-board-slide { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(2 * var(--u)); min-width: 0; min-height: 0; opacity: 0; visibility: hidden; transform: translateX(calc(2 * var(--u))); transition: opacity var(--motion-count) var(--ease-out), transform var(--motion-count) var(--ease-out), visibility 0s linear var(--motion-count); }
+.dc-board-slide.is-active { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+/* 存款一页：左边活期（一个大数字，居中），右边定期五行 */
+.dc-board-slide.is-savings { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+@media (prefers-reduced-motion: reduce) { .dc-board-slide { transform: none; transition: none; } }
+/* 页签：在页头标题后面，写三页的名称，当前一页实心；点了切到那一页 */
+.dc-board-pager { display: flex; gap: calc(0.8 * var(--u)); }
+.dc-board-pager button { min-height: 44px; padding: calc(0.3 * var(--u)) calc(1.4 * var(--u)); background: var(--surface-raised); border: 2px solid var(--line-strong); border-radius: var(--radius-pill); color: var(--ink-muted); font: 800 calc(1.9 * var(--u))/1.2 var(--font-sans); letter-spacing: 0.02em; cursor: pointer; transition: background-color var(--motion-quick), color var(--motion-quick), border-color var(--motion-quick); }
+.dc-board-pager button[aria-current="true"] { background: var(--dolphin); border-color: var(--dolphin); color: var(--on-dolphin); }
+.dc-board-pager button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dc-board-panel { box-sizing: border-box; display: flex; flex-direction: column; gap: calc(1.6 * var(--u)); min-width: 0; min-height: 0; margin: 0; padding: calc(2.6 * var(--u)) calc(3.2 * var(--u)); background: var(--surface-raised); border: 2px solid var(--line); border-radius: calc(1.8 * var(--u)); box-shadow: var(--shadow-card); }
+.dc-board-panel.is-current { background: var(--cloud-100); }
+.dc-board-panel h2 { display: flex; align-items: center; gap: calc(1 * var(--u)); margin: 0; font: 800 calc(3.2 * var(--u))/1.2 var(--font-sans); letter-spacing: 0.02em; }
 /* 时间标签：页面标题后的“实时”，每块标题后的“本周”“今天”，同一个样子 */
-.dc-board-when { padding: calc(0.2 * var(--u)) calc(0.9 * var(--u)); border-radius: var(--radius-pill); background: var(--cloud-100); font: 700 calc(1.6 * var(--u))/1.3 var(--font-sans); letter-spacing: 0; color: var(--dolphin-deep); }
+.dc-board-when { padding: calc(0.2 * var(--u)) calc(0.9 * var(--u)); border-radius: var(--radius-pill); background: var(--cloud-100); font: 700 calc(1.8 * var(--u))/1.3 var(--font-sans); letter-spacing: 0; color: var(--dolphin-deep); }
+.dc-board-head .dc-board-when { font-size: calc(1.6 * var(--u)); }
 .dc-board-panel.is-current .dc-board-when { background: var(--surface-raised); }
-.dc-board-hero { margin: auto 0 0; white-space: nowrap; font: 800 calc(6.4 * var(--u))/1 var(--font-sans); font-variant-numeric: tabular-nums; }
+/* 一块只有一个数（活期；信用分暂停时的贷款）：数字在块里上下左右居中 */
+.dc-board-hero { margin: auto; white-space: nowrap; font: 800 calc(13 * var(--u))/1 var(--font-sans); font-variant-numeric: tabular-nums; }
 .dc-board-hero small { margin-left: 0.06em; font-size: 0.45em; color: var(--ink-muted); }
-.dc-board-list { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: calc(0.8 * var(--u)); margin: 0; font-variant-numeric: tabular-nums; }
-.dc-board-list div { display: flex; align-items: baseline; justify-content: space-between; gap: calc(1 * var(--u)); }
-.dc-board-list dt { white-space: nowrap; font: 700 calc(2.4 * var(--u))/1.15 var(--font-sans); color: var(--ink-muted); }
+.dc-board-list { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: calc(1 * var(--u)); margin: 0; font-variant-numeric: tabular-nums; }
+.dc-board-list div { display: flex; align-items: baseline; justify-content: space-between; gap: calc(1.6 * var(--u)); }
+.dc-board-list dt { white-space: nowrap; font: 700 calc(3.2 * var(--u))/1.15 var(--font-sans); color: var(--ink-muted); }
 .dc-board-list dt small { margin-left: 0.15em; font-size: 0.7em; }
-.dc-board-list dd { margin: 0; white-space: nowrap; font: 800 calc(4.6 * var(--u))/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.dc-board-list dd { margin: 0; white-space: nowrap; font: 800 calc(5.6 * var(--u))/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
 .dc-board-list dd small { margin-left: 0.08em; font-size: 0.5em; color: var(--ink-muted); }
-/* 贷款四个分数排成 2×2，名称在上、数字在下 */
-.dc-board-list.is-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: space-around; }
-.dc-board-list.is-grid div { flex-direction: column; align-items: flex-start; gap: calc(0.2 * var(--u)); }
-.dc-board-wait { display: grid; place-items: center; grid-column: 1 / -1; grid-row: 1 / -1; margin: 0; font: 700 calc(3 * var(--u))/1.3 var(--font-sans); color: var(--ink-muted); }
-/* 大数字下的一行小字（贷款块：信用分暂停时的计法） */
-.dc-board-note { margin: 0; font: 700 calc(1.5 * var(--u))/1.3 var(--font-sans); color: var(--ink-muted); }
-/* 活期暂停计息：大数字的位置写“暂停计息”，字号同列表数字 */
-.dc-board-hero.is-paused { font-size: calc(4.6 * var(--u)); line-height: 1.1; color: var(--ink-muted); }
-/* 理财：名称下一行小字写日期或“休市”，名称和数字上下居中；一行放不下时数字换到下一行靠右 */
-.dc-board-list dt small.dc-board-day { display: block; margin: calc(0.2 * var(--u)) 0 0; font: 700 calc(1.5 * var(--u))/1.2 var(--font-sans); }
-.dc-board-panel.is-wealth .dc-board-list div { flex-wrap: wrap; align-items: center; column-gap: calc(1 * var(--u)); row-gap: 0; }
-.dc-board-panel.is-wealth .dc-board-list dd { margin-left: auto; }
+/* 贷款四个分数排成 2×2，名称在上、数字在下，数字更大 */
+.dc-board-list.is-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: space-around; column-gap: calc(6 * var(--u)); }
+.dc-board-list.is-grid div { flex-direction: column; align-items: flex-start; gap: calc(0.4 * var(--u)); }
+.dc-board-list.is-grid dd { font-size: calc(8 * var(--u)); }
+/* 理财六个品种排成两列三行 */
+.dc-board-list.is-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(3, auto); align-content: space-around; column-gap: calc(6 * var(--u)); }
+.dc-board-wait { display: grid; place-items: center; grid-area: 1 / 1; margin: 0; font: 700 calc(3 * var(--u))/1.3 var(--font-sans); color: var(--ink-muted); }
+/* 理财：名称下一行小字写日期或“休市”，名称和数字上下居中 */
+.dc-board-list dt small.dc-board-day { display: block; margin: calc(0.2 * var(--u)) 0 0; font: 700 calc(1.8 * var(--u))/1.2 var(--font-sans); }
+.dc-board-panel.is-wealth .dc-board-list div { align-items: center; }
 /* 第一次读取前的占位：名称、数字各一条，比真实内容略短；块窄时跟着缩短，不出块 */
 .dc-board .dc-skeleton { width: 2.2em; max-width: 100%; height: 0.9em; }
 .dc-board-list dt .dc-skeleton { width: 2em; }
 .dc-board-panel.is-current .dc-skeleton { background: var(--surface-raised); }
 .dc-board-list dt, .dc-board-list dd { min-width: 0; }
-/* 竖屏或很窄的窗口：拼块排成一列，字号按窄屏放大，可以上下滚动 */
+/* 竖屏或很窄的窗口：不轮播，三页的块排成一列，没有页签，字号按窄屏放大，可以上下滚动 */
 @container board (max-aspect-ratio: 1 / 1) {
   .dc-board-stage { align-self: start; width: 100cqw; aspect-ratio: auto; --u: 3cqw; }
-  .dc-board-grid, .dc-board-grid.is-flat-loan { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: none; }
+  .dc-board-slides { display: flex; flex-direction: column; gap: calc(2 * var(--u)); }
+  .dc-board-slide, .dc-board-slide.is-savings { grid-template-columns: minmax(0, 1fr); opacity: 1; visibility: visible; transform: none; transition: none; }
+  .dc-board-pager { display: none; }
+  .dc-board-hero { margin: calc(1 * var(--u)) 0 0; font-size: calc(9 * var(--u)); }
+  .dc-board-list dt { font-size: calc(2.4 * var(--u)); }
+  .dc-board-list dd, .dc-board-list.is-grid dd { font-size: calc(4.6 * var(--u)); }
+  .dc-board-list.is-grid, .dc-board-list.is-cols { display: flex; flex-direction: column; }
+  .dc-board-list.is-grid div { flex-direction: row; align-items: baseline; justify-content: space-between; }
   /* 竖屏的理财：名称一行，数字在下一行靠右，六行一样高 */
   .dc-board-panel.is-wealth .dc-board-list div { flex-direction: column; align-items: stretch; gap: 0; }
-  .dc-board-panel[class*="is-"] { grid-area: auto; }
-  .dc-board-list.is-grid { grid-template-columns: minmax(0, 1fr); }
-  .dc-board-list.is-grid div { flex-direction: row; align-items: baseline; justify-content: space-between; }
+  .dc-board-panel.is-wealth .dc-board-list dd { margin-left: auto; }
   .dc-board-head img { display: none; }
   .dc-board-title { flex-basis: 100%; font-size: calc(2.4 * var(--u)); }
 }
