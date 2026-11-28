@@ -114,7 +114,7 @@ function Handle({ a, handles, onDone }: { a: Alert; handles: boolean; onDone: ()
       <label className={`dc-field ${missing && !note.trim() ? 'is-error' : ''}`}>
         <span className="dc-field-label"><Icon name="help" />说明</span>
         <span className="dc-input-wrap dc-input-area">
-          <textarea className="dc-input" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea autoComplete="off" className="dc-input" rows={3} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </span>
         <span className="dc-field-hint">
           {missing && !note.trim() ? <><Icon name="warning" />请写明终止的原因</> : '已查看可以不写；终止时写清原因'}

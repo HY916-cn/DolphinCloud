@@ -40,7 +40,7 @@ export default function Today() {
         <section className="dc-stack dc-enter" aria-label="今天我办理的业务">
           <label className="dc-search">
             <Icon name="query" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="输入姓名、学号或交易号" aria-label="查找业务" />
+            <input autoComplete="off" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="输入姓名、学号或交易号" aria-label="查找业务" />
           </label>
           {day.error ? <Notice tone="danger" title="暂时无法读取今日业务">请检查网络后刷新页面。</Notice>
             : !day.data ? <ListLoading rows={3} label="正在加载今日业务" />

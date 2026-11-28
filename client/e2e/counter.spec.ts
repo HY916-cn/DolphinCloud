@@ -25,6 +25,10 @@ test('one visit: deposit, then an exchange from the account, then back to the se
   await expect(page).toHaveURL(/\/counter$/);
   await findStudent(page, 'zxm', '张小明');
   await expect(page.locator('.dc-person')).toContainText('108');
+  // The face-value boxes offer no earlier counts.
+  const faces = page.locator('.dc-qty-input');
+  expect(await faces.count()).toBeGreaterThan(0);
+  expect(await faces.evaluateAll((els) => els.map((e) => e.getAttribute('autocomplete')))).toEqual(Array(await faces.count()).fill('off'));
   await page.getByLabel('增加一张 10 元').click();
   await page.getByLabel('增加一张 10 元').click();
   await page.getByLabel('增加一张 2 元').click();

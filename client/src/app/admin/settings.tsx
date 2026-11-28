@@ -60,7 +60,7 @@ function CreditGroup({ curve, problems, onCurve, rules, onRule }: {
       <span className="dc-field-label"><Icon name="gauge" />{label}</span>
       <span className="dc-input-wrap">
         <span className="dc-input-unit">×</span>
-        <input className="dc-input" inputMode="decimal" aria-label={label} value={curve[key]}
+        <input autoComplete="off" className="dc-input" inputMode="decimal" aria-label={label} value={curve[key]}
           onChange={(e) => onCurve(key, e.target.value.replace(/[^\d.]/g, '').slice(0, 7))} />
       </span>
       {problems[key] && <span className="dc-field-hint"><Icon name="warning" />{problems[key]}</span>}
@@ -142,7 +142,7 @@ function SalaryGroup({ draft, onChange }: { draft: RatesDraft; onChange: (role: 
       <label className={`dc-field ${wrong ? 'is-error' : ''}`}>
         {label && <span className="dc-field-label"><Icon name="coin" />{label}</span>}
         <span className="dc-input-wrap">
-          <input className="dc-input" inputMode="numeric" aria-label={`${ROLES[role]}${SHIFTS[shift]}工资`} value={draft[role][shift]}
+          <input autoComplete="off" className="dc-input" inputMode="numeric" aria-label={`${ROLES[role]}${SHIFTS[shift]}工资`} value={draft[role][shift]}
             onChange={(e) => onChange(role, shift, e.target.value.replace(/\D/g, '').slice(0, 5))} />
           <span className="dc-input-unit">HTB</span>
         </span>
@@ -181,7 +181,7 @@ function Percent({ label, name = label, value, onChange, error }: { label: strin
     <label className={`dc-field ${error ? 'is-error' : ''}`}>
       <span className="dc-field-label"><Icon name="rate" />{label}</span>
       <span className="dc-input-wrap">
-        <input className="dc-input" inputMode="decimal" aria-label={name} value={value}
+        <input autoComplete="off" className="dc-input" inputMode="decimal" aria-label={name} value={value}
           onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, '').slice(0, 6))} />
         <span className="dc-input-unit">%</span>
       </span>
@@ -233,7 +233,7 @@ function WealthGroup({ draft, problems, onChange }: { draft: WealthDraft; proble
       <label className={`dc-field ${error ? 'is-error' : ''}`}>
         {label && <span className="dc-field-label"><Icon name="invest" />{label}</span>}
         <span className="dc-input-wrap">
-          <input className="dc-input" inputMode="decimal" size={label ? undefined : 5} aria-label={`${p.name}${k === 'multiplier' ? '倍率' : '基准加成'}`} value={p[k]}
+          <input autoComplete="off" className="dc-input" inputMode="decimal" size={label ? undefined : 5} aria-label={`${p.name}${k === 'multiplier' ? '倍率' : '基准加成'}`} value={p[k]}
             onChange={(e) => set(i, k, e.target.value.replace(k === 'multiplier' ? /[^\d.]/g : /[^\d.\-−]/g, '').slice(0, 8))} />
           <span className="dc-input-unit">{k === 'multiplier' ? '×' : '%'}</span>
         </span>

@@ -214,7 +214,7 @@ function EntryForm({ original }: { original?: LedgerRow }) {
           <label className="dc-field">
             <span className="dc-field-label"><Icon name="withdraw" />取款金额</span>
             <span className="dc-input-wrap">
-              <input className="dc-input" inputMode="numeric" value={withdrawText} placeholder="请输入金额"
+              <input autoComplete="off" className="dc-input" inputMode="numeric" value={withdrawText} placeholder="请输入金额"
                 onChange={(e) => setWithdrawText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <span className="dc-input-unit">HTB</span>
             </span>
@@ -258,7 +258,7 @@ function EntryForm({ original }: { original?: LedgerRow }) {
           <label className="dc-field">
             <span className="dc-field-label"><Icon name="transfer" />调账金额</span>
             <span className="dc-input-wrap">
-              <input className="dc-input" inputMode="numeric" value={adjustText} placeholder="请输入金额"
+              <input autoComplete="off" className="dc-input" inputMode="numeric" value={adjustText} placeholder="请输入金额"
                 onChange={(e) => setAdjustText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <span className="dc-input-unit">HTB</span>
             </span>
@@ -282,7 +282,7 @@ function EntryForm({ original }: { original?: LedgerRow }) {
             <label className="dc-field">
               <span className="dc-field-label"><Icon name="help" />说明</span>
               <span className="dc-input-wrap">
-                <input className="dc-input" value={other} maxLength={60} placeholder="写清楚编辑的原因" onChange={(e) => setOther(e.target.value)} />
+                <input autoComplete="off" className="dc-input" value={other} maxLength={60} placeholder="写清楚编辑的原因" onChange={(e) => setOther(e.target.value)} />
               </span>
             </label>
           )}
@@ -291,7 +291,7 @@ function EntryForm({ original }: { original?: LedgerRow }) {
         <label className="dc-field">
           <span className="dc-field-label"><Icon name="help" />原因</span>
           <span className="dc-input-wrap dc-input-area">
-            <textarea className="dc-input" rows={3} maxLength={REASON_MAX} value={reason} placeholder="写清为什么补录，例如：系统故障，当天未记"
+            <textarea autoComplete="off" className="dc-input" rows={3} maxLength={REASON_MAX} value={reason} placeholder="写清为什么补录，例如：系统故障，当天未记"
               onChange={(e) => setReason(e.target.value)} />
           </span>
           <span className="dc-field-hint">必填，最多 {REASON_MAX} 字</span>

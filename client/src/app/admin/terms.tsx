@@ -137,7 +137,7 @@ function TermSheet({ term, onClose, onSaved }: { term: Term | null; onClose: () 
         {notice && <Notice tone="danger" title={notice.title}>{notice.text}</Notice>}
         <label className={`dc-field ${errorOf('name') ? 'is-error' : ''}`}>
           <span className="dc-field-label"><Icon name="passbook" />名称</span>
-          <span className="dc-input-wrap"><input className="dc-input" value={name} placeholder="例如 2026 学年第一学期" onChange={(e) => setName(e.target.value)} /></span>
+          <span className="dc-input-wrap"><input autoComplete="off" className="dc-input" value={name} placeholder="例如 2026 学年第一学期" onChange={(e) => setName(e.target.value)} /></span>
           {errorOf('name') && <span className="dc-field-hint"><Icon name="warning" />{errorOf('name')}</span>}
         </label>
         <DatePicker label="开始日" value={starts} error={errorOf('starts_on')}

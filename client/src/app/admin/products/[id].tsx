@@ -161,21 +161,21 @@ function ProductForm({ product, savedBefore = false }: { product: Product | null
     <form className="dc-card dc-stack" onSubmit={save} noValidate aria-label="商品信息">
       <h2 className="heading">商品信息</h2>
       <Field icon="exchange" label="商品名称" error={nameProblem}>
-        <input className="dc-input" value={name} maxLength={40} placeholder="例如 海豚书签" onChange={(e) => setName(e.target.value)} />
+        <input autoComplete="off" className="dc-input" value={name} maxLength={40} placeholder="例如 海豚书签" onChange={(e) => setName(e.target.value)} />
       </Field>
       <Field icon="coin" label="价格" error={priceProblem} hint="1～1,000,000 HTB">
-        <input className="dc-input" inputMode="numeric" value={price} placeholder="请输入价格" onChange={(e) => setPrice(digits(e.target.value, 7))} />
+        <input autoComplete="off" className="dc-input" inputMode="numeric" value={price} placeholder="请输入价格" onChange={(e) => setPrice(digits(e.target.value, 7))} />
         <span className="dc-input-unit">HTB</span>
       </Field>
       <Field icon="savings" label="成本" hint="选填">
-        <input className="dc-input" inputMode="numeric" value={cost} placeholder="选填" onChange={(e) => setCost(digits(e.target.value))} />
+        <input autoComplete="off" className="dc-input" inputMode="numeric" value={cost} placeholder="选填" onChange={(e) => setCost(digits(e.target.value))} />
         <span className="dc-input-unit">HTB</span>
       </Field>
       <Field icon="passbook" label="分类" hint="选填，柜台按分类排列商品">
-        <input className="dc-input" value={category} maxLength={20} placeholder="例如 文具" onChange={(e) => setCategory(e.target.value)} />
+        <input autoComplete="off" className="dc-input" value={category} maxLength={20} placeholder="例如 文具" onChange={(e) => setCategory(e.target.value)} />
       </Field>
       <Field icon="inbox" label="安全库存" hint="库存不多于这个数时，总览提示入库">
-        <input className="dc-input" inputMode="numeric" value={safety} placeholder="5" onChange={(e) => setSafety(digits(e.target.value))} />
+        <input autoComplete="off" className="dc-input" inputMode="numeric" value={safety} placeholder="5" onChange={(e) => setSafety(digits(e.target.value))} />
         <span className="dc-input-unit">件</span>
       </Field>
       <div className="dc-field">

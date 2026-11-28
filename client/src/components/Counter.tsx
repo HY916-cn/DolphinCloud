@@ -46,7 +46,7 @@ export function CashCounter({ faces, counts, onChange, kind, sum, diff, what = '
               <button className="dc-qty-btn" type="button" aria-label={`减少一张 ${face} 元`} disabled={n <= range.min} onClick={() => set(face, n - 1)}>
                 <Icon name="minus" />
               </button>
-              <input className="dc-qty-input" inputMode="numeric" aria-label={`${face} 元${what}`} value={formatNet(n).replace(/,/g, '')}
+              <input autoComplete="off" className="dc-qty-input" inputMode="numeric" aria-label={`${face} 元${what}`} value={formatNet(n).replace(/,/g, '')}
                 onFocus={(e) => e.target.select()} onChange={(e) => set(face, typed(e.target.value))} />
               <button className="dc-qty-btn" type="button" aria-label={`增加一张 ${face} 元`} onClick={() => set(face, n + 1)}>
                 <Icon name="plus" />

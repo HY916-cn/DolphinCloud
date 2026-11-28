@@ -97,7 +97,7 @@ export function CashReason({ value, onChange, hint }: { value: string; onChange:
     <label className="dc-field">
       <span className="dc-field-label"><Icon name="help" />原因</span>
       <span className="dc-input-wrap dc-input-area">
-        <textarea className="dc-input" rows={2} maxLength={100} value={value} onChange={(e) => onChange(e.target.value)} />
+        <textarea autoComplete="off" className="dc-input" rows={2} maxLength={100} value={value} onChange={(e) => onChange(e.target.value)} />
       </span>
       <span className="dc-field-hint">{hint}</span>
     </label>

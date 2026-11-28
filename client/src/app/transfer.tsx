@@ -416,7 +416,8 @@ function Receive({ initial }: { initial: string }) {
           <fieldset key={problem?.n} className={`dc-code ${problem ? 'is-error' : ''}`} aria-label="取件码" disabled={locked}>
             {digits.map((d, i) => (
               <input key={i} ref={(el) => { boxes.current[i] = el; }} inputMode="numeric" maxLength={i === 0 ? 4 : 1} value={d}
-                aria-label={`取件码第 ${i + 1} 位`} autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                aria-label={`取件码第 ${i + 1} 位`} name={`pickup-${i + 1}`}
+                autoComplete="off" autoCorrect="off" spellCheck={false} data-form-type="other"
                 onChange={(e) => type(i, e.target.value)} onPaste={(e) => { e.preventDefault(); type(i, e.clipboardData.getData('text')); }}
                 onKeyDown={(e) => back(i, e)} onFocus={(e) => e.target.select()} />
             ))}

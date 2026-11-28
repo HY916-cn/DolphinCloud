@@ -111,8 +111,8 @@ function CurrencyForm() {
       <span className="dc-field-label"><Icon name={icon} />{label}</span>
       <span className={`dc-input-wrap ${area ? 'dc-input-area' : ''}`}>
         {area
-          ? <textarea className="dc-input" rows={2} maxLength={max} value={value} onChange={(e) => { set(e.target.value); setWrong({ ...wrong, [field]: undefined }); }} />
-          : <input className="dc-input" maxLength={max} value={value} onChange={(e) => { set(e.target.value); setWrong({ ...wrong, [field]: undefined }); }} />}
+          ? <textarea autoComplete="off" className="dc-input" rows={2} maxLength={max} value={value} onChange={(e) => { set(e.target.value); setWrong({ ...wrong, [field]: undefined }); }} />
+          : <input autoComplete="off" className="dc-input" maxLength={max} value={value} onChange={(e) => { set(e.target.value); setWrong({ ...wrong, [field]: undefined }); }} />}
       </span>
       {wrong[field] && <span className="dc-field-hint"><Icon name="warning" />{wrong[field]}</span>}
     </label>

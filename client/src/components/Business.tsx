@@ -237,7 +237,7 @@ export function WithdrawPanel({ student, served, onDone, onEnd, onReverse }: Pro
           <label className={`dc-field ${problem ? 'is-error' : ''}`}>
             <span className="dc-field-label"><Icon name="withdraw" />取款金额</span>
             <span className="dc-input-wrap">
-              <input className="dc-input" inputMode="numeric" autoFocus value={text} placeholder="请输入金额"
+              <input autoComplete="off" className="dc-input" inputMode="numeric" autoFocus value={text} placeholder="请输入金额"
                 onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <span className="dc-input-unit">HTB</span>
             </span>
@@ -362,7 +362,7 @@ export function TermPanel({ student, served, onDone, onEnd, onReverse }: Props) 
                 <label className={`dc-field ${hint.error ? 'is-error' : ''}`}>
                   <span className="dc-field-label"><Icon name="savings" />定期金额</span>
                   <span className="dc-input-wrap">
-                    <input className="dc-input" inputMode="numeric" value={text} placeholder="请输入金额"
+                    <input autoComplete="off" className="dc-input" inputMode="numeric" value={text} placeholder="请输入金额"
                       onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
                     <span className="dc-input-unit">HTB</span>
                   </span>
@@ -526,7 +526,7 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
               <label className={`dc-field ${hint.error ? 'is-error' : ''}`}>
                 <span className="dc-field-label"><Icon name="invest" />理财金额</span>
                 <span className="dc-input-wrap">
-                  <input className="dc-input" inputMode="numeric" value={text} placeholder="请输入金额"
+                  <input autoComplete="off" className="dc-input" inputMode="numeric" value={text} placeholder="请输入金额"
                     onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
                   <span className="dc-input-unit">HTB</span>
                 </span>
@@ -724,7 +724,7 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
           <label className={`dc-field ${hint.error ? 'is-error' : ''}`}>
             <span className="dc-field-label"><Icon name="loan" />贷款金额</span>
             <span className="dc-input-wrap">
-              <input className="dc-input" inputMode="numeric" value={text} placeholder="请输入金额"
+              <input autoComplete="off" className="dc-input" inputMode="numeric" value={text} placeholder="请输入金额"
                 onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <span className="dc-input-unit">HTB</span>
             </span>
@@ -733,7 +733,7 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
           <label className="dc-field">
             <span className="dc-field-label"><Icon name="help" />用途</span>
             <span className="dc-input-wrap">
-              <input className="dc-input" value={purpose} maxLength={30} placeholder="例如：买文具" onChange={(e) => setPurpose(e.target.value)} />
+              <input autoComplete="off" className="dc-input" value={purpose} maxLength={30} placeholder="例如：买文具" onChange={(e) => setPurpose(e.target.value)} />
             </span>
             <span className="dc-field-hint">必填，最多 30 字</span>
           </label>
@@ -837,7 +837,7 @@ function LoanRepay({ loan, balance, top, student, served, onDone, onEnd, onRever
           <label className={`dc-field ${problem ? 'is-error' : ''}`}>
             <span className="dc-field-label"><Icon name="loan" />还款金额</span>
             <span className="dc-input-wrap">
-              <input className="dc-input" inputMode="numeric" value={payment === 'cash' ? String(amount) : text} readOnly={payment === 'cash'}
+              <input autoComplete="off" className="dc-input" inputMode="numeric" value={payment === 'cash' ? String(amount) : text} readOnly={payment === 'cash'}
                 placeholder="请输入金额" onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <span className="dc-input-unit">HTB</span>
             </span>
@@ -914,7 +914,7 @@ export function ProductPicker({ products, cart, onChange, edit = false }: {
                 </div>
                 <div className="dc-qty-ctrl">
                   <button className="dc-qty-btn" type="button" aria-label={`减少一件${l.name}`} onClick={() => setQty(l, l.qty - 1)}><Icon name="minus" /></button>
-                  <input className="dc-qty-input" readOnly aria-label={`${l.name}数量`} value={l.qty} />
+                  <input autoComplete="off" className="dc-qty-input" readOnly aria-label={`${l.name}数量`} value={l.qty} />
                   <button className="dc-qty-btn" type="button" aria-label={`增加一件${l.name}`} disabled={l.qty >= l.stock} onClick={() => setQty(l, l.qty + 1)}><Icon name="plus" /></button>
                 </div>
               </div>

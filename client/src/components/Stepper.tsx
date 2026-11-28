@@ -16,7 +16,7 @@ export function Stepper({ label, value, onChange, step, range, invalid }: {
   return (
     <div className={`dc-qty-ctrl ${invalid || outside(value, range) ? 'is-error' : ''}`}>
       <button className="dc-qty-btn" type="button" aria-label={`${label}减少 ${step}`} disabled={n <= min} onClick={() => to(n - step)}><Icon name="minus" /></button>
-      <input className="dc-qty-input" inputMode="numeric" aria-label={label} value={value} onChange={(e) => onChange(digits(e.target.value))} />
+      <input autoComplete="off" className="dc-qty-input" inputMode="numeric" aria-label={label} value={value} onChange={(e) => onChange(digits(e.target.value))} />
       <button className="dc-qty-btn" type="button" aria-label={`${label}增加 ${step}`} disabled={n >= max} onClick={() => to(n + step)}><Icon name="plus" /></button>
     </div>
   );

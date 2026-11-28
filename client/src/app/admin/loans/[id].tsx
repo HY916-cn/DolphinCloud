@@ -180,7 +180,7 @@ function TerminateSheets({ loan, onClose, onDone }: { loan: Detail; onClose: () 
       <label className="dc-field">
         <span className="dc-field-label"><Icon name="help" />原因</span>
         <span className="dc-input-wrap dc-input-area">
-          <textarea className="dc-input" rows={3} maxLength={100} value={reason} placeholder="写清楚终止的原因" onChange={(e) => setReason(e.target.value)} />
+          <textarea autoComplete="off" className="dc-input" rows={3} maxLength={100} value={reason} placeholder="写清楚终止的原因" onChange={(e) => setReason(e.target.value)} />
         </span>
         <span className="dc-field-hint">必填，最多 100 字</span>
       </label>

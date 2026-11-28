@@ -174,6 +174,11 @@ test('接收 with the code lists the files and downloads them under their names'
   await page.goto('/transfer');
   await page.getByRole('tab', { name: '接收' }).click();
   await expect(page.getByRole('button', { name: '取件' })).toBeDisabled();
+  // The browser offers no earlier codes: every box has autocomplete off and its own name.
+  expect(await boxes(page).evaluateAll((els) => els.map((e) => [e.getAttribute('name'), e.getAttribute('autocomplete'),
+    e.getAttribute('autocorrect'), e.getAttribute('spellcheck'), e.getAttribute('data-form-type')])))
+    .toEqual([1, 2, 3, 4].map((n) => [`pickup-${n}`, 'off', 'off', 'false', 'other']));
+  await expect(page.locator('[autocomplete="one-time-code"]')).toHaveCount(0);
   // Typing moves on box by box.
   await boxes(page).first().click();
   await page.keyboard.type(code);

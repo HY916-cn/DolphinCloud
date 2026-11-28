@@ -204,7 +204,7 @@ function AdjustSheets({ student, score, onClose, onDone }: {
         <label className="dc-field">
           <span className="dc-field-label"><Icon name="help" />原因</span>
           <span className="dc-input-wrap dc-input-area">
-            <textarea className="dc-input" rows={3} maxLength={100} value={reason} placeholder="写清楚调整的原因" onChange={(e) => setReason(e.target.value)} />
+            <textarea autoComplete="off" className="dc-input" rows={3} maxLength={100} value={reason} placeholder="写清楚调整的原因" onChange={(e) => setReason(e.target.value)} />
           </span>
           <span className="dc-field-hint">必填，最多 100 字</span>
         </label>
@@ -293,7 +293,7 @@ function SwitchSheets({ on, onClose, onDone }: { on: boolean; onClose: () => voi
       <label className="dc-field dc-sheet-body">
         <span className="dc-field-label"><Icon name="help" />原因</span>
         <span className="dc-input-wrap dc-input-area">
-          <textarea className="dc-input" rows={3} maxLength={100} value={reason} placeholder="写清楚暂停的原因" onChange={(e) => setReason(e.target.value)} />
+          <textarea autoComplete="off" className="dc-input" rows={3} maxLength={100} value={reason} placeholder="写清楚暂停的原因" onChange={(e) => setReason(e.target.value)} />
         </span>
         <span className="dc-field-hint">必填，最多 100 字</span>
       </label>

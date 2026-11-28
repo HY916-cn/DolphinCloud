@@ -251,7 +251,7 @@ function SignSheet({ cell, onClose, onDone }: { cell: Cell; onClose: () => void;
         <label className="dc-field">
           <span className="dc-field-label"><Icon name="help" />说明</span>
           <span className="dc-input-wrap dc-input-area">
-            <textarea className="dc-input" rows={2} maxLength={100} value={note} placeholder="例如：值周检查、补记柜台班次" onChange={(e) => setNote(e.target.value)} />
+            <textarea autoComplete="off" className="dc-input" rows={2} maxLength={100} value={note} placeholder="例如：值周检查、补记柜台班次" onChange={(e) => setNote(e.target.value)} />
           </span>
           <span className="dc-field-hint">必填，最多 100 字</span>
         </label>
@@ -285,7 +285,7 @@ function VoidSheet({ cell, onClose, onDone }: { cell: Cell & { row: ShiftRow }; 
         {cell.row.note && <p className="dc-top-sub">说明：{cell.row.note}</p>}
         <label className="dc-field">
           <span className="dc-field-label"><Icon name="passbook" />作废原因</span>
-          <span className="dc-input-wrap"><input className="dc-input" value={note} maxLength={100} placeholder="例如：签错了日期" onChange={(e) => setNote(e.target.value)} /></span>
+          <span className="dc-input-wrap"><input autoComplete="off" className="dc-input" value={note} maxLength={100} placeholder="例如：签错了日期" onChange={(e) => setNote(e.target.value)} /></span>
         </label>
       </div>
     </ConfirmSheet>
@@ -321,7 +321,7 @@ function ShiftSheet({ cell, names, busy, onClose, run }: {
         </div>
         <label className="dc-field">
           <span className="dc-field-label"><Icon name="passbook" />说明（可不填）</span>
-          <span className="dc-input-wrap"><input className="dc-input" value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} /></span>
+          <span className="dc-input-wrap"><input autoComplete="off" className="dc-input" value={note} maxLength={60} onChange={(e) => setNote(e.target.value)} /></span>
         </label>
       </div>
     </ConfirmSheet>

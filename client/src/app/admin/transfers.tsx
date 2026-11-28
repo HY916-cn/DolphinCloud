@@ -95,7 +95,7 @@ function DeleteSheet({ t, onClose, onDone }: { t: Pickup; onClose: () => void; o
       <label className={`dc-field ${tried && empty ? 'is-error' : ''}`}>
         <span className="dc-field-label"><Icon name="help" />原因</span>
         <span className="dc-input-wrap dc-input-area">
-          <textarea className="dc-input" rows={2} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea autoComplete="off" className="dc-input" rows={2} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} />
         </span>
         {tried && empty && <span className="dc-field-hint"><Icon name="warning" />请写明删除的原因</span>}
       </label>

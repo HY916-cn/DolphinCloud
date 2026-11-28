@@ -130,7 +130,7 @@ export default function Stock() {
                       </div>
                       <div className="dc-qty-ctrl">
                         <button className="dc-qty-btn" type="button" aria-label={`减少一件${p.name}`} disabled={!n} onClick={() => setQty(p, n - 1)}><Icon name="minus" /></button>
-                        <input className="dc-qty-input" inputMode="numeric" aria-label={`${p.name}${KIND[kind].label}数量`} value={n}
+                        <input autoComplete="off" className="dc-qty-input" inputMode="numeric" aria-label={`${p.name}${KIND[kind].label}数量`} value={n}
                           onChange={(e) => setQty(p, Number(e.target.value.replace(/\D/g, '').slice(0, 6)))} />
                         <button className="dc-qty-btn" type="button" aria-label={`增加一件${p.name}`} disabled={n >= max(p)} onClick={() => setQty(p, n + 1)}><Icon name="plus" /></button>
                       </div>
@@ -142,7 +142,7 @@ export default function Stock() {
           <label className={`dc-field ${noteProblem ? 'is-error' : ''}`}>
             <span className="dc-field-label"><Icon name="passbook" />{KIND[kind].note}</span>
             <span className="dc-input-wrap">
-              <input className="dc-input" value={note} maxLength={60} placeholder={out ? '请输入出库原因' : '选填'} onChange={(e) => setNote(e.target.value)} />
+              <input autoComplete="off" className="dc-input" value={note} maxLength={60} placeholder={out ? '请输入出库原因' : '选填'} onChange={(e) => setNote(e.target.value)} />
             </span>
             <span className="dc-field-hint">{noteProblem ? <><Icon name="warning" />{noteProblem}</> : KIND[kind].hint}</span>
           </label>

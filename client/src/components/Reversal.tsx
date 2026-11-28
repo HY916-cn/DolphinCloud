@@ -51,7 +51,7 @@ export function ReversalSheet({ txn, onClose, onDone }: {
         <label className="dc-field">
           <span className="dc-field-label"><Icon name="help" />说明</span>
           <span className="dc-input-wrap">
-            <input className="dc-input" autoFocus value={other} maxLength={60} placeholder="写清楚冲正的原因" onChange={(e) => setOther(e.target.value)} />
+            <input autoComplete="off" className="dc-input" autoFocus value={other} maxLength={60} placeholder="写清楚冲正的原因" onChange={(e) => setOther(e.target.value)} />
           </span>
         </label>
       )}

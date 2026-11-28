@@ -289,7 +289,7 @@ function EnterSheets({ start, products, now, onClose, onDone }: {
         <label className={`dc-field ${wrong ? 'is-error' : ''}`}>
           <span className="dc-field-label"><Icon name="invest" />行情涨跌</span>
           <span className="dc-input-wrap">
-            <input className="dc-input" inputMode="decimal" aria-label="行情涨跌" value={text} placeholder="例如 −0.80"
+            <input autoComplete="off" className="dc-input" inputMode="decimal" aria-label="行情涨跌" value={text} placeholder="例如 −0.80"
               onChange={(e) => setText(e.target.value.replace(/[^\d.\-−]/g, '').slice(0, 9))} />
             <span className="dc-input-unit">%</span>
           </span>
@@ -298,7 +298,7 @@ function EnterSheets({ start, products, now, onClose, onDone }: {
         <label className="dc-field">
           <span className="dc-field-label"><Icon name="passbook" />说明</span>
           <span className="dc-input-wrap dc-input-area">
-            <textarea className="dc-input" rows={2} maxLength={200} value={note} placeholder="写明数据从哪里来" onChange={(e) => setNote(e.target.value)} />
+            <textarea autoComplete="off" className="dc-input" rows={2} maxLength={200} value={note} placeholder="写明数据从哪里来" onChange={(e) => setNote(e.target.value)} />
           </span>
           <span className="dc-field-hint">必填，最多 200 字</span>
         </label>

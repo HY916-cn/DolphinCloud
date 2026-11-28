@@ -62,7 +62,7 @@ export default function NewStaff() {
         </label>
         <label className={`dc-field ${tried && !name.trim() ? 'is-error' : ''}`}>
           <span className="dc-field-label"><Icon name="teacher" />姓名</span>
-          <span className="dc-input-wrap"><input className="dc-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="如 柜员小王" /></span>
+          <span className="dc-input-wrap"><input autoComplete="off" className="dc-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="如 柜员小王" /></span>
           {tried && !name.trim() && <span className="dc-field-hint"><Icon name="warning" />请填写姓名</span>}
         </label>
         <label className="dc-field">
@@ -129,7 +129,7 @@ function Many({ roles }: { roles: Role[] }) {
       <label className={`dc-field ${problems.length ? 'is-error' : ''}`}>
         <span className="dc-field-label"><Icon name="teacher" />每行一个账号</span>
         <span className="dc-input-wrap dc-input-area">
-          <textarea className="dc-input" rows={6} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}
+          <textarea autoComplete="off" className="dc-input" rows={6} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}
             placeholder={'teller03 柜员小李\nteller04 柜员小张 柜员\nstore01 库管小陈 库管'} />
         </span>
         <span className="dc-field-hint">
