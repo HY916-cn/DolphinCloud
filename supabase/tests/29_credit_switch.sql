@@ -62,11 +62,10 @@ select is(array(select distinct rule from credit_events where rule <> 'manual' o
   'records the weekly rules, 按时还款 and 逾期');
 rollback to savepoint on_all_term;
 
--- Who turns it (§3): the bank admin alone, with a reason.
+-- Who turns it (§3): the bank admin alone; a blank reason is no reason (58 turns it off without one).
 select is(tests.err(w, 'select set_credit_enabled(false, ''期中检查'')'), 'FORBIDDEN', 'refused')
 from unnest(array[:'president', :'accountant', :'teller', :'keeper', :'ops', :'s1']::uuid[]) w;
-select is(tests.call(:'teacher', 'select set_credit_enabled(false, '' '')') ->> 'detail', '{"field": "reason"}', 'a reason is required to turn it off');
-select is(tests.call(:'teacher', 'select set_credit_enabled(null, ''期中检查'')') ->> 'detail', '{"field": "on"}', 'and on or off');
+select is(tests.call(:'teacher', 'select set_credit_enabled(null, ''期中检查'')') ->> 'detail', '{"field": "on"}', 'on or off is required');
 select is(app_private.setting('credit_enabled'), 'true', 'on from the start');
 select is(tests.turn(true), '{"enabled":true,"changed":false,"students":0}', 'turning it on while on changes nothing');
 select is((select count(*)::int from audit_log where action = 'credit.switch'), 0, 'and logs nothing');
