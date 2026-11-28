@@ -10,6 +10,8 @@
 
 - 商品变体 `dc-qty is-product`：录入商品件数（出入库、兑换已选商品、参数）时用。名称放 `dc-qty-name`（18px，可以是链接），独占一行并可折行；库存或小计 `dc-qty-sum` 排在下一行，靠左。短面额才用 `dc-qty-face`。
 
+- 只读（配钞方案，见 `CounterServicePage` 的「配钞」）：卡片结构不变，`dc-qty-ctrl` 加 `is-readonly`，里面没有加减按钮和输入框，只放 `output.dc-qty-value`：张数居中（22px 加粗、等宽）加 `small`“张”，`aria-label`“10 元 2 张”。头部 `dc-qty-sum` 写储蓄盒现有张数“盒里<b>12</b>”。外层 `dc-denoms` 加 `role="group"`、`aria-label`“配钞”。张数变化时 `dc-qty-value` 加 `dc-bump`。
+
 - 张数可能上千或为负（货币登记，每项 −100000～100000）时，`dc-denoms` 加 `is-large`：手机上每行一张面额卡，输入框放得下“−100000”。
 - 有范围的数值（参数）：输入框清空或超出范围时，`dc-qty-ctrl` 和外层 `Field` 都加 `is-error`，提示改为允许的范围（“请输入 1 到 10000”），页面的保存按钮禁用。
 

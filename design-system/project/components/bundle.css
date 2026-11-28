@@ -1576,3 +1576,24 @@ span.dc-week-btn { cursor: default; }
 
 /* 列表下面居中的“加载更多” */
 .dc-load-more { display: flex; justify-content: center; }
+
+/* Sheet — 三个按钮：主按钮独占第一行，另外两个在第二行等分（手机、平板、电脑相同） */
+.dc-sheet-actions:has(> .dc-btn:nth-child(3)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.dc-sheet-actions:has(> .dc-btn:nth-child(3)) > .dc-btn { width: 100%; min-width: 0; }
+.dc-sheet-actions:has(> .dc-btn:nth-child(3)) > .dc-btn:last-child { grid-column: 1 / -1; grid-row: 1; }
+
+/* OutputSheet — 打印弹窗：说明下面是要生成的文件，再下面是选项；按钮下面一条细线，放另一种去路 */
+.dc-output-file { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface); }
+.dc-output-file .dc-icon { flex: none; width: 40px; height: 40px; color: var(--dolphin); }
+.dc-output-file span { display: flex; flex-direction: column; min-width: 0; }
+.dc-output-file b { font: 700 16px/24px var(--font-sans); overflow-wrap: anywhere; }
+.dc-output-file small { font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
+.dc-output-options { display: flex; flex-direction: column; gap: var(--space-1); }
+.dc-output-options .dc-check { padding-block: var(--space-1); }
+.dc-output-more { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+
+/* QtyStepper — 只读：配钞方案，没有加减按钮，张数居中；头部写储蓄盒现有张数 */
+.dc-qty-ctrl.is-readonly { grid-template-columns: minmax(0, 1fr); place-items: center; background: var(--surface-raised); }
+.dc-qty-value { font: 800 22px/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--ink); }
+.dc-qty-value small { margin-left: 4px; font: 600 16px/1 var(--font-sans); color: var(--ink-muted); }
+.dc-qty.is-filled .dc-qty-value { color: var(--qty-ink); }
