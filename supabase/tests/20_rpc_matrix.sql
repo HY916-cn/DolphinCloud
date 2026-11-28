@@ -52,7 +52,7 @@ insert into tests.matrix values
   -- 公开页面, signed in or not (PHASE-2.md §16.4)
   ('server_time()', 'select server_time()', '{anon,*}'),
   ('public_rates()', 'select public_rates()', '{anon,*}'),
-  ('create_transfer(jsonb)', 'select create_transfer(''[]'')', '{anon,*}'),
+  ('create_transfer(jsonb,text)', 'select create_transfer(''[]'')', '{anon,*}'),
   ('finish_transfer(uuid)', 'select finish_transfer(gen_random_uuid())', '{anon,*}'),
   ('open_transfer(text)', 'select open_transfer(''x'')', '{anon,*}'),
   -- 文件传输 in the back office: the bank admin alone

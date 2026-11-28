@@ -142,7 +142,7 @@ select tests.upload(:'two'::jsonb ->> 'id', 2, 7);
 select tests.anon(format('select finish_transfer(%L)', :'two'::jsonb ->> 'id')) as done \gset
 select ok(:'done'::jsonb ->> 'code' ~ '^[0-9]{4}$', 'then a 4-digit code');
 select is(:'done'::jsonb - 'code', jsonb_build_object('id', :'two'::jsonb ->> 'id', 'created_at', now(), 'expires_at', now() + interval '7 days',
-  'total', 12, 'files', '[{"seq":1,"name":"a.txt","size":5},{"seq":2,"name":"b.txt","size":7}]'::jsonb), 'valid 7 days from now; no IP');
+  'total', 12, 'files', '[{"seq":1,"name":"a.txt","size":5},{"seq":2,"name":"b.txt","size":7}]'::jsonb, 'text', null), 'valid 7 days from now; no IP');
 select is(tests.anon(format('select finish_transfer(%L)', :'two'::jsonb ->> 'id')), :'done'::jsonb, 'finishing again returns the same code');
 select is(tests.anon(format('select finish_transfer(%L)', gen_random_uuid())) ->> 'error', 'TRANSFER_NOT_FOUND', 'an unknown transfer');
 update transfers set created_at = created_at - interval '2 hours' where id = (:'created'::jsonb ->> 'id')::uuid;
@@ -261,7 +261,7 @@ select is((select count(*) from audit_log where action = 'transfer.cleanup'), :'
 -- 后台: the bank admin lists and deletes ----------------------------------------------------------------------------
 
 select is(tests.call(:'teacher', 'select list_transfers()'), jsonb_build_object('count', 1, 'total', 5, 'limit', 5368709120,
-  'transfers', jsonb_build_array((:'live'::jsonb - 'code') || jsonb_build_object('ip', (select ip from transfers where id = (:'live'::jsonb ->> 'id')::uuid)))),
+  'transfers', jsonb_build_array((:'live'::jsonb - 'code' - 'text') || jsonb_build_object('text_chars', 0, 'ip', (select ip from transfers where id = (:'live'::jsonb ->> 'id')::uuid)))),
   'the bank admin lists the transfers not expired with their IP, no code; their count, size and the 5 GB limit');
 select is(tests.err(w, 'select list_transfers()'), 'FORBIDDEN', format('%s: no list', n))
 from (values (:'president'::uuid, 'the president'), (:'teller'::uuid, 'a teller'), (:'s1'::uuid, 'a student')) x(w, n);
@@ -270,10 +270,12 @@ select is(tests.err(:'president', format('select delete_transfer(%L, ''违规'')
 select is(tests.call(:'teacher', format('select delete_transfer(%L, %L)', :'live'::jsonb ->> 'id', r)) ->> 'detail', '{"field": "reason"}',
   'a reason is required: ' || why)
 from (values (null, 'none'), ('  ', 'blank'), (repeat('因', 201), 'over 200 characters')) x(r, why);
-select is(tests.call(:'teacher', format('select delete_transfer(%L, '' 内容不当 '')', :'live'::jsonb ->> 'id')), :'live'::jsonb - 'code',
+select is(tests.call(:'teacher', format('select delete_transfer(%L, '' 内容不当 '')', :'live'::jsonb ->> 'id')),
+  :'live'::jsonb - 'code' - 'text' || '{"text_chars": 0}',
   'the bank admin deletes one early');
 select is((select row(actor_id, target, before, after)::text from audit_log where action = 'transfer.delete'),
-  row(:'teacher'::uuid, 'transfers:' || (:'live'::jsonb ->> 'id'), :'live'::jsonb - 'code', '{"reason": "内容不当"}'::jsonb)::text,
+  row(:'teacher'::uuid, 'transfers:' || (:'live'::jsonb ->> 'id'), :'live'::jsonb - 'code' - 'text' || '{"text_chars": 0}',
+    '{"reason": "内容不当"}'::jsonb)::text,
   'logged with the reason, without the IP');
 select is(tests.anon(format('select open_transfer(%L)', :'live'::jsonb ->> 'code')) ->> 'message', 'TRANSFER_NOT_FOUND', 'its code opens nothing');
 select ok(not exists (select 1 from storage.objects where bucket_id = 'transfers' and name like (:'live'::jsonb ->> 'id') || '/%'),
