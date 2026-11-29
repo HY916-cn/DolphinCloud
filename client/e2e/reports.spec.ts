@@ -137,6 +137,7 @@ test('查询 at the counter: the account and every transaction, filtered, also a
   await page.locator('.dc-seg label', { hasText: '存款' }).click();
   await page.getByLabel('增加一张 5 元').click();
   await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+  await confirmIn(page, '确认存款');
   await expect(page.locator('aside[aria-label="办理单"]')).toContainText('HT');
   await page.locator('.dc-seg label', { hasText: '查询' }).click();
   await expect(rows).toHaveCount(4);

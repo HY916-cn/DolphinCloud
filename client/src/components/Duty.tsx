@@ -18,13 +18,18 @@ import { Icon, Notice } from './ui';
 
 // 登记备用金 before 上班: the notes in the cash box, by default what the server gives (default_float: the last 下班's
 // count as the accountant left it); every face 0 when it cannot be read. The buttons are the page's ActionBar, after the card.
-function FloatCard({ uid, busy, onCancel, onConfirm }: { uid: string; busy: boolean; onCancel: () => void; onConfirm: (float: Counts) => void }) {
+function FloatCard({ uid, busy, onCancel, onConfirm }: { uid: string; busy: boolean; onCancel: () => void; onConfirm: (float: Counts) => Promise<void> }) {
   const { denominations } = useSettings();
   const online = useOnline();
   const last = useQuery({ queryKey: ['duty', uid, 'float'], queryFn: defaultFloat, staleTime: 0 });
   const [edited, setEdited] = useState<Counts | null>(null);
   const counts = edited ?? last.data ?? {};
   const float = Object.fromEntries(denominations.map((f) => [f, counts[f] ?? 0])); // every face, as start_duty takes it
+  const [confirming, setConfirming] = useState(false);
+  const total = cashTotal(float);
+  // Smallest face first, as the card lists them: "1 元 × 20 张、2 元 × 10 张".
+  const notes = Object.entries(float).filter(([, n]) => n > 0).sort(([a], [b]) => Number(a) - Number(b))
+    .map(([face, n]) => `${face} 元 × ${n} 张`).join('、');
   return (
     <>
       <div className="dc-card dc-stack">
@@ -37,16 +42,22 @@ function FloatCard({ uid, busy, onCancel, onConfirm }: { uid: string; busy: bool
       </div>
       <div className="dc-actions is-row">
         <button className="dc-btn dc-btn-secondary" type="button" disabled={busy} onClick={onCancel}>取消</button>
-        <button className={`dc-btn dc-btn-primary ${busy ? 'is-loading' : ''}`} type="button" disabled={!online || busy || last.isPending}
-          onClick={() => onConfirm(float)}><Icon name="check" />确认上班</button>
+        <button className="dc-btn dc-btn-primary" type="button" disabled={!online || busy || last.isPending}
+          onClick={() => setConfirming(true)}><Icon name="check" />上班</button>
       </div>
+      {confirming && (
+        <ConfirmSheet title={`按备用金 ${formatAmount(total)} HTB 上班？`} confirm="确认上班" busy={busy}
+          text={`${total ? `${notes}。` : '备用金 0 HTB，储蓄盒里没有零钱。'}上班后办理的现金都算在这次上班，下班时按面额点储蓄盒。`}
+          onClose={() => setConfirming(false)} onConfirm={async () => { await onConfirm(float); setConfirming(false); }} />
+      )}
     </>
   );
 }
 
 // 下班 (design system CashCount 柜台：下班): count the cash box, 核对 it against what it should hold, print the summary
 // and confirm. A box that does not balance shows its cash businesses and needs the reason. The server's difference
-// (NOTE_REQUIRED.diff) is the one that stands. 跳过打印 and 下班 without printing go to the confirmation too.
+// (NOTE_REQUIRED.diff) is the one that stands. 打印总结 prints the summary with the count filled in, then confirms;
+// 直接下班 confirms without printing.
 function CountCard({ me, duty, onCancel, onDone }: { me: Me; duty: Duty; onCancel: () => void; onDone: () => void }) {
   const online = useOnline();
   const cash = useQuery({ queryKey: ['duty', duty.id, 'cash'], queryFn: () => dutyCash(), staleTime: 0 });
@@ -135,9 +146,10 @@ function CountCard({ me, duty, onCancel, onDone }: { me: Me; duty: Duty; onCance
       <div className="dc-actions is-row">
         {diff ? (
           <>
-            <button className="dc-btn dc-btn-secondary" type="button" disabled={!online || busy} onClick={() => setStep('print')}>打印总结</button>
-            <button className={`dc-btn dc-btn-primary ${busy && !step ? 'is-loading' : ''}`} type="button" disabled={!online || busy || (!balanced && !note.trim())}
-              onClick={skipPrint}><Icon name="logout" />下班</button>
+            <button className={`dc-btn dc-btn-secondary ${busy && !step ? 'is-loading' : ''}`} type="button" disabled={!online || busy || (!balanced && !note.trim())}
+              onClick={skipPrint}>直接下班</button>
+            <button className="dc-btn dc-btn-primary" type="button" disabled={!online || busy || (!balanced && !note.trim())}
+              onClick={() => setStep('print')}><Icon name="file-text" />打印总结</button>
           </>
         ) : (
           <>
@@ -150,10 +162,13 @@ function CountCard({ me, duty, onCancel, onDone }: { me: Me; duty: Duty; onCance
       </div>
       {step === 'print' && (
         <OutputSheet title="打印下班总结" name={`下班总结-${me.profile.display_name}-${formatTime(new Date().toISOString(), new Date(0))}.pdf`}
-          text="总结列出本次上班以来你办理的全部业务。打印后核对、签字留存，再确认下班。"
-          make={async () => { const r = await dutySummary(duty, me.profile.display_name); setTxns(r.count); return r.pages; }}
-          onClose={() => setStep(null)} onDone={() => { setPrinted(true); setRefused(null); setStep('confirm'); }}
-          extra={<button className="dc-btn dc-btn-ghost dc-btn-sm dc-btn-block" type="button" disabled={busy} onClick={skipPrint}>跳过打印</button>} />
+          text="总结列出本次上班以来你办理的全部业务和现金表，实点按你点的数填好。打印后核对、签字留存，再确认下班。"
+          make={async () => {
+            const r = await dutySummary(duty, me.profile.display_name, { counts: counted, diff: diff!, note });
+            setTxns(r.count);
+            return r.pages;
+          }}
+          onClose={() => setStep(null)} onDone={() => { setPrinted(true); setRefused(null); setStep('confirm'); }} />
       )}
       {step === 'confirm' && (
         <ConfirmSheet title="确认下班？"
@@ -172,13 +187,13 @@ function CountCard({ me, duty, onCancel, onDone }: { me: Me; duty: Duty; onCance
 // counted teller); 下班 counts the cash box first (CountCard). A duty left open overnight (is-stale) asks for 下班 before
 // anything else. `whole`: the card is all the page has (办理 before 上班, or after a duty left open overnight), so it is
 // drawn large, and the 备用金 or 点储蓄盒 card takes its place.
-export function DutyCard({ me, whole }: { me: Me; whole?: boolean }) {
+export function DutyCard({ me, whole, count: counting0 = false }: { me: Me; whole?: boolean; count?: boolean }) {
   const queryClient = useQueryClient();
   const online = useOnline();
   const duty = useDuty(me.profile.id);
   const [busy, setBusy] = useState(false);
   const [registering, setRegistering] = useState(false);
-  const [counting, setCounting] = useState(false);
+  const [counting, setCounting] = useState(counting0); // `count`: 去下班 from 上班中退出 opens 点储蓄盒 at once
   const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
   const d = duty.data;
   const stale = staleDuty(d);
@@ -262,7 +277,7 @@ export function DutyCard({ me, whole }: { me: Me; whole?: boolean }) {
             <button className="dc-btn dc-btn-secondary" type="button" disabled={!online || counting} onClick={() => setCounting(true)}>
               <Icon name="logout" />下班
             </button>
-          ) : startButton}
+          ) : !registering && startButton}
         </div>
       )}
       {!whole && float}

@@ -199,19 +199,19 @@ function Ledger({ init, done }: { init: LedgerFilter; done: string | null }) {
       {exporting && (
         <OutputSheet title={`导出 ${count ?? ''} 笔流水`} name={`流水-${now}.pdf`} text={about}
           make={() => ledgerPages(LEDGER, applied, fullNames, about)} onClose={() => setExporting(null)} onDone={() => setExporting(null)}
-          extra={
-            <>
-              <label className="dc-check">
-                <input type="checkbox" checked={fullNames} onChange={(e) => setFullNames(e.target.checked)} />
-                <span className="dc-check-box" />
-                <span>导出完整姓名<small>不勾选时为「张*明」</small></span>
-              </label>
-              {problem && <Notice tone="danger" title={problem.title}>{problem.text}</Notice>}
-              <button className={`dc-btn dc-btn-ghost dc-btn-sm dc-btn-block ${exporting === 'excel' ? 'is-loading' : ''}`} type="button"
-                disabled={exporting === 'excel'} onClick={exportExcel}>
-                {exporting === 'excel' ? '正在导出' : '下载 Excel'}
-              </button>
-            </>
+          options={
+            <label className="dc-check">
+              <input type="checkbox" checked={fullNames} onChange={(e) => setFullNames(e.target.checked)} />
+              <span className="dc-check-box" />
+              <span>导出完整姓名<small>不勾选时为「张*明」</small></span>
+            </label>
+          }
+          problem={problem}
+          more={
+            <button className={`dc-btn dc-btn-ghost dc-btn-sm ${exporting === 'excel' ? 'is-loading' : ''}`} type="button"
+              disabled={exporting === 'excel'} onClick={exportExcel}>
+              {exporting === 'excel' ? '正在导出' : '下载 Excel'}
+            </button>
           } />
       )}
       {reversing && (

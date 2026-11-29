@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Counts } from './cash';
+import { checkLine, countGroup, type Counts } from './cash';
 import { renderDoc, type CashGroup } from './doc';
 import { AppError } from './errors';
 import { formatAmount, formatTime, shanghai } from './format';
@@ -13,9 +13,10 @@ export type Duty = { id: string; user_id: string; started_at: string; ended_at: 
 
 // The open duty, or null. The last answer is kept on the device, so the counter reloaded offline still knows.
 const key = (uid: string) => `dolphin.duty:${uid}`;
-export function useDuty(uid: string) {
+export function useDuty(uid: string, enabled = true) {
   return useQuery({
     queryKey: ['duty', uid],
+    enabled,
     initialData: () => {
       try {
         const saved = readKept(key(uid));
@@ -107,9 +108,10 @@ export async function dutyCount() {
   return (await dutyTxns()).length;
 }
 
-// 下班总结: every transaction the teller made since 上班, by time, with the totals and lines to sign. Answers the
-// pages and how many transactions they list (end_duty checks the number).
-export async function dutySummary(duty: Duty, teller: string) {
+// 下班总结: every transaction the teller made since 上班, by time, with the totals, the cash table with the teller's
+// count and how it checked (`mine`; null without one, 强制下班) and lines to sign. Answers the pages and how many
+// transactions they list (end_duty checks the number).
+export async function dutySummary(duty: Duty, teller: string, mine: { counts: Counts; diff: Counts; note: string } | null) {
   const [rows, cash] = await Promise.all([dutyTxns(), dutyCash()]);
   const live = rows.filter((r) => r.status === 'normal');
   const sum = (type: string) => live.filter((r) => r.type === type).reduce((s, r) => s + r.amount, 0);
@@ -125,7 +127,8 @@ export async function dutySummary(duty: Duty, teller: string) {
       rows: rows.map((r) => [formatTime(r.created_at).split(' ')[1], r.txn_no, r.name ?? '',
         r.student_no, KINDS[r.type].title + (['purchase', 'loan', 'repay'].includes(r.type) ? (r.payment === 'cash' ? '（现金）' : '（账户）') : ''), r.amount,
         r.status === 'reversed' ? '已冲正' : '正常']) },
-    { kind: 'cash', title: '本次上班现金（不含已冲正的业务）', faces: cash.denominations, blank: '实点', groups: [
+    { kind: 'cash', title: '本次上班现金（不含已冲正的业务）', faces: cash.denominations,
+      counted: mine && countGroup('实点', mine.counts), check: checkLine(mine?.diff ?? null, mine?.note), groups: [
       { label: '备用金', ...cash.float }, { label: '收入', ...cash.income }, { label: '付出', ...cash.payout },
       { label: '应有', ...cash.expected, strong: true },
     ] },

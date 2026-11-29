@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { CounterPage, DutyCard, ListLoading, Notice, SalaryAccount, Stats, today, WeekBar, WeekShifts } from '@/components';
 import { usePayroll, useSalaryRates, useShifts, weekOf } from '@/lib/attendance';
@@ -7,9 +8,11 @@ import { earned } from '@/lib/salary';
 import { useMe } from '@/lib/session';
 
 // 考勤 (PHASE-1.md §7.5): 上班 and 下班, a week of shifts (any week by its arrows or a day from the calendar), the
-// week's 有效班次 and pay, its 上下班记录, and the student account the pay goes to.
+// week's 有效班次 and pay, its 上下班记录, and the student account the pay goes to. `?count=1` (去下班 from 上班中退出)
+// opens 点储蓄盒 at once.
 export default function Attendance() {
   const me = useMe().data!;
+  const { count } = useLocalSearchParams<{ count?: string }>();
   const [monday, setMonday] = useState(weekOf(today())[0]);
   const sunday = shiftDay(monday, 6);
   const payroll = usePayroll();
@@ -23,7 +26,7 @@ export default function Attendance() {
     <CounterPage title="考勤">
       <div className="dc-split">
         <div className="dc-stack dc-enter">
-          <DutyCard me={me} />
+          <DutyCard me={me} count={count === '1'} />
           {payroll.data && !mine?.attendance && (
             <Notice title="还没有参与考勤">先绑定工资账户，再请银行管理员开启。</Notice>
           )}

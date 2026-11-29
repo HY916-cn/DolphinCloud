@@ -1,10 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { resetData, signIn } from './helpers';
+import { fillBox, resetData, signIn } from './helpers';
 
 // Acceptance items of PHASE-1.md §12.2 that no other spec walks through, on the seed data: 张小明 (20260001,
 // balance 108, 15 HTB withdrawn today) and 王小雨 (20260003, balance 0).
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(resetData);
+test.beforeAll(() => {
+  resetData();
+  fillBox();
+});
 
 async function findStudent(page: Page, query: string, name: string) {
   await page.getByRole('searchbox', { name: '搜索学生' }).fill(query);

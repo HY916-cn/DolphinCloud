@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { confirmIn, resetData, signIn, sql } from './helpers';
+import { confirmIn, fillBox, resetData, signIn, sql } from './helpers';
 
 // 贷款 (PHASE-2.md §10.3–10.9, design system Loan) on the seed data (supabase/seed.sql): every student has 600 points
 // (limit 130 HTB, 6.2667%/周, 罚息 9.4001%/周 with no anchor published). 张小明 (20260001) has 108 HTB, 王小雨 (20260003) 0. A term around today ends in 40 days; a loan runs 8 weeks at most, past the term's end. The tests run in order:
@@ -9,6 +9,7 @@ test.describe.configure({ mode: 'serial' });
 const DAY = 'app_private.cn_date(now())';
 test.beforeAll(() => {
   resetData();
+  fillBox();
   sql(`insert into public.terms (name, starts_on, ends_on) values ('本学期', ${DAY} - 30, ${DAY} + 40)`);
 });
 

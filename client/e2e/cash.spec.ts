@@ -37,12 +37,18 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await expect(card.locator('.is-total dd')).toHaveText('72HTB');
 
   // A 备用金 the server refuses keeps the card open.
+  // 上班 is confirmed first, with the 备用金 by face value.
   await page.route('**/rest/v1/rpc/start_duty', (route) => route.continue({ postData: JSON.stringify({ p_float: { 1: -1 } }) }), { times: 1 });
-  await page.getByRole('button', { name: '确认上班' }).click();
+  await page.getByRole('button', { name: '上班', exact: true }).click();
+  await expect(page.locator('.dc-sheet-title')).toHaveText('按备用金 72 HTB 上班？');
+  await expect(page.locator('.dc-sheet-text')).toHaveText('1 元 × 20 张、2 元 × 1 张、5 元 × 4 张、10 元 × 3 张。上班后办理的现金都算在这次上班，下班时按面额点储蓄盒。');
+  await confirmIn(page, '确认上班');
   await expect(page.locator('.dc-notice-danger')).toContainText('备用金张数有误');
   await expect(page.locator('.dc-notice-danger')).toContainText('每种面额填 0 或正整数。');
+  await expect(page.locator('.dc-sheet')).toHaveCount(0);
   await expect(card.getByLabel('10 元张数')).toHaveValue('3');
-  await page.getByRole('button', { name: '确认上班' }).click();
+  await page.getByRole('button', { name: '上班', exact: true }).click();
+  await confirmIn(page, '确认上班');
   await expect(search(page)).toBeVisible();
   expect(sql(`select c.float from public.cash_counts c join public.duty d on d.id = c.duty_id where d.user_id = ${teller} and d.ended_at is null`))
     .toBe('{"1": 20, "2": 1, "5": 4, "10": 3}');
@@ -54,7 +60,9 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await page.getByLabel('增加一张 1 元').click();
   await page.getByLabel('增加一张 1 元').click();
   await page.getByRole('button', { name: '确认存款 17 HTB' }).click();
+  await confirmIn(page, '确认存款');
   await receipt(page).getByRole('button', { name: '结束办理 1 笔' }).click();
+  await confirmIn(page, '结束办理');
 
   await findStudent(page, 'lsy', '李思远');
   await page.locator('.dc-seg label', { hasText: '取款' }).click();
@@ -74,6 +82,7 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await confirmIn(page, '确认冲正');
   await expect(receipt(page)).toContainText('取款（已冲正）');
   await receipt(page).getByRole('button', { name: /^结束办理/ }).click();
+  await confirmIn(page, '结束办理');
 
   // 下班: what came in and went out by face value, and the box short of one 2 元 note (应有 少 1 张).
   await page.locator('.dc-nav-item', { hasText: '考勤' }).click();
@@ -112,8 +121,9 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   const txns = box.getByRole('list', { name: '本次上班的现金业务' }).locator('.dc-txn');
   await expect(txns.locator('.dc-txn-title')).toHaveText(['存款 · 张小明', '兑换 · 李思远']);
   await expect(txns.locator('.dc-txn-time')).toHaveText([/ · 收 10 元 × 1、5 元 × 1、1 元 × 2$/, / · 收 10 元 × 1，找 2 元 × 2$/]);
-  const end = actions.getByRole('button', { name: '下班', exact: true });
+  const end = actions.getByRole('button', { name: '直接下班' });
   await expect(end).toBeDisabled(); // no reason yet
+  await expect(actions.getByRole('button', { name: '打印总结' })).toBeDisabled();
 
   // A changed count clears the result until 核对 again.
   await box.getByLabel('增加一张 1 元').click();
@@ -155,7 +165,8 @@ test('the next 上班 starts from that count, and a box that balances ends at on
   const card = page.locator('.dc-card', { hasText: '登记备用金' });
   await expect(card).toContainText('默认是上次下班时点出的张数，复核改过的按复核的数；按实际张数修改，没有就填 0。');
   for (const [face, n] of [[1, 22], [2, 0], [5, 5], [10, 5]]) await expect(card.getByLabel(`${face} 元张数`)).toHaveValue(String(n));
-  await page.getByRole('button', { name: '确认上班' }).click();
+  await page.getByRole('button', { name: '上班', exact: true }).click();
+  await confirmIn(page, '确认上班');
   await expect(page.locator('.dc-duty')).toContainText('已上班');
 
   await page.getByRole('button', { name: '下班' }).click();
@@ -164,7 +175,7 @@ test('the next 上班 starts from that count, and a box that balances ends at on
   await page.locator('.dc-actions').getByRole('button', { name: '核对' }).click();
   await expect(box.locator('.dc-notice-success')).toHaveText('平账各面额都和应有相符。打印下班总结，签字后确认下班。');
   await expect(box.getByLabel('原因')).toHaveCount(0);
-  await page.locator('.dc-actions').getByRole('button', { name: '下班', exact: true }).click();
+  await page.locator('.dc-actions').getByRole('button', { name: '直接下班' }).click();
   await expect(page.locator('.dc-sheet-text')).toHaveText('实点 97 HTB，平账。本次上班共 0 笔业务，没有打印总结。下班后不能再办理业务，需要时再点「上班」。');
   await confirmIn(page, '确认下班');
   await expect(page.locator('section[aria-label="上下班"]')).toContainText('未上班');
@@ -262,8 +273,7 @@ test('财务: 待复核 on 总览 (a day late in red), 复核 as the teller coun
 test('强制下班: the counter stops at once, and the accountant counts the box', async ({ page, browser, baseURL, ignoreHTTPSErrors, locale, timezoneId }) => {
   await signIn(page, '工作人员', 'teller01');
   await expect(page).toHaveURL(/\/counter$/);
-  await page.getByRole('button', { name: '上班', exact: true }).click();
-  await page.getByRole('button', { name: '确认上班' }).click();
+  await startDuty(page);
   await findStudent(page, 'zxm', '张小明');
 
   const president = await (await browser.newContext({ baseURL, ignoreHTTPSErrors, locale, timezoneId })).newPage();
@@ -290,6 +300,7 @@ test('强制下班: the counter stops at once, and the accountant counts the box
   // The teller's next business is refused: the visit ends and the counter says why.
   await page.getByLabel('增加一张 5 元').click();
   await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+  await confirmIn(page, '确认存款');
   await expect(page.locator('.dc-notice-danger', { hasText: '已被强制下班' })).toContainText('行长或银行管理员结束了这次上班。重新上班后才能继续办理。');
   await expect(page.locator('.dc-empty', { hasText: '未上班' })).toBeVisible();
 

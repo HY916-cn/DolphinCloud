@@ -28,6 +28,14 @@ export function resetData() {
 // Runs one statement in the test container's database and gives its output, for a state the pages only reach after many steps.
 export const sql = (statement: string) => execFileSync('docker', ['exec', process.env.E2E_CONTAINER!, 'psql', '-U', 'postgres', '-qAt', '-c', statement], { encoding: 'utf8' }).trim();
 
+// Puts notes into a teller's open cash box (its 备用金), so the counter can pay out (配钞): the seeded duty holds only
+// 10 元 and 5 元 notes. Skipped without the test container, as resetData is.
+export function fillBox(login = 'teller01', notes = '{"1":50,"2":50,"5":20,"10":20}') {
+  if (!process.env.E2E_CONTAINER) return;
+  sql(`update public.cash_counts c set float = '${notes}' from public.duty d join public.profiles p on p.id = d.user_id
+    where c.duty_id = d.id and d.ended_at is null and p.login_id = '${login}'`);
+}
+
 // Signs in with the default password a12345678 (every seed login uses it); `save` ticks 在此设备保存登录.
 export async function signIn(page: Page, kind: '学生' | '工作人员', id: string, path = '/login?add=1', password = 'a12345678', save = false) {
   await page.goto(path);
@@ -41,7 +49,8 @@ export async function signIn(page: Page, kind: '学生' | '工作人员', id: st
 // 上班: the 备用金 card opens with the last one, and it is confirmed as it is.
 export async function startDuty(page: Page) {
   await page.getByRole('button', { name: '上班', exact: true }).click();
-  await page.getByRole('button', { name: '确认上班' }).click();
+  await page.locator('.dc-actions').getByRole('button', { name: '上班', exact: true }).click();
+  await confirmIn(page, '确认上班');
 }
 
 // 下班: the cash box is counted as it should hold (a face it should be short of counts 0, with a reason), then the
@@ -59,7 +68,7 @@ export async function endDuty(page: Page, skip = false) {
   await expect(card.locator('.dc-notice-success, .dc-notice-danger')).toBeVisible();
   if (await card.locator('.dc-notice-danger').isVisible()) await card.getByLabel('原因').fill('储蓄盒少了零钱');
   if (skip) {
-    await actions.getByRole('button', { name: '下班', exact: true }).click();
+    await actions.getByRole('button', { name: '直接下班' }).click();
     await confirmIn(page, '确认下班');
   } else {
     await actions.getByRole('button', { name: '打印总结' }).click();

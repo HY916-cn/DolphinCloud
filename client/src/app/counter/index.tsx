@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Avatar, CounterPage, CreditGauge, DepositPanel, DutyCard, FindStudent, Icon, LoanPanel, Notice, QueryPanel, ReversalSheet, ShopPanel, TermPanel, WealthPanel, WithdrawPanel, servedAmount, useGaugeCurve, type IconName, type Served,
+  Avatar, ConfirmSheet, CounterPage, CreditGauge, DepositPanel, Draft, DutyCard, FindStudent, Icon, LoanPanel, Notice, QueryPanel, ReversalSheet, ShopPanel, TermPanel, WealthPanel, WithdrawPanel, servedAmount, useGaugeCurve, type IconName, type Served,
 } from '@/components';
 import { classOf, lookupStudent, useMyDay, useSettings, type Student, type TxnResult } from '@/lib/counter';
 import { staleDuty, useDuty } from '@/lib/duty';
@@ -44,6 +44,8 @@ export default function Serve() {
   const [served, setServed] = useState<Served[]>([]);
   const [last, setLast] = useState<{ name: string; served: Served[]; balance: number | null } | null>(null);
   const [reversing, setReversing] = useState<Served | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null); // the business being entered (Draft), for 结束办理
   const current: Business = online ? business : 'deposit';
 
   // 强制下班: the duty this counter was serving under ended elsewhere while a visit was open (a business came back
@@ -67,7 +69,8 @@ export default function Serve() {
   // opened) is dropped, so it never reopens the visit.
   const refresh = (no: string) =>
     lookupStudent(no).then((s) => setStudent((now) => (now?.student_no === s.student_no ? s : now)), () => {});
-  const changed = () => queryClient.invalidateQueries({ queryKey: ['my-day', me.profile.id] });
+  // After a business: today's list, and the cash box the next payout is made from (配钞).
+  const changed = () => Promise.all([['my-day', me.profile.id], ['duty', 'box']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   // A student found offline has no balance yet; read it once the counter is back online.
   useEffect(() => {
     if (online && student && student.balance === null) refresh(student.student_no);
@@ -93,8 +96,10 @@ export default function Serve() {
     setServed([]);
     setBusiness('deposit');
     setLast(null);
+    setEnding(false);
   }
   function end() {
+    setEnding(false);
     if (served.length) setLast({ name: student!.name, served, balance: student!.balance });
     setStudent(null);
     setServed([]);
@@ -140,9 +145,18 @@ export default function Serve() {
 
   const daily = settings.daily[student.division];
   const left = daily === undefined || student.withdrawn_today === null ? null : Math.max(daily - student.withdrawn_today, 0);
-  const props = { student, served, onDone: done, onEnd: end, onReverse: setReversing };
+  const askEnd = () => setEnding(true);
+  const props = { student, served, onDone: done, onEnd: askEnd, onReverse: setReversing };
+  // 结束办理 is confirmed first (CounterServicePage「二次确认」): what this visit did, and what is entered and not done.
+  const kept = served.filter((s) => !s.reversed);
+  const endText = [
+    kept.length ? `已办 ${kept.length} 笔：${kept.map((s) => `${s.label} ${servedAmount(s)}`).join('、')}${student.balance !== null ? `，当前余额 ${formatAmount(student.balance)} HTB` : ''}。`
+      : '还没有办理业务。',
+    draft && `正在录入的${draft} 还没有办理，结束后不保存。`,
+    '结束后回到查找学生。',
+  ].filter(Boolean).join('');
   return (
-    <CounterPage title="办理" onBack={end}>
+    <CounterPage title="办理" onBack={askEnd}>
       <div className="dc-person">
         <Avatar role="student" lg className="dc-person-avatar" />
         <div className="dc-person-main">
@@ -158,7 +172,7 @@ export default function Serve() {
           </div>
         </div>
         {student.balance !== null && <StudentBalance key={student.student_no} amount={student.balance} />}
-        <button className="dc-btn dc-btn-secondary dc-btn-sm dc-hide-phone" type="button" onClick={end}>{served.length ? '结束办理' : '换一位'}</button>
+        <button className="dc-btn dc-btn-secondary dc-btn-sm dc-hide-phone" type="button" onClick={askEnd}>{served.length ? '结束办理' : '换一位'}</button>
       </div>
       <fieldset className="dc-seg" aria-label="业务">
         {BUSINESSES.map(([key, icon, label]) => (
@@ -169,6 +183,7 @@ export default function Serve() {
           </label>
         ))}
       </fieldset>
+      <Draft.Provider value={setDraft}>
       {current === 'deposit' && <DepositPanel {...props} />}
       {current === 'withdraw' && <WithdrawPanel {...props} />}
       {current === 'shop' && <ShopPanel {...props} />}
@@ -176,6 +191,11 @@ export default function Serve() {
       {current === 'term' && <TermPanel {...props} />}
       {current === 'wealth' && <WealthPanel {...props} />}
       {current === 'query' && <QueryPanel {...props} />}
+      </Draft.Provider>
+      {ending && (
+        <ConfirmSheet title={`结束${student.name}的办理？`} text={endText} cancel="继续办理" confirm="结束办理"
+          onClose={() => setEnding(false)} onConfirm={end} />
+      )}
       {reversing && (
         <ReversalSheet txn={{ id: reversing.txnId!, txn_no: reversing.txnNo!, type: reversing.type ?? (reversing.termId ? 'term_open' : undefined), what: `${student.name} · ${reversing.label} ${servedAmount(reversing)}` }}
           onClose={() => setReversing(null)} onDone={reversed} />

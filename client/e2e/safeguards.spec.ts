@@ -34,10 +34,12 @@ test('a teller whose device knows they are off duty still registers deposits off
   await page.locator('.dc-list-link', { hasText: '张小明' }).click();
   await page.getByLabel('增加一张 5 元').click();
   await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+  await confirmIn(page, '登记存款');
   await expect(page.locator('aside[aria-label="办理单"]')).toContainText('存款（离线登记）');
 
   await context.setOffline(false);
   await page.locator('aside[aria-label="办理单"]').getByRole('button', { name: '结束办理 1 笔' }).click();
+  await confirmIn(page, '结束办理');
   await page.getByRole('button', { name: '上传' }).click();
   await expect(page.locator('.dc-notice', { hasText: '待上传' })).toHaveCount(0);
   expect(sql(`select balance from public.accounts where student_no = '20260001'`)).toBe('113');
@@ -366,9 +368,11 @@ test('a duty left open overnight is ended before the counter serves anyone again
     and user_id = (select id from public.profiles where login_id = 'teller01')`);
   await page.getByLabel('增加一张 5 元').click();
   await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+  await confirmIn(page, '确认存款');
   await expect(page.locator('.dc-notice-danger')).toContainText('上次上班还没下班');
   await expect(page.locator('.dc-notice-danger')).toContainText('已经跨天。请先下班，再重新上班办理业务。');
   await page.getByRole('button', { name: '返回', exact: true }).click();
+  await confirmIn(page, '结束办理');
   const card = page.locator('section[aria-label="上下班"] .dc-empty');
   await expect(card).toContainText('上次上班还没下班');
   await expect(card).toContainText('已经跨天。先下班，再重新上班。');
@@ -384,6 +388,7 @@ test('a duty left open overnight is ended before the counter serves anyone again
   await page.locator('.dc-list-link', { hasText: '张小明' }).click();
   await page.getByLabel('增加一张 5 元').click();
   await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+  await confirmIn(page, '确认存款');
   await expect(receipt).toContainText('5 元 × 1 张 · HT');
 });
 
@@ -398,6 +403,7 @@ test.describe(() => {
     await page.locator('.dc-list-link', { hasText: '李思远' }).click();
     await page.getByLabel('增加一张 5 元').click();
     await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+    await confirmIn(page, '登记存款');
     const visit = page.locator('aside[aria-label="办理单"]');
     await expect(visit).toContainText('存款（离线登记）');
 
@@ -409,6 +415,7 @@ test.describe(() => {
     await context.setOffline(false);
     await asked;
     await visit.getByRole('button', { name: '结束办理 1 笔' }).click();
+    await confirmIn(page, '结束办理');
     await expect(search(page)).toBeVisible();
     const answered = page.waitForResponse('**/rest/v1/rpc/lookup_student');
     answer();

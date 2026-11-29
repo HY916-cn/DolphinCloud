@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { savedAccounts } from '@/lib/accounts';
+import { useDuty } from '@/lib/duty';
 import { formatAmount } from '@/lib/format';
 import { PAID_ROLES, type PaidRole } from '@/lib/salary';
 import { roleOf, ROLES, type Me, type Student } from '@/lib/session';
@@ -8,7 +10,8 @@ import { signed, useTerm } from './Account';
 import { SaveLogin } from './Accounts';
 import { ViewSwitch } from './Book';
 import { DIVISIONS } from './Ranking';
-import { SignOut } from './Sheet';
+import { OnDutySheet, SignOut } from './Sheet';
+import { router } from 'expo-router';
 import { Icon, link } from './ui';
 
 const STATUS = { normal: '在读', frozen: '已冻结', graduated: '已毕业' } as const;
@@ -41,6 +44,11 @@ export function MeView({ me }: { me: Me }) {
   const s = me.student;
   const others = savedAccounts().filter((a) => a.id !== me.profile.id).length;
   const paid = s ? undefined : me.roles.find((r): r is PaidRole => (PAID_ROLES as string[]).includes(r));
+  // A teller on duty is asked to go off duty before 切换账号 or 退出账号 (上班中退出).
+  const duty = useDuty(me.profile.id, me.roles.includes('teller')).data;
+  const onDuty = me.roles.includes('teller') ? duty : null;
+  const [switching, setSwitching] = useState(false);
+  const switchLink = link('/login?switch=1');
   const main = (
     <div className="dc-stack dc-enter">
       <div className="dc-person">
@@ -59,7 +67,7 @@ export function MeView({ me }: { me: Me }) {
       {paid && paid !== 'teller' && <MyShifts userId={me.profile.id} role={paid} />}
       <ul className="dc-list">
         <li>
-          <a className="dc-list-link" {...link('/login?switch=1')}>
+          <a className="dc-list-link" {...switchLink} onClick={(e) => { if (onDuty) { e.preventDefault(); setSwitching(true); } else switchLink.onClick(e); }}>
             <span className="dc-list-icon"><Icon name="me" /></span>
             <span>切换账号<small className="dc-top-sub">{others ? `这台设备上还有 ${others} 个账号` : '登录其他账号'}</small></span>
             <Icon name="next" />
@@ -67,7 +75,10 @@ export function MeView({ me }: { me: Me }) {
         </li>
         <li><SaveLogin id={me.profile.id} /></li>
         <li>
-          <SignOut trigger={(open) => (
+          {switching && onDuty && (
+            <OnDutySheet duty={onDuty} how="切换" onClose={() => setSwitching(false)} onGo={() => { setSwitching(false); router.push('/login?switch=1'); }} />
+          )}
+          <SignOut duty={onDuty} trigger={(open) => (
             <a className="dc-list-link is-danger" href="#" role="button" onClick={(e) => { e.preventDefault(); open(); }}>
               <span className="dc-list-icon"><Icon name="logout" /></span><span>退出账号</span><Icon name="next" />
             </a>

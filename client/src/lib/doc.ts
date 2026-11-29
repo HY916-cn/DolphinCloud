@@ -18,9 +18,9 @@ export type Block =
   | { kind: 'columns' | 'line'; title: string; data: Point[]; unit: string; color?: string }
   | { kind: 'bars'; title: string; data: Point[]; unit: string; color?: string }
   | { kind: 'sign'; labels: string[] }
-  // The 下班总结 cash table (design system data.md 现金表): two lines per group, then `blank` with lines to write the
-  // notes counted on; never split across pages.
-  | { kind: 'cash'; title: string; faces: number[]; groups: CashGroup[]; blank: string };
+  // The 下班总结 cash table (design system data.md 现金表): two lines per group, then the teller's count (实点; every
+  // cell — without one) and the line under the table with how it checked; never split across pages.
+  | { kind: 'cash'; title: string; faces: number[]; groups: CashGroup[]; counted: CashGroup | null; check: string };
 
 const SCALE = 2;
 const W = A4.width;
@@ -167,7 +167,7 @@ export async function renderDoc(title: string, sub: string, blocks: Block[]): Pr
       rule(y, v('line-strong'));
       y += 14;
     } else if (b.kind === 'cash') {
-      await room(20 + ROW * (2 + b.groups.length * 2) + 18);
+      await room(20 + ROW * (1 + (b.groups.length + 1) * 2) + 36);
       text(b.title, X, y + 12, 700, 11, v('ink'));
       y += 20;
       // Row name, 张数 / 金额, one column per face, 合计.
@@ -182,12 +182,14 @@ export async function renderDoc(title: string, sub: string, blocks: Block[]): Pr
       faces.forEach((f, i) => text(`${f}元`, right(i), y + 15, 700, 9, v('ink'), 'right'));
       text('合计', right(faces.length), y + 15, 700, 9, v('ink'), 'right');
       y += ROW;
-      b.groups.forEach((g, gi) => {
+      const counted = b.counted ?? { label: '实点', counts: {}, amounts: {}, total: 0 };
+      [...b.groups, counted].forEach((g, gi) => {
         if (gi) rule(y, v('line'), 2);
         const weight = g.strong ? 800 : 500;
+        const none = g === counted && !b.counted; // 强制下班: no count of the teller's
         const cell = (n: number, notes: boolean, x: number, suffix = '') => {
           const c = cashCell(n, notes);
-          figures(c.text + suffix, x, y + 15, weight, 9, c.short ? v('danger') : v('ink'));
+          figures(none ? '—' : c.text + suffix, x, y + 15, weight, 9, c.short && !none ? v('danger') : v('ink'));
         };
         text(g.label, X + 7, y + 15, g.strong ? 800 : 700, 9, v('ink'));
         text('张数', X + first + 7, y + 15, weight, 9, v('ink-muted'));
@@ -198,20 +200,9 @@ export async function renderDoc(title: string, sub: string, blocks: Block[]): Pr
         cell(g.total, false, right(faces.length), ' HTB');
         y += ROW;
       });
-      rule(y, v('line'), 2);
-      text(b.blank, X + 7, y + 19, 700, 9, v('ink'));
-      text('张数', X + first + 7, y + 19, 500, 9, v('ink-muted'));
-      ctx.strokeStyle = v('ink');
-      ctx.lineWidth = 0.8;
-      for (let i = 0; i <= faces.length; i++) {
-        ctx.beginPath();
-        ctx.moveTo(right(i) - (i < faces.length ? each : sum) + 14, y + 21);
-        ctx.lineTo(right(i), y + 21);
-        ctx.stroke();
-      }
-      y += ROW + 4;
       rule(y, v('line-strong'));
-      y += 14;
+      text(b.check, X, y + 18, 600, 9, v('ink'), 'left', W - 2 * X);
+      y += 32;
     } else if (b.kind === 'sign') {
       await room(56);
       const w = (W - 2 * X) / b.labels.length;

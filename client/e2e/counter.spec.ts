@@ -1,10 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { confirmIn, endDuty, resetData, signIn, startDuty, sql } from './helpers';
+import { confirmIn, endDuty, fillBox, resetData, signIn, startDuty, sql } from './helpers';
 
 // The counter (M3, PHASE-1.md §7.5–7.7) on the seed data (supabase/seed.sql): teller01 serves 张小明 (20260001,
 // balance 108) and 李思远 (20260002, balance 70). Tests run in order and each one builds on the balances before it.
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(resetData);
+test.beforeAll(() => {
+  resetData();
+  fillBox();
+});
 
 // A visit starts by searching (number, name, pinyin, initials or class) and tapping the student.
 async function findStudent(page: Page, query: string, name: string) {
@@ -33,7 +36,12 @@ test('one visit: deposit, then an exchange from the account, then back to the se
   await page.getByLabel('增加一张 10 元').click();
   await page.getByLabel('增加一张 2 元').click();
   await expect(receipt(page)).toContainText('办理后余额130 HTB');
+  // A deposit is confirmed in a sheet too.
   await page.getByRole('button', { name: '确认存款 22 HTB' }).click();
+  await expect(page.locator('.dc-sheet-title')).toHaveText('为张小明存款 22 HTB？');
+  await expect(page.locator('.dc-sheet-text')).toHaveText('请核对面额，确认后存入活期。');
+  await expect(page.locator('.dc-sheet .dc-kv > div')).toHaveText(['学生张小明 · 学号 20260001', '面额10 元 × 2 张、2 元 × 1 张', '存款金额22 HTB', '存后余额130HTB']);
+  await confirmIn(page, '确认存款');
   await expect(receipt(page)).toContainText('10 元 × 2 张、2 元 × 1 张 · HT');
   await expect(page.locator('.dc-person')).toContainText('130');
 
@@ -44,7 +52,15 @@ test('one visit: deposit, then an exchange from the account, then back to the se
   await confirmIn(page, '确认兑换');
   await expect(page.locator('.dc-person')).toContainText('120');
 
+  // 结束办理 says what the visit did first; 继续办理 stays.
   await receipt(page).getByRole('button', { name: '结束办理 2 笔' }).click();
+  await expect(page.locator('.dc-sheet-title')).toHaveText('结束张小明的办理？');
+  await expect(page.locator('.dc-sheet-text')).toHaveText('已办 2 笔：存款 +22、兑换 海豚书签 × 1 −10，当前余额 120 HTB。结束后回到查找学生。');
+  await confirmIn(page, '继续办理');
+  await expect(page.locator('.dc-sheet')).toHaveCount(0);
+  await expect(page.locator('.dc-person-name')).toHaveText('张小明');
+  await page.getByRole('button', { name: '返回' }).click();
+  await confirmIn(page, '结束办理');
   const summary = page.locator('.dc-notice-success');
   await expect(summary).toContainText('张小明：办理完成');
   await expect(summary).toContainText('存款 +22；兑换 海豚书签 × 1 −10。当前余额 120 HTB');
@@ -61,7 +77,10 @@ test('one visit: withdraw within the limits, a cash exchange, and 冲正 from th
   await expect(page.getByRole('button', { name: '金额超出可取范围' })).toBeDisabled();
   await expect(page.locator('.dc-field-hint')).toContainText('余额不足');
   await amount.fill('28');
-  await expect(page.locator('.dc-field-hint')).toContainText('10 元 × 2 张、5 元 × 1 张、2 元 × 1 张、1 元 × 1 张');
+  // 配钞: the notes from the cash box, read-only, smallest face first.
+  const payout = page.getByRole('group', { name: '配钞' });
+  await expect(payout.locator('output')).toHaveText(['1张', '1张', '1张', '2张']);
+  await expect(payout.locator('output').last()).toHaveAttribute('aria-label', '10 元 2 张');
   await page.getByRole('button', { name: '确认取款 28 HTB' }).click();
   await expect(page.locator('.dc-sheet')).toContainText('10 元 × 2 张、5 元 × 1 张、2 元 × 1 张、1 元 × 1 张');
   await confirmIn(page, '确认取款');
@@ -86,6 +105,35 @@ test('one visit: withdraw within the limits, a cash exchange, and 冲正 from th
   await expect(receipt(page)).toContainText('兑换 海浪中性笔 × 1（已冲正）');
   await expect(receipt(page).getByRole('button', { name: '结束办理 1 笔' })).toBeVisible();
   await expect(page.locator('.dc-person')).toContainText('42');
+});
+
+test.describe(() => {
+  test.use({ serviceWorkers: 'block' }); // page.route sees the box read
+  test('配钞 the cash box cannot make: what is short, the notes to fetch, and no 取款; 换一位 says what is not done', async ({ page }) => {
+    // The box holds one 10 元 and one 1 元 note.
+    await page.route('**/rest/v1/rpc/duty_cash', (route) => route.fulfill({ json: {
+      denominations: [1, 2, 5, 10], cash_txns: [],
+      ...Object.fromEntries(['float', 'income', 'payout', 'expected'].map((k) => [k, { counts: { 1: 1, 2: 0, 5: 0, 10: 1 }, amounts: { 1: 1, 10: 10 }, total: 11 }])),
+    } }));
+    await signIn(page, '工作人员', 'teller01');
+    await findStudent(page, '李思远', '李思远');
+    await pick(page, '取款');
+    await page.getByPlaceholder('请输入金额').fill('7');
+    const short = page.locator('.dc-notice', { hasText: '储蓄盒里的零钱凑不出 7 HTB' });
+    await expect(short).toContainText('现有零钱最多付 1 HTB，还差 6 HTB。请再拿 6 HTB 备用金（5 元 × 1 张、1 元 × 1 张）放进储蓄盒，登记后再办理。');
+    const payout = page.getByRole('group', { name: '配钞' });
+    await expect(payout.locator('.dc-qty-sum')).toHaveText(['盒里1', '盒里0', '盒里0', '盒里1']);
+    await expect(payout.locator('output')).toHaveText(['1张', '0张', '0张', '0张']);
+    await expect(page.getByRole('button', { name: '零钱不够' })).toBeDisabled();
+    await page.getByPlaceholder('请输入金额').fill('11');
+    await expect(short).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '确认取款 11 HTB' })).toBeEnabled();
+
+    await page.getByRole('button', { name: '换一位' }).click();
+    await expect(page.locator('.dc-sheet-text')).toHaveText('还没有办理业务。正在录入的取款 11 HTB 还没有办理，结束后不保存。结束后回到查找学生。');
+    await confirmIn(page, '结束办理');
+    await expect(page.getByRole('searchbox', { name: '搜索学生' })).toBeVisible();
+  });
 });
 
 test('今日业务: today\'s totals, 冲正 of the deposit, and back to that student', async ({ page }) => {
@@ -123,12 +171,14 @@ test('offline deposit is registered, then uploaded once online', async ({ page, 
   await page.getByLabel('增加一张 5 元').click();
   await expect(receipt(page)).toContainText('办理后余额待上传');
   await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+  await confirmIn(page, '登记存款');
   await expect(receipt(page)).toContainText('存款（离线登记）');
   await expect(receipt(page)).toContainText('联网后入账');
   await expect(receipt(page).getByRole('button', { name: /^冲正/ })).toHaveCount(0);
 
   await context.setOffline(false);
   await receipt(page).getByRole('button', { name: '结束办理 1 笔' }).click();
+  await confirmIn(page, '结束办理');
   await expect(page.locator('.dc-notice-success')).toContainText('存款（离线登记） +5');
   await expect(page.locator('.dc-notice', { hasText: '有 1 笔离线存款待上传' })).toBeVisible();
   await page.getByRole('button', { name: '上传' }).click();
@@ -213,10 +263,28 @@ test('切换账号 lists this device’s accounts and 添加账号; 退出账号
   await confirmIn(page, '确认保存');
   await expect(keep).toBeChecked();
 
-  // 退出账号 comes back to 切换账号, where the other account is a tap and its password away.
+  // On duty, 切换账号 and 退出账号 ask to go off duty first: 去下班 opens 点储蓄盒 on 考勤.
+  await page.goto('/counter/me');
+  await page.locator('.dc-list-link', { hasText: '切换账号' }).click();
+  await expect(page.locator('.dc-sheet-title')).toHaveText('还没有下班');
+  await expect(page.locator('.dc-sheet-text')).toHaveText(/^你 \d+月\d+日 \d\d:\d\d 开始的上班还没有下班。下班要先点储蓄盒、打印总结。直接切换时，这次上班不结束，储蓄盒里的现金仍算在这次上班，下次登录后再下班。$/);
+  await expect(page.locator('.dc-sheet-actions .dc-btn')).toHaveText(['取消', '仍要切换', '去下班']);
+  await confirmIn(page, '去下班');
+  await expect(page).toHaveURL(/\/counter\/attendance\?count=1$/);
+  await expect(page.locator('section[aria-label="点储蓄盒"]')).toBeVisible();
+  await page.goto('/counter/me');
+  await page.locator('.dc-list-link', { hasText: '切换账号' }).click();
+  await confirmIn(page, '仍要切换');
+  await expect(page).toHaveURL(/\/login\?switch=1$/);
   await page.goto('/counter/me');
   await page.locator('.dc-list-link', { hasText: '退出账号' }).click();
-  await confirmIn(page, '退出登录');
+  await expect(page.locator('.dc-sheet-text')).toContainText('直接退出时，这次上班不结束');
+  await confirmIn(page, '取消');
+  await expect(page.locator('.dc-sheet')).toHaveCount(0);
+
+  // 退出账号 comes back to 切换账号, where the other account is a tap and its password away.
+  await page.locator('.dc-list-link', { hasText: '退出账号' }).click();
+  await confirmIn(page, '仍要退出');
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator('.dc-login-title')).toHaveText('切换账号');
   await expect(accounts).not.toContainText('柜员小林');
@@ -300,9 +368,11 @@ test.describe(() => {
     await findStudent(page, '20260002', '李思远');
     await page.getByLabel('增加一张 5 元').click();
     await page.getByRole('button', { name: '确认存款 5 HTB' }).click();
+    await confirmIn(page, '登记存款');
     await expect(receipt(page)).toContainText('存款（离线登记）');
     await context.setOffline(false);
     await receipt(page).getByRole('button', { name: '结束办理 1 笔' }).click();
+    await confirmIn(page, '结束办理');
 
     let calls = 0;
     await page.route('**/rest/v1/rpc/deposit', (route) => (++calls === 1
