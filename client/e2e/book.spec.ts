@@ -276,3 +276,15 @@ test('the account’s third page prints 攒着的利息, 定期合计, 理财 an
   await expect(lines.nth(3)).toHaveText(`已逾期 · 应还 ${late} HTB`);
   await expect(lines.nth(3)).toHaveClass(/is-danger/);
 });
+
+test('opening the 存折 from its cover notes this device, its IP and its browser on the login.ok', async ({ page }) => {
+  test.skip(!process.env.E2E_CONTAINER, 'needs the test container');
+  await openBook(page);
+  await expect(mark(page, '账户')).toHaveAttribute('aria-current', 'page');
+  const device = await page.evaluate(() => localStorage.getItem('dolphin.device'));
+  const userAgent = await page.evaluate(() => navigator.userAgent);
+  // This browser's own device id, so another project signing the same student in alongside does not count.
+  const noted = () => sql(`select concat_ws('|', ip <> '', user_agent) from public.audit_log where action = 'login.ok'
+    and actor_id = (select id from public.profiles where login_id = '20260001') and device_id = '${device}' order by id desc limit 1`);
+  await expect.poll(noted).toBe(`t|${userAgent}`);
+});

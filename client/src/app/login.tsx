@@ -5,7 +5,7 @@ import { DeviceAccounts, Icon, link, Notice, Welcome } from '@/components';
 import { dropClosed, savedAccounts, setSaved } from '@/lib/accounts';
 import { loginError } from '@/lib/errors';
 import { useSession } from '@/lib/session';
-import { loginEmail, supabase, type LoginKind } from '@/lib/supabase';
+import { loginEmail, noteLogin, supabase, type LoginKind } from '@/lib/supabase';
 
 const KINDS = [
   { kind: 'student', label: '学生', icon: 'me', field: '学号', placeholder: '请输入学号', inputMode: 'numeric' },
@@ -44,9 +44,7 @@ export default function Login() {
       const locked = e.message.includes('LOGIN_LOCKED');
       return setError({ ...loginError(locked ? 'LOGIN_LOCKED' : e.code), n: (error?.n ?? 0) + 1 });
     }
-    // The sign-in hook cannot see this device: note_login adds its device id, IP and browser to the login.ok just recorded.
-    // Only here, after a password: switching accounts or refreshing the token does not sign in again. Not waited for.
-    supabase.rpc('note_login').then(() => {}, () => {});
+    noteLogin();
     if (!known) await setSaved(data.user.id, save);
     queryClient.clear();
     router.replace('/');

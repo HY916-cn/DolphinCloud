@@ -63,6 +63,13 @@ function deviceId() {
 export type LoginKind = 'student' | 'staff';
 export const loginEmail = (kind: LoginKind, loginId: string) => `${loginId.trim().toLowerCase()}@${kind}.dolphin.internal`;
 
+// The sign-in hook cannot see this device: note_login adds its device id, IP and browser to the login.ok just recorded.
+// Called after each sign-in with a password (the login page and the 存折 cover); switching accounts or refreshing the
+// token does not sign in again. Not waited for, and a failure leaves the sign-in as it is.
+export function noteLogin() {
+  supabase.rpc('note_login').then(() => {}, () => {});
+}
+
 // The API returns at most 1000 rows a request (PGRST_DB_MAX_ROWS); a school has up to 2000 students, so whole-roster
 // reads go page by page. `page` must order by a unique key so the pages do not overlap.
 const PAGE = 1000;

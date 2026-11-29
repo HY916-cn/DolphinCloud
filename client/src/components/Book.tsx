@@ -3,7 +3,7 @@ import { router, usePathname } from 'expo-router';
 import { cloneElement, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { loginError } from '@/lib/errors';
 import { useMe, useSession } from '@/lib/session';
-import { loginEmail, supabase } from '@/lib/supabase';
+import { loginEmail, noteLogin, supabase } from '@/lib/supabase';
 import { Passbook } from './Passbook';
 import { Icon, link } from './ui';
 
@@ -73,6 +73,7 @@ export function BookCover({ opening, onOpen }: { opening?: boolean; onOpen?: () 
       setBusy(false);
       return setError({ ...loginError(err.message.includes('LOGIN_LOCKED') ? 'LOGIN_LOCKED' : err.code), n: (error?.n ?? 0) + 1 });
     }
+    noteLogin();
     typed = { id: loginId, dots: password.length };
     queryClient.clear();
     onOpen?.();
