@@ -92,11 +92,13 @@ test('今日业务: today\'s totals, 冲正 of the deposit, and back to that stu
   await signIn(page, '工作人员', 'teller01');
   await page.locator('.dc-nav-item', { hasText: '今日业务' }).click();
   await expect(page).toHaveURL(/\/counter\/today$/);
-  // The seed has deposits of its own today, so the totals are read first and must drop by this one.
+  // The seed has deposits of its own today, so the totals are read first and must drop by this one. Until the day
+  // has loaded they show 0, so they are read once its rows are there: the list and the totals come from one answer.
+  const deposit = page.locator('.dc-txn', { hasText: '张小明 · 存款 22 HTB' });
+  await expect(deposit).toBeVisible();
   const deposits = page.locator('aside[aria-label="今日合计"] .dc-kv > div', { hasText: '存款' }).locator('dd');
   await expect(deposits).toHaveText(/^\d+ 笔 · \d+ HTB$/);
   const [count, sum] = (await deposits.innerText()).match(/\d+/g)!.map(Number);
-  const deposit = page.locator('.dc-txn', { hasText: '张小明 · 存款 22 HTB' });
   await deposit.getByRole('button', { name: /^冲正/ }).click();
   await reverse(page, '金额录错');
   await expect(page.locator('.dc-notice-success')).toContainText('当前余额 98 HTB');
