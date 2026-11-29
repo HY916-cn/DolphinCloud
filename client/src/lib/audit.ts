@@ -129,7 +129,7 @@ export const TABLES: Record<string, string> = {
   students: '学生', profiles: '账号', user_roles: '身份', products: '商品', currency_issues: '发行', settings: '参数',
   attendance: '考勤', staff_payroll: '考勤设置', duty: '上下班', salary_rates: '工资标准', currency_moves: '货币登记',
   risk_alerts: '风险提醒', loans: '贷款', loan_periods: '还款计划', term_deposits: '定期', terms: '学期', wealth_holdings: '理财',
-  cash_counts: '轧账', savings_interest_switches: '活期计息开关记录',
+  cash_counts: '轧账', savings_interest_switches: '活期计息开关记录', float_adds: '补拿备用金',
 };
 const TERM: Fields = {
   id: null, name: '学期名称', starts_on: '开始日期', ends_on: '结束日期', closed_at: '结转时间', closed_by: ['结转人', person],
@@ -216,6 +216,7 @@ const TABLE_FIELDS: Record<string, Fields> = {
     forced_reason: '强制下班原因',
   },
   savings_interest_switches: { id: null, at: '时间', enabled: '活期计息', actor_id: ['操作人', person] },
+  float_adds: { id: null, duty_id: null, notes: ['面额', cash], total: ['金额', amount], operator_id: ['操作人', person], created_at: '时间' },
 };
 
 // ---- Function logs and what they record ----
@@ -309,7 +310,7 @@ export const GROUPS: Record<string, [string, string[]]> = {
   credit: ['信用分与利率', ['credit.', 'interest.', 'savings_interest_switches.']],
   invest: ['贷款定期与理财', ['loans.', 'loan_periods.', 'loan.', 'term_deposits.', 'wealth_holdings.', 'wealth.']],
   attendance: ['考勤与工资', ['attendance.', 'staff_payroll.', 'duty.', 'salary.', 'salary_rates.', 'payroll.']],
-  cash: ['轧账与货币', ['cash_counts.', 'currency_issues.', 'currency_moves.']],
+  cash: ['轧账与货币', ['cash_counts.', 'float_adds.', 'currency_issues.', 'currency_moves.']],
   risk: ['风险提醒', ['risk_alerts.']],
   term: ['学期', ['terms.', 'term.']],
   system: ['备份与自检', ['backup.', 'check.', 'job.']],
