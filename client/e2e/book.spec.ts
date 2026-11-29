@@ -117,6 +117,59 @@ test('this device opens the version last used: the 存折版 until the 普通版
   await expect(page).toHaveURL(/\/student$/);
 });
 
+// 页面样式 in the 存折's 我的: the choice shows as chosen while the 存折 closes, then the 普通版 opens; with 减少动态效果
+// the 存折 does not close first, either way.
+test('页面样式 shows the choice at once; with reduced motion the 存折 does not close or open first', async ({ page }) => {
+  await openBook(page);
+  await mark(page, '我的').click();
+  await expect(page.getByRole('region', { name: '户主信息' })).toBeVisible();
+  const style = page.getByRole('group', { name: '页面样式' });
+  await turnTo(page, style);
+  await style.getByText('普通版').click();
+  await expect(page.locator('.dc-book-open.is-closing')).toBeVisible();
+  await expect(style.getByRole('radio', { name: /普通版/ })).toBeChecked(); // chosen while the cover swings shut
+  await expect(page).toHaveURL(/\/student$/);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/student/me');
+  await page.getByRole('group', { name: '页面样式' }).getByText('存折版').click();
+  await expect(page.locator('.dc-book-open')).toBeVisible();
+  await mark(page, '我的').click();
+  await expect(page.getByRole('region', { name: '户主信息' })).toBeVisible();
+  await turnTo(page, style);
+  await page.evaluate(() => {
+    const seen = window as unknown as { closing?: boolean };
+    new MutationObserver(() => { if (document.querySelector('.is-closing')) seen.closing = true; })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await style.getByText('普通版').click();
+  await expect(page).toHaveURL(/\/student$/);
+  expect(await page.evaluate(() => (window as unknown as { closing?: boolean }).closing)).toBeFalsy();
+});
+
+// 打开存折版 on the login page is the empty cover also while an account is signed in (from 切换账号 → 添加账号); the
+// 存折 opened there is the account signed in on the cover, not the one signed in before.
+test('打开存折版 while signed in shows the empty cover and opens the account signed in on it', async ({ page }) => {
+  await signIn(page, '学生', '20260002', '/login');
+  await expect(page).toHaveURL(/\/student$/);
+  await page.goto('/login?switch=1');
+  await page.getByRole('link', { name: /添加账号/ }).click();
+  await page.getByRole('link', { name: '打开存折版' }).click();
+  const cover = page.getByRole('form', { name: '打开存折' });
+  await expect(cover.getByPlaceholder('学号')).toHaveValue('');
+  await expect(cover.getByPlaceholder('密码')).toHaveValue('');
+  await page.waitForTimeout(1000); // still the cover: not 李思远's 存折 or pages
+  await expect(page).toHaveURL(/\/book\?login=1$/);
+  await expect(page.locator('.dc-book-open')).toHaveCount(0);
+
+  await cover.getByPlaceholder('学号').fill('20260001');
+  await cover.getByPlaceholder('密码').fill('a12345678');
+  await cover.getByRole('button', { name: '打开存折' }).click();
+  await expect(page.locator('.dc-book-open')).toBeVisible();
+  await expect(page).toHaveURL(/\/book$/);
+  await expect(page.getByRole('region', { name: '储蓄存折' }).locator('.dc-pb-fields').first()).toContainText('账号20260001');
+});
+
 // Signed in on this device with the 存折版 last used, a student opens the site in a new tab: the 存折 opens from a cover
 // as whole as the login one, the 学号 and the 密码's dots on its label.
 test('opened straight from the site, the 存折 opens from the whole cover with its label filled in', async ({ page, context }) => {

@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, usePathname } from 'expo-router';
 import { cloneElement, createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { loginError } from '@/lib/errors';
-import { useMe } from '@/lib/session';
+import { useMe, useSession } from '@/lib/session';
 import { loginEmail, supabase } from '@/lib/supabase';
 import { Passbook } from './Passbook';
 import { Icon, link } from './ui';
@@ -26,6 +26,8 @@ function CoverFace({ id, password, onId, onPassword, busy, error }: {
   id: string; password: string; onId?: (v: string) => void; onPassword?: (v: string) => void; busy: boolean;
   error?: { title: string; text: string; n: number } | null;
 }) {
+  // An account already signed in: 普通版登录 is the sign-in form, not that account's pages.
+  const signedIn = !!useSession().session;
   return (
     <>
       <p className="dc-pb-foil">海豚银行</p>
@@ -46,14 +48,15 @@ function CoverFace({ id, password, onId, onPassword, busy, error }: {
         <Icon name="lock" />{busy ? '正在打开' : '打开存折'}
       </button>
       <p className="dc-book-help">首次使用请输入初始密码 · 忘记密码请联系银行管理员</p>
-      <a className="dc-book-alt" {...link('/login')}>普通版登录</a>
+      <a className="dc-book-alt" {...link(signedIn ? '/login?add=1' : '/login')}>普通版登录</a>
     </>
   );
 }
 
 // The closed 存折, its cover the lock. It stays closed while the session and the account load (`opening`), so the
-// book opens straight from it; a student already signed in sees the cover without its label.
-export function BookCover({ opening }: { opening?: boolean }) {
+// book opens straight from it; a student already signed in sees the cover without its label. `onOpen` hears a sign-in
+// on the cover.
+export function BookCover({ opening, onOpen }: { opening?: boolean; onOpen?: () => void }) {
   const queryClient = useQueryClient();
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -72,6 +75,7 @@ export function BookCover({ opening }: { opening?: boolean }) {
     }
     typed = { id: loginId, dots: password.length };
     queryClient.clear();
+    onOpen?.();
   }
 
   return (
@@ -143,8 +147,11 @@ export function BookShell({ children }: { children: ReactNode }) {
     return () => clearTimeout(t);
   }, []);
   const close = async (then: () => void | Promise<void>) => {
-    setState('closing');
-    await new Promise((done) => setTimeout(done, CLOSE_MS));
+    // With 减少动态效果 the 存折 does not close first: `then` runs at once.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setState('closing');
+      await new Promise((done) => setTimeout(done, CLOSE_MS));
+    }
     await then();
   };
   const leaf = (() => {
@@ -297,7 +304,10 @@ export function BookPages({ pages, onShow }: { pages: Page[]; onShow?: (last: nu
 // the 存折 closes it first; opening it plays its opening.
 export function ViewSwitch({ current }: { current: 'normal' | 'book' }) {
   const close = useCloseBook();
+  // The choice shows as chosen at once, while the 存折 closes or opens.
+  const [chosen, setChosen] = useState(current);
   const go = (to: 'normal' | 'book') => {
+    setChosen(to);
     if (to === current) return;
     if (to === 'book') router.navigate('/book');
     else close(() => router.replace('/student'));
@@ -307,7 +317,7 @@ export function ViewSwitch({ current }: { current: 'normal' | 'book' }) {
       <legend>页面样式</legend>
       {([['normal', '普通版', '卡片式的页面'], ['book', '存折版', '一本可以翻的存折']] as const).map(([v, label, note]) => (
         <label key={v} className="dc-view-opt">
-          <input type="radio" name="student-view" checked={current === v} onChange={() => go(v)} />
+          <input type="radio" name="student-view" checked={chosen === v} onChange={() => go(v)} />
           <span className={`dc-view-art is-${v}`} aria-hidden="true"><i /><i /><i /></span>
           <span className="dc-view-text"><b>{label}</b><small>{note}</small></span>
         </label>

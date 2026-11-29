@@ -104,7 +104,7 @@ export default function Login() {
       ) : (
         <p className="dc-login-help">首次登录请使用初始密码，登录后设置新密码<br />忘记密码请联系银行管理员</p>
       )}
-      {kind === 'student' && <a className="dc-btn dc-btn-ghost dc-btn-sm dc-btn-block" {...link('/book')}>打开存折版</a>}
+      {kind === 'student' && <a className="dc-btn dc-btn-ghost dc-btn-sm dc-btn-block" {...link('/book?login=1')}>打开存折版</a>}
     </Welcome>
   );
 }
