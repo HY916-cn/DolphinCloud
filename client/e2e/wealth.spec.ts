@@ -26,6 +26,8 @@ test.beforeAll(() => {
   sql(`set session_replication_role = replica; delete from public.wealth_navs where product = 'ndx';
     insert into public.wealth_navs (product, day, nav) values ('ndx', '${shift(W, -1)}', 1)`);
   sql(`insert into public.wealth_days (product, day, close, prev_close, change, source, params) values ('bond', '${LW}', 220.12, 219.9, 0.1, 'tencent', '{}')`);
+  // 黄金's net value of today comes from today's close, so a weekday today is not taken as closed (inferred).
+  sql(`insert into public.wealth_days (product, day, close, prev_close, change, source, params) values ('gold', '${TODAY}', 5.2825, 5, 5.65, 'tencent', '{}')`);
 });
 
 const md = (date: string) => `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
