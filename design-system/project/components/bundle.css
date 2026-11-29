@@ -1620,3 +1620,6 @@ span.dc-week-btn { cursor: default; }
 .dc-slider-scale { display: flex; justify-content: space-between; padding: 0 calc(var(--thumb) / 2); margin-top: calc(-1 * var(--space-1)); font: 600 14px/20px var(--font-sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .dc-slider-scale span { display: flex; justify-content: center; width: 0; white-space: nowrap; }
 .dc-slider-scale .is-current { font-weight: 800; color: var(--ink); }
+/* 列表里的按钮行（上下班记录）：同 dc-list-link，去掉按钮自带的样子；不能点的一行（还在上班）没有悬停 */
+button.dc-list-link { width: 100%; margin: 0; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+div.dc-list-link:hover, div.dc-list-link:active { background: none; }

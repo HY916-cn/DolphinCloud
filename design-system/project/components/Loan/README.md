@@ -2,7 +2,7 @@
 
 贷款：柜台“贷款”面板（放款与还款），学生“我的贷款”，后台“贷款”页，以及放款、还款两种流水。规则见 PHASE-2 §10.3～10.9、§16。
 
-数据：柜台用 `loan_quote`（额度 `limit`、`rate`、`penalty_rate`、`max_periods`、`max_weeks`、`balance`、不能办的原因 `blocked`、未结清的贷款 `loan`）和确认页的 `loan_preview`；学生读本人的 `loans`、`loan_periods`、`loan_payments`；后台读全部。本期应还 `loan.next.amount`、全部结清 `loan.payoff`、每期估算利息 `interest_centi` 都由后端算好，界面只照写，不自己取整。
+数据：柜台用 `loan_quote`（额度 `limit`、`rate`、`penalty_rate`、能选的期数 `periods`、`max_periods`、`max_weeks`、`balance`、不能办的原因 `blocked`、未结清的贷款 `loan`）、选期数时和确认页的 `loan_preview`；学生读本人的 `loans`、`loan_periods`、`loan_payments`；后台读全部。本期应还 `loan.next.amount`、全部结清 `loan.payoff`、每期估算利息 `interest_centi` 都由后端算好，界面只照写，不自己取整。
 
 ## 写法
 
@@ -37,7 +37,7 @@
 
 - 单笔额度“165 HTB”，不能贷款时写“不能贷款”。
 - 本周贷款利率“5.89%/周”。
-- 最长期限“8 周”（`max_weeks`）。
+- 最长期限“48 周”（`max_weeks`）。
 
 下面按这位学生的情况，四种之一。
 
@@ -54,15 +54,20 @@
 
 1. **金额**：`Field`，单位 HTB，整数。提示“1 HTB 起，最多 165 HTB”；超过时 `is-error`“超过贷款额度：按现在的信用分最多能贷 165 HTB”。
 2. **用途**：`Field`，必填，最多 30 字，占位“例如：买文具”。
-3. **还款方式**：`Segmented`“分期还 / 一次还清”，下面一个 `QtyStepper`：分期是“期数”（每周一期），一次还清是“期限（周）”，1 到 8（`max_periods`、`max_weeks`），可以跨学期。提示写最后一期的日期：“最后一期 12月10日”。
-4. **放款方式**：`ChoiceCard` 两张，不放图标：“存入账户”（说明“活期 +130 HTB”）和“付现金”（说明“按面额配钞”）。选付现金时下面写配钞，写法同取款：“配钞：10元 × 13”。
+3. **还款方式**：`Segmented`“分期还 / 一次还清”，下面一个 `Segmented` 选期数，五段，取 `loan_quote.periods`（2、4、12、24、48），默认 4。分期时字段名“期数”，各段写“2 期”“4 期”……，提示“每周一期，最后一期 12月10日”；一次还清时字段名“期限”，各段写“2 周”“4 周”……，提示“12月10日 一次还清”。可以跨学期。
+4. **还款计划**：金额和期数都选好后显示（`loan_preview`，改了金额或期数重新读取），`dc-list-title`“还款计划”，下面小 `DataTable`（`aria-label`“还款计划”）：期、应还日、本金、估算利息（“约 7.66”）、合计（本金 + 估算利息，“约 39.66”）。
+   - 12 期以内全部列出。24、48 期先列前 3 期和最后一期，中间一行（`td` 横跨整行，`ink-muted`）写“…… 第 4～47 期”；表下 `dc-btn-ghost dc-btn-sm`“看全部 48 期”，点了列出全部，按钮改为“收起”。
+   - 等额本金除不尽时，余数加在最后几期，各期本金照服务器给的写，不自己算。
+   - 表下 `SummaryList`：本金“130 HTB”、估算利息“约 19.24 HTB”、应还合计“约 149.24 HTB”（`is-total`）、最后一期“12月10日”。
+   - 读取中表格显示 `Skeleton`（3 行），主按钮禁用；读取失败用 `Notice`（`danger`）“暂时无法算出还款计划”，加“重试”，主按钮禁用。
+5. **放款方式**：`ChoiceCard` 两张，不放图标：“存入账户”（说明“活期 +130 HTB”）和“付现金”（说明“按面额配钞”）。选付现金时下面显示配钞，写法同取款（见 `CounterServicePage`「配钞」，`dc-denoms` 加 `dc-kind-withdraw`）；凑不出时同样提示，并可以补拿备用金。
 
 右栏办理单：正在办理的一行“贷款 · 分 4 期，存入账户”，金额“+130”；付现金写“贷款 · 分 4 期，付现金”，金额写“现金 130”（活期不变）。`ActionBar` 主按钮“放款”，合计“贷款 130 HTB”。
 
 确认用 `Sheet`，标题“给张小明放款 130 HTB？”：
 
-- `SummaryList`：用途、还款方式、周利率“5.89%/周（还清前不变）”、放款方式（存入账户写“存入账户，活期 415 → 545 HTB”；付现金写“付现金，配钞 10元 × 13”）。
-- 还款计划用小 `DataTable`：期、应还日、本金、估算利息（`loan_preview` 的每期 `interest_centi`，“约 7.66”），`tfoot` 合计。
+- `SummaryList`：用途、还款方式、周利率“5.89%/周（还清前不变）”、放款方式（存入账户写“存入账户，活期 415 → 545 HTB”；付现金写“付现金，配钞 10 元 × 13 张”）。
+- 还款计划用同一张小 `DataTable`，全部列出（48 期也全部列出，弹层里可以滚动），`tfoot` 合计。
 - `caption`：“利息按天算，提前还就少付。逾期部分按罚息 8.835%/周 计息，并扣信用分。”
 - 按钮“取消”“确认放款”。
 
@@ -148,6 +153,8 @@
 - `REPAY_TOO_MUCH`（`{max}`）：“这笔贷款现在一共只需还 100 HTB。”
 - `INVALID_AMOUNT` 带 `{payoff}`：“还清本金要连利息零头一起付，全部结清是 100 HTB。”
 - 注销账号时的 `LOAN_OUTSTANDING`（`{student_no, loan_no}`）：“张小明 还有贷款没还清，结清后才能注销。”
+- `INVALID_INPUT`（`field: periods`）：“期数只能选 2、4、12、24、48 周。”
+- 付现金时 `CHANGE_UNAVAILABLE`：写法同取款（见 `CounterServicePage`「配钞」）。
 - 其余同存取款和定期：`STUDENT_INACTIVE`、`SELF_SERVICE_FORBIDDEN`、`OFF_DUTY`、`INSUFFICIENT_BALANCE`、`INVALID_AMOUNT`。
 
 使用者提供：柜台是 `loan_quote` 的结果和这位学生未结清的贷款；学生是本人的贷款和还款计划；后台是贷款列表、计划和还款记录。
