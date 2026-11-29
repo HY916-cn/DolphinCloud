@@ -4,13 +4,13 @@ import { Icon, Notice, Toast } from '@/components';
 import { AppError, explain } from '@/lib/errors';
 import { fileIcon } from '@/lib/files';
 import { formatTime } from '@/lib/format';
-import { codeDigits, formatSize, MAX_FILE, MAX_FILES, MAX_TOTAL, remaining, sendProgress, tooLarge } from '@/lib/public';
+import { codeDigits, contentsTotal, formatSize, MAX_FILE, MAX_FILES, MAX_TEXT, MAX_TOTAL, remaining, sendProgress, textChars, tooLarge } from '@/lib/public';
 import { call } from '@/lib/rpc';
 
 type Status = 'ready' | 'waiting' | 'uploading' | 'done' | 'failed';
 type Item = { key: number; file: File; status: Status; progress: number };
 type Problem = { title: string; text: string };
-type Pickup = { id: string; code: string; expires_at: string; files: { seq: number; name: string; size: number; url?: string }[] };
+type Pickup = { id: string; code: string; expires_at: string; files: { seq: number; name: string; size: number; url?: string }[]; text: string | null };
 
 const failure = (e: unknown, side: 'send' | 'receive') =>
   explain(e instanceof AppError ? e.code : '', { ...(e instanceof AppError ? e.detail : {}), transfer: side });
@@ -25,6 +25,7 @@ function useMinute() {
   return now;
 }
 const MB = 1_048_576;
+const chars = (n: number) => n.toLocaleString('en-US');
 
 // 步骤条: where the send or the take has got to; the steps before are done, the ones after still to come.
 function Steps({ names, at }: { names: string[]; at: number }) {
@@ -38,12 +39,12 @@ function Steps({ names, at }: { names: string[]; at: number }) {
 // 使用说明 at the bottom of the right column, one for each tab.
 const GUIDE = {
   send: {
-    rows: [['保留时间', '7 天，到期自动删除'], ['文件个数', '一次至多 20 个'], ['单个文件', '100 MB 以内'], ['合计大小', '200 MB 以内'], ['上传次数', '同一网络每小时 10 次']],
-    note: '不用登录，拿到取件码的人都能下载。请不要发送含个人信息的文件。',
+    rows: [['保留时间', '7 天，到期自动删除'], ['文件个数', '一次至多 20 个'], ['单个文件', '100 MB 以内'], ['合计大小', '200 MB 以内'], ['文字', '一次至多 10,000 字'], ['上传次数', '同一网络每小时 10 次']],
+    note: '不用登录，拿到取件码的人都能看到文件和文字。请不要发送含个人信息的内容。',
   },
   receive: {
     rows: [['有效期', '生成后 7 天'], ['下载次数', '有效期内不限'], ['输错取件码', '连错 10 次后等 10 分钟']],
-    note: '文件按原文件名保存到这台设备，不在页面里打开。',
+    note: '文件按原文件名保存到这台设备，不在页面里打开；文字照原样显示，可以复制。',
   },
 };
 function Guide({ tab }: { tab: keyof typeof GUIDE }) {
@@ -69,8 +70,8 @@ function Bar({ name, value, max, text, label, over }: { name: string; value: num
   );
 }
 
-// A sent or taken pickup's files: each with its size, and what they come to under the list.
-const filesTotal = (files: { size: number }[]) => `${files.length} 个文件，合计 ${formatSize(files.reduce((s, f) => s + f.size, 0))}`;
+// What a sent or taken pickup holds, under its list: 3 个文件，合计 24.6 MB；文字 62 字.
+const pickupTotal = (p: Pickup) => contentsTotal(p.files, textChars(p.text ?? ''));
 
 // Whether the moment `ms` has come.
 const past = (ms: number) => Date.now() >= ms;
@@ -91,7 +92,7 @@ function put(item: Item, url: string, progress: (p: number) => void) {
   });
 }
 
-// 文件传输 (/transfer, design system FileTransfer): send files for a 4-digit pickup code, or take them with one; no
+// 文件传输 (/transfer, design system FileTransfer): send files, a text or both for a 4-digit pickup code, or take them with one; no
 // sign-in. ?code= opens 接收 with the code and takes it at once. Each tab: the steps and the step at hand on the left,
 // 这次的额度 and 使用说明 on the right (7 : 5 on a computer, one column below that).
 export default function Transfer() {
@@ -121,6 +122,7 @@ export default function Transfer() {
 
 function Send() {
   const [items, setItems] = useState<Item[]>([]);
+  const [text, setText] = useState('');
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -149,6 +151,9 @@ function Send() {
   const total = files.reduce((s, f) => s + f.size, 0);
   const failed = items.some((i) => i.status === 'failed');
   const locked = busy || !!sending;
+  // The text goes with the send (only spaces and line breaks is none), counted as the server counts it.
+  const written = textChars(text);
+  const textOver = written > MAX_TEXT;
   const set = (key: number, patch: Partial<Item>) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   // The send is gone (past 2 hours, or the server no longer has it), or no longer holds these files: the list stays, all
   // of it waiting again, and 上传 starts a new send.
@@ -171,9 +176,10 @@ function Send() {
     setItems((now) => [...now, ...[...list].map((file) => ({ key: nextKey.current++, file, status: 'ready' as const, progress: 0 }))]);
   }
 
-  // One file after another; a file that fails is left for 重试未传完的 and the next goes on.
+  // One file after another; a file that fails is left for 重试未传完的 and the next goes on. A text alone uploads
+  // nothing: finish_transfer gives the code at once.
   async function upload() {
-    if (busy || limit) return;
+    if (busy || limit || textOver || !items.length && !written) return;
     setBusy(true);
     setProblem(null);
     const todo = items.filter((i) => i.status !== 'done');
@@ -184,7 +190,7 @@ function Send() {
       // A send past its 2 hours takes no more uploads: its addresses have expired with it.
       if (s && past(s.until)) throw new AppError('TRANSFER_NOT_FOUND');
       if (!s) {
-        const t = await call<{ id: string; upload_until: string; files: { seq: number; url: string }[] }>('create_transfer', { p_files: files });
+        const t = await call<{ id: string; upload_until: string; files: { seq: number; url: string }[] }>('create_transfer', { p_files: files, p_text: written ? text : null });
         setSending(s = { id: t.id, until: Date.parse(t.upload_until), files: new Map(items.map((i, n) => [i.key, t.files.find((f) => f.seq === n + 1)!])) });
       }
       for (const i of todo) {
@@ -220,6 +226,7 @@ function Send() {
   function again() {
     setSending(null);
     setItems([]);
+    setText('');
     setPickup(null);
     setProblem(null);
   }
@@ -243,7 +250,15 @@ function Send() {
             </div>
             {toast && <Toast text="已复制" onDone={() => setToast(false)} />}
           </section>
-          <ul className="dc-list" aria-label="这次发出的文件">
+          <ul className="dc-list" aria-label="这次发出的内容">
+            {pickup.text && (
+              <li>
+                <div className="dc-list-item">
+                  <span className="dc-list-icon"><Icon name="file-text" /></span>
+                  <span><span className="dc-file-name">文字</span><small>{chars(textChars(pickup.text))} 字</small></span>
+                </div>
+              </li>
+            )}
             {pickup.files.map((f) => (
               <li key={f.seq}>
                 <div className="dc-list-item">
@@ -253,15 +268,17 @@ function Send() {
               </li>
             ))}
           </ul>
-          <p className="dc-caption">{filesTotal(pickup.files)}</p>
+          <p className="dc-caption">{pickupTotal(pickup)}</p>
         </div>
         <div className="dc-stack is-sticky"><Guide tab="send" /></div>
       </div>
     );
   }
 
-  const shown = problem ?? (limit && explain('FILE_TOO_LARGE', limit));
-  const uploading = busy || !!sending;
+  const shown = problem ?? (limit && explain('FILE_TOO_LARGE', limit))
+    ?? (textOver && explain('INVALID_INPUT', { field: 'text', max: MAX_TEXT, count: written, transfer: 'send' }));
+  // A text alone has nothing to upload: it stays at 添加内容 while its code is asked for.
+  const uploading = (busy || !!sending) && items.length > 0;
   const progress = sendProgress(items.map((i) => ({ size: i.file.size, status: i.status, progress: i.progress })));
   return (
     <>
@@ -320,15 +337,35 @@ function Send() {
               })}
             </ul>
           )}
+          {/* 文字: read-only while a send is under way or has failed files; it goes with that send, not on its own. */}
+          <label className={`dc-field ${textOver ? 'is-error' : ''}`}>
+            <span className="dc-field-label">文字</span>
+            <span className="dc-input-wrap dc-input-area">
+              <textarea className="dc-input" rows={4} autoComplete="off" aria-describedby="send-text-hint" readOnly={locked}
+                value={text} onChange={(e) => { setText(e.target.value); if (problem?.title === '文字太长') setProblem(null); }} />
+            </span>
+            <span className="dc-field-hint" id="send-text-hint">
+              {textOver ? <><Icon name="warning" />超出 {chars(written - MAX_TEXT)} 字，一次至多 10,000 字，请删去一些或分几次发送。</> : '可以只发文字，不带文件。'}
+              <span className="dc-field-count">{chars(written)} / 10,000 字</span>
+            </span>
+          </label>
         </div>
         <div className="dc-stack is-sticky">
-          {items.length > 0 && !uploading && (
+          {(items.length > 0 || written > 0) && !uploading && !busy && (
             <section className="dc-card dc-stack" aria-labelledby="quota">
               <h2 className="heading" id="quota">这次的额度</h2>
-              <Bar name="文件个数" value={items.length} max={MAX_FILES} text={`${items.length} / ${MAX_FILES}`}
-                over={items.length > MAX_FILES ? `超出 ${items.length - MAX_FILES} 个，请移除一些文件。` : undefined} />
-              <Bar name="合计大小" value={Math.round((total / MB) * 10) / 10} max={MAX_TOTAL / MB} text={`${formatSize(total)} / 200 MB`}
-                over={total > MAX_TOTAL ? `超出 ${formatSize(total - MAX_TOTAL)}，请移除一些文件。` : undefined} />
+              {items.length > 0 && (
+                <>
+                  <Bar name="文件个数" value={items.length} max={MAX_FILES} text={`${items.length} / ${MAX_FILES}`}
+                    over={items.length > MAX_FILES ? `超出 ${items.length - MAX_FILES} 个，请移除一些文件。` : undefined} />
+                  <Bar name="合计大小" value={Math.round((total / MB) * 10) / 10} max={MAX_TOTAL / MB} text={`${formatSize(total)} / 200 MB`}
+                    over={total > MAX_TOTAL ? `超出 ${formatSize(total - MAX_TOTAL)}，请移除一些文件。` : undefined} />
+                </>
+              )}
+              {written > 0 && (
+                <Bar name="文字" value={written} max={MAX_TEXT} text={`${chars(written)} / 10,000 字`}
+                  over={textOver ? `超出 ${chars(written - MAX_TEXT)} 字，请删去一些文字。` : undefined} />
+              )}
             </section>
           )}
           <Guide tab="send" />
@@ -336,14 +373,15 @@ function Send() {
       </div>
       <div className="dc-actions">
         <button className={`dc-btn dc-btn-primary ${busy ? 'is-loading' : ''}`} type="button"
-          disabled={!items.length || !!limit || busy || blocked} onClick={upload}>
-          <Icon name="upload" />{busy ? '正在上传' : failed ? '重试未传完的' : items.length ? `上传 ${items.length} 个文件` : '上传'}
+          disabled={!items.length && !written || !!limit || textOver || busy || blocked} onClick={upload}>
+          <Icon name="upload" />{busy ? (items.length ? '正在上传' : '正在发送') : failed ? '重试未传完的'
+            : items.length ? `上传 ${items.length} 个文件` : written ? '发送文字' : '上传'}
         </button>
       </div>
     </>
   );
 }
-const SEND_STEPS = ['选择文件', '上传', '告诉对方取件码'];
+const SEND_STEPS = ['添加内容', '上传', '告诉对方取件码'];
 
 function Receive({ initial }: { initial: string }) {
   const [digits, setDigits] = useState(() => [...initial.padEnd(4, ' ')].map((c) => c.trim()));
@@ -351,6 +389,7 @@ function Receive({ initial }: { initial: string }) {
   const [problem, setProblem] = useState<(Problem & { n: number }) | null>(null);
   const [locked, setLocked] = useState(false);
   const [pickup, setPickup] = useState<Pickup | null>(null);
+  const [toast, setToast] = useState(false);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const code = digits.join('');
   const now = useMinute();
@@ -410,7 +449,7 @@ function Receive({ initial }: { initial: string }) {
   return (
     <div className="dc-split">
       <div className="dc-stack">
-        <Steps names={['输入取件码', '下载文件']} at={pickup ? 1 : 0} />
+        <Steps names={['输入取件码', '查看和下载']} at={pickup ? 1 : 0} />
         {problem && <Notice tone="danger" title={problem.title}>{problem.text}</Notice>}
         <section className="dc-card dc-stack">
           <fieldset key={problem?.n} className={`dc-code ${problem ? 'is-error' : ''}`} aria-label="取件码" disabled={locked}>
@@ -432,7 +471,19 @@ function Receive({ initial }: { initial: string }) {
               <p className="dc-pickup-due">{due(pickup.expires_at)}</p>
               <p className="dc-caption">{remaining(pickup.expires_at, now)}，有效期内可以反复下载。</p>
             </div>
-            <ul className="dc-list" aria-label="文件">
+            {/* The text as plain text: kept as written, no HTML, addresses not made links. */}
+            {pickup.text && (
+              <section className="dc-stack" aria-labelledby="receive-text">
+                <div className="dc-section-head">
+                  <h2 className="heading" id="receive-text">文字 <small className="dc-caption">{chars(textChars(pickup.text))} 字</small></h2>
+                  <button className="dc-btn dc-btn-secondary dc-btn-sm" type="button"
+                    onClick={() => navigator.clipboard.writeText(pickup.text!).then(() => setToast(true), () => {})}>复制文字</button>
+                </div>
+                <div className="dc-transfer-text" tabIndex={0} role="region" aria-labelledby="receive-text">{pickup.text}</div>
+                {toast && <Toast text="已复制" onDone={() => setToast(false)} />}
+              </section>
+            )}
+            {pickup.files.length > 0 && <ul className="dc-list" aria-label="文件">
               {pickup.files.map((f) => (
                 <li key={f.seq}>
                   <div className="dc-list-item">
@@ -443,8 +494,8 @@ function Receive({ initial }: { initial: string }) {
                   </div>
                 </li>
               ))}
-            </ul>
-            <p className="dc-caption">{filesTotal(pickup.files)}</p>
+            </ul>}
+            <p className="dc-caption">{pickupTotal(pickup)}</p>
           </>
         )}
       </div>

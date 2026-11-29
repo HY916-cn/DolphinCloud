@@ -122,7 +122,10 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
           : { title: '已经复核过', text: '这次上班已经复核过了。' };
       }
       if (d.transfer && d.field === 'reason') return { title: '请写明原因', text: '请写明删除的原因，最多 200 字。' };
-      if (d.transfer && d.field === 'files') return { title: '文件不对', text: '文件名要在 255 字以内，请改名后重新选择。' };
+      if (d.transfer && d.field === 'text') {
+        return { title: '文字太长', text: `${d.count ? `这次写了 ${Number(d.count).toLocaleString('en-US')} 字，` : ''}一次至多 ${Number(d.max ?? 10000).toLocaleString('en-US')} 字，请分几次发送。` };
+      }
+      if (d.transfer === 'send') return { title: '文件不对', text: '文件名要在 255 字以内，请改名后重新选择。' };
       if (d.field === 'price') return { title: '价格有误', text: '价格要是 1～1,000,000 HTB 的整数' };
       if (d.field === 'rates') return { title: '工资标准有误', text: '工资标准每格 1～10000 HTB。' };
       if (d.field === 'user_id' && d.payroll) return { title: '不参与考勤', text: '银行管理员和运维员不参与考勤。' };

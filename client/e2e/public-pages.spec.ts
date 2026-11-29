@@ -187,12 +187,12 @@ test('大屏时间: Shanghai time to the second, calibrated', async ({ page }) =
 test('发送 two small files for a pickup code', async ({ page }) => {
   await page.goto('/transfer');
   const steps = page.getByRole('list', { name: '步骤' }).locator('li');
-  await expect(steps).toHaveText(['选择文件', '上传', '告诉对方取件码']);
+  await expect(steps).toHaveText(['添加内容', '上传', '告诉对方取件码']);
   await expect(steps.first()).toHaveAttribute('aria-current', 'step');
   await expect(page.getByRole('button', { name: '上传', exact: true })).toBeDisabled();
   await expect(page.getByRole('heading', { name: '这次的额度' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '使用说明' }).locator('.dc-kv > div')).toHaveText([
-    '保留时间7 天，到期自动删除', '文件个数一次至多 20 个', '单个文件100 MB 以内', '合计大小200 MB 以内', '上传次数同一网络每小时 10 次']);
+    '保留时间7 天，到期自动删除', '文件个数一次至多 20 个', '单个文件100 MB 以内', '合计大小200 MB 以内', '文字一次至多 10,000 字', '上传次数同一网络每小时 10 次']);
   await page.locator('input[type="file"]').setInputFiles([
     { name: '报告.txt', mimeType: 'text/plain', buffer: Buffer.from('海豚银行 11 月报表') },
     { name: 'empty.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(0) },
@@ -212,8 +212,8 @@ test('发送 two small files for a pickup code', async ({ page }) => {
   await expect(page.locator('.dc-pickup-due')).toHaveText(/^\d{1,2}月\d{1,2}日 \d\d:\d\d 到期$/);
   // 7 days from the server's clock, read on the browser's: a little either way.
   await expect(page.locator('.dc-pickup .dc-caption')).toHaveText(/^还剩 (7 天|6 天 23 小时)$/);
-  await expect(page.getByRole('list', { name: '这次发出的文件' }).locator('.dc-list-item')).toHaveText(['报告.txt1 KB', 'empty.bin1 KB']);
-  await expectIcons(page, '这次发出的文件', ['file-text', 'file']);
+  await expect(page.getByRole('list', { name: '这次发出的内容' }).locator('.dc-list-item')).toHaveText(['报告.txt1 KB', 'empty.bin1 KB']);
+  await expectIcons(page, '这次发出的内容', ['file-text', 'file']);
   await expect(page.getByText('2 个文件，合计 1 KB')).toBeVisible();
   await expect(page.locator('.dc-actions')).toHaveCount(0);
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -268,7 +268,7 @@ test('接收 with the code lists the files and downloads them under their names'
   await expect(files.locator('.dc-file-name')).toHaveText(['报告.txt', 'empty.bin']);
   await expectIcons(page, '文件', ['file-text', 'file']);
   await expect(files.locator('small')).toHaveText(['1 KB', '1 KB']);
-  await expect(page.getByRole('list', { name: '步骤' }).locator('li[aria-current="step"]')).toHaveText('下载文件');
+  await expect(page.getByRole('list', { name: '步骤' }).locator('li[aria-current="step"]')).toHaveText('查看和下载');
   await expect(page.getByText(/^还剩 (7 天|6 天 23 小时)，有效期内可以反复下载。$/)).toBeVisible();
   await expect(page.getByText('2 个文件，合计 1 KB')).toBeVisible();
   await expect(page.getByRole('tabpanel', { name: '接收' }).getByRole('region', { name: '使用说明' }).locator('.dc-kv > div'))
@@ -301,6 +301,97 @@ test('a wrong code says so and empties the boxes', async ({ page }) => {
   await typed(page).toEqual(['', '', '', '']);
   await expect(boxes(page).first()).toBeFocused();
   await expect(page.locator('.dc-code')).toHaveClass(/is-error/);
+});
+
+test('发送 a text alone: no upload, the code at once, and 接收 shows it as written', async ({ page }) => {
+  await page.goto('/transfer');
+  const field = page.getByRole('textbox', { name: /^文字/ });
+  const hint = page.locator('#send-text-hint');
+  await expect(hint).toHaveText('可以只发文字，不带文件。0 / 10,000 字');
+  // Only spaces and line breaks is no text.
+  await field.fill('  \n  ');
+  await expect(page.getByRole('button', { name: '上传', exact: true })).toBeDisabled();
+  const text = '王老师：\n  周五带课本 <b>不加粗</b>\nhttps://example.com/运动会';
+  await field.fill(`  ${text}\n`);
+  const n = [...text].length;
+  await expect(hint.locator('.dc-field-count')).toHaveText(`${n} / 10,000 字`);
+  // 这次的额度 has only the text's bar.
+  await expect(page.getByRole('region', { name: '这次的额度' }).locator('.dc-progress-head')).toHaveText([`文字${n} / 10,000 字`]);
+  const uploads: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/upload/')) uploads.push(r.url()); });
+  await page.getByRole('button', { name: '发送文字' }).click();
+  await expect(pickup(page)).toHaveText(/^\d{4}$/);
+  const textCode = (await pickup(page).textContent())!;
+  expect(uploads).toEqual([]);
+  const sent = page.getByRole('list', { name: '这次发出的内容' }).locator('.dc-list-item');
+  await expect(sent).toHaveText([`文字${n} 字`]);
+  await expectIcons(page, '这次发出的内容', ['file-text']);
+  await expect(page.getByText(`文字 ${n} 字`, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '再发一批' }).click();
+  await expect(field).toHaveValue('');
+  // 接收: the text as plain text, trimmed, line breaks and spaces kept, no HTML and no links; no file list.
+  await page.goto(`/transfer?code=${textCode}`);
+  const shown = page.locator('.dc-transfer-text');
+  await expect(shown).toHaveJSProperty('textContent', text);
+  await expect(shown.locator('b, a')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: '文件' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: `文字 ${n} 字` })).toBeVisible();
+  await expect(page.locator('p.dc-caption', { hasText: /^文字 \d+ 字$/ })).toHaveText(`文字 ${n} 字`);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: '复制文字' }).click();
+  await expect(page.locator('.dc-toast')).toHaveText('已复制');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  sql(`delete from public.transfers where code = '${textCode}'`);
+});
+
+test('发送 files with a text: both go, and 接收 shows the text above the files', async ({ page }) => {
+  await page.goto('/transfer');
+  await page.locator('input[type="file"]').setInputFiles([{ name: '名单.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b') }]);
+  await page.getByRole('textbox', { name: /^文字/ }).fill('明天带课本');
+  await expect(page.getByRole('region', { name: '这次的额度' }).locator('.dc-progress-head'))
+    .toHaveText(['文件个数1 / 20', '合计大小1 KB / 200 MB', '文字5 / 10,000 字']);
+  await page.getByRole('button', { name: '上传 1 个文件' }).click();
+  await expect(pickup(page)).toHaveText(/^\d{4}$/);
+  const both = (await pickup(page).textContent())!;
+  await expect(page.getByRole('list', { name: '这次发出的内容' }).locator('.dc-list-item')).toHaveText(['文字5 字', '名单.csv1 KB']);
+  await expect(page.getByText('1 个文件，合计 1 KB；文字 5 字')).toBeVisible();
+  await page.goto(`/transfer?code=${both}`);
+  await expect(page.locator('.dc-transfer-text')).toHaveText('明天带课本');
+  await expect(page.getByRole('heading', { name: '文字 5 字' })).toBeVisible();
+  await expect(page.getByRole('list', { name: '文件' }).locator('.dc-file-name')).toHaveText(['名单.csv']);
+  await expect(page.getByText('1 个文件，合计 1 KB；文字 5 字')).toBeVisible();
+  // 后台 sees only how long the text is.
+  await signIn(page, '工作人员', 'admin');
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto('/admin/transfers');
+  const row = page.getByRole('list', { name: '未到期的取件' }).locator('.dc-list-item').filter({ hasText: '名单.csv' });
+  await expect(row).toContainText('1 个文件 · 1 KB · 文字 5 字');
+  await expect(row).not.toContainText('明天带课本');
+  await row.getByRole('button', { name: '删除' }).click();
+  await expect(page.locator('.dc-sheet-title')).toHaveText('删除这 1 个文件和文字？');
+  await expect(page.locator('.dc-sheet-text')).toHaveText('删除后取件码立即失效，内容不能恢复。');
+  await page.getByRole('button', { name: '取消' }).click();
+  sql(`delete from public.transfers where code = '${both}'`);
+});
+
+test('发送 a text over 10,000 characters: the field and its bar turn red, and nothing can be sent', async ({ page }) => {
+  await page.goto('/transfer');
+  const field = page.getByRole('textbox', { name: /^文字/ });
+  await field.fill('字'.repeat(10_234));
+  const label = page.locator('.dc-field').filter({ has: field });
+  await expect(label).toHaveClass(/is-error/);
+  await expect(page.locator('#send-text-hint')).toHaveText('超出 234 字，一次至多 10,000 字，请删去一些或分几次发送。10,234 / 10,000 字');
+  const bar = page.getByRole('region', { name: '这次的额度' }).locator('.dc-progress');
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toHaveClass(/is-danger/);
+  await expect(bar.locator('.dc-caption')).toHaveText('超出 234 字，请删去一些文字。');
+  await expect(page.locator('.dc-notice-danger')).toContainText('文字太长这次写了 10,234 字，一次至多 10,000 字，请分几次发送。');
+  await expect(page.getByRole('button', { name: '发送文字' })).toBeDisabled();
+  // Exactly 10,000 can go.
+  await field.fill('字'.repeat(10_000));
+  await expect(label).not.toHaveClass(/is-error/);
+  await expect(page.locator('.dc-notice-danger')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '发送文字' })).toBeEnabled();
 });
 
 test('后台「文件」lists the pickup without its code and deletes it with a reason', async ({ page }) => {
@@ -362,7 +453,7 @@ test.describe(() => {
     await expect(page.getByRole('button', { name: '选择文件' })).toBeEnabled();
     await page.getByRole('button', { name: '上传 1 个文件' }).click();
     await expect(pickup(page)).toHaveText(/^\d{4}$/);
-    await expect(page.getByRole('list', { name: '这次发出的文件' }).locator('.dc-file-name')).toHaveText(['a.txt']);
+    await expect(page.getByRole('list', { name: '这次发出的内容' }).locator('.dc-file-name')).toHaveText(['a.txt']);
   });
 
   test('发送: a send past its 2 hours starts over with the same files', async ({ page }) => {

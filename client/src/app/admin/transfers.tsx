@@ -7,8 +7,12 @@ import { formatTime } from '@/lib/format';
 import { formatSize } from '@/lib/public';
 import { call } from '@/lib/rpc';
 
-// list_transfers() (PHASE-2.md §15): the pickups not yet expired, newest first, without their codes.
-type Pickup = { id: string; created_at: string; expires_at: string; total: number; files: { seq: number; name: string; size: number }[]; ip: string };
+// list_transfers() (PHASE-2.md §15): the pickups not yet expired, newest first, without their codes; of a text only its
+// length (text_chars, 0 without one), never the text.
+type Pickup = {
+  id: string; created_at: string; expires_at: string; total: number; files: { seq: number; name: string; size: number }[]; text_chars: number; ip: string;
+};
+const chars = (n: number) => n.toLocaleString('en-US');
 type List = { count: number; total: number; limit: number; transfers: Pickup[] };
 
 // 文件传输 (bank admin, design system FileTransfer 后台): the pickups not yet expired, each deleted early with a reason.
@@ -36,11 +40,12 @@ export default function Transfers() {
                 {d.transfers.map((t) => (
                   <li key={t.id}>
                     <div className="dc-list-item">
-                      <span className="dc-list-icon"><Icon name={filesIcon(t.files.map((f) => f.name))} /></span>
+                      <span className="dc-list-icon"><Icon name={t.files.length ? filesIcon(t.files.map((f) => f.name)) : 'file-text'} /></span>
                       <span>
-                        {t.files.length} 个文件 · <b>{formatSize(t.total)}</b>
+                        {t.files.length ? <>{t.files.length} 个文件 · <b>{formatSize(t.total)}</b>{t.text_chars > 0 && ` · 文字 ${chars(t.text_chars)} 字`}</>
+                          : <>文字 · <b>{chars(t.text_chars)} 字</b></>}
                         <small>{formatTime(t.created_at)} 生成 · {formatTime(t.expires_at)} 到期 · 来源 {t.ip}</small>
-                        <small className="dc-file-name">{t.files.map((f) => f.name).join('、')}</small>
+                        {t.files.length > 0 && <small className="dc-file-name">{t.files.map((f) => f.name).join('、')}</small>}
                       </span>
                       <button className="dc-btn dc-btn-ghost dc-btn-sm is-danger" type="button" onClick={() => setDeleting(t)}>删除</button>
                     </div>
@@ -90,7 +95,8 @@ function DeleteSheet({ t, onClose, onDone }: { t: Pickup; onClose: () => void; o
   }
 
   return (
-    <ConfirmSheet title={`删除这 ${t.files.length} 个文件？`} text="删除后取件码立即失效，文件不能恢复。" confirm="确认删除" busy={busy}
+    <ConfirmSheet title={!t.files.length ? '删除这段文字？' : `删除这 ${t.files.length} 个文件${t.text_chars ? '和文字' : ''}？`}
+      text="删除后取件码立即失效，内容不能恢复。" confirm="确认删除" busy={busy}
       onConfirm={confirm} onClose={onClose}>
       <label className={`dc-field ${tried && empty ? 'is-error' : ''}`}>
         <span className="dc-field-label"><Icon name="help" />原因</span>

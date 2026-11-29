@@ -154,3 +154,6 @@ assert.deepEqual(explain('RATE_LIMITED', { transfer: 'receive' }), { title: '输
 assert.equal(explain('NETWORK', { transfer: 'send' }).title, '没有传完');
 assert.equal(explain('NETWORK').title, '网络已断开');
 assert.equal(explain('INVALID_INPUT', { field: 'reason', transfer: 'admin' }).text, '请写明删除的原因，最多 200 字。');
+assert.deepEqual(explain('INVALID_INPUT', { field: 'text', max: 10000, transfer: 'send' }), { title: '文字太长', text: '一次至多 10,000 字，请分几次发送。' });
+assert.equal(explain('INVALID_INPUT', { field: 'text', max: 10000, count: 10234, transfer: 'send' }).text, '这次写了 10,234 字，一次至多 10,000 字，请分几次发送。');
+assert.equal(explain('INVALID_INPUT', { field: 'files', transfer: 'send' }).title, '文件不对');

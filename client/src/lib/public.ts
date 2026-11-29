@@ -37,6 +37,18 @@ export function tooLarge(files: Picked[]) {
   return null;
 }
 
+// A send's text (FileTransfer 文字): at most 10,000 characters, counted as the server counts them (char_length, after
+// white space at both ends is trimmed: a text of only spaces and line breaks is none).
+export const MAX_TEXT = 10_000;
+export const textChars = (text: string) => [...text.trim()].length;
+const count = (n: number) => n.toLocaleString('en-US');
+
+// 3 个文件，合计 24.6 MB；文字 62 字 under a sent or taken pickup: 文字 62 字 for a text alone, no 文字 without one.
+export function contentsTotal(files: { size: number }[], chars: number) {
+  const parts = [files.length && `${files.length} 个文件，合计 ${formatSize(files.reduce((s, f) => s + f.size, 0))}`, chars && `文字 ${count(chars)} 字`];
+  return parts.filter(Boolean).join('；');
+}
+
 // What a send has left (FileTransfer 上传): the files not yet uploaded, the one under way counted, and the bytes sent of
 // all of them, the one under way by its percent; percent rounds down, and a send of empty files is 100 once done.
 type Sending = { size: number; status: 'ready' | 'waiting' | 'uploading' | 'done' | 'failed'; progress: number };

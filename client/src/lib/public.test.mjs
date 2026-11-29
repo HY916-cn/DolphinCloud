@@ -146,4 +146,14 @@ assert.equal(remaining(at(5 * 60), NOW), '还剩 5 小时');
 assert.equal(remaining(at(12), NOW), '还剩 12 分钟');
 assert.equal(remaining(at(0), NOW), '还剩 0 分钟');
 assert.equal(remaining(new Date(NOW).toISOString(), NOW), '已到期');
+// 文字: counted as char_length after trimming; only spaces and line breaks is none.
+const { contentsTotal, textChars } = await import('./public.ts');
+assert.equal(textChars('  \n\t  '), 0);
+assert.equal(textChars(' 明天带课本\n'), 5);
+assert.equal(textChars('a\nb'), 3); // a line break counts
+assert.equal(textChars('👍好'), 2); // one emoji is one character
+assert.equal(contentsTotal([{ size: 13_002_342 }, { size: 12_792_627 }, { size: 0 }], 62), '3 个文件，合计 24.6 MB；文字 62 字');
+assert.equal(contentsTotal([], 1234), '文字 1,234 字');
+assert.equal(contentsTotal([{ size: 500 }], 0), '1 个文件，合计 1 KB');
+
 console.log('public ok');
