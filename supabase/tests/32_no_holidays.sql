@@ -1,6 +1,6 @@
 -- 学期内与假期相同 (PHASE-2.md §6.2, §6.3, §10.3, §13, §17, M20): with no term registered at all, every day does all the
 -- daily work and every Monday all the weekly work; the days the jobs had done before stay as they were; a loan opens on
--- any day for up to 8 weeks past a term's end, and a term closes with a loan still open; no business is refused for want
+-- any day for up to 48 weeks past a term's end, and a term closes with a loan still open; no business is refused for want
 -- of a term any more.
 \ir helpers/setup.psql
 
@@ -57,17 +57,17 @@ select is(app_private.term_open_items((select t from terms t where name = '三�
 select isnt(tests.call(:'teacher', format('select close_term(%L)', (select id from terms where name = '三月'))) ->> 'closed_at', null, 'the term closes');
 select is((select status from loans where student_no = 'c'), 'active', 'and the loan runs on as it was');
 
--- The counter today with no term: a loan for 8 weeks; then in a term ending in 3 days, 8 weeks still.
+-- The counter today with no term: a loan for 48 weeks; then in a term ending in 3 days, 48 weeks still.
 select tests.student('s2', 50);
 select tests.student('s3', 50);
 select is(tests.call(:'teller', 'select loan_quote(''s2'')') - 'student_no' - 'score' - 'limit' - 'rate' - 'penalty_rate' - 'balance',
-  '{"term":null,"max_weeks":8,"max_periods":8,"blocked":null,"loan":null}', 'no term: the quote has nothing in the way');
-select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 40, '买书', 'installment', 8, 'account')$$) #>> '{loan,schedule,7,due_on}',
-  (:'today'::date + 56)::text, 'a loan of 8 periods paid out');
+  '{"term":null,"periods":[2,4,12,24,48],"max_weeks":48,"max_periods":48,"blocked":null,"loan":null}', 'no term: the quote has nothing in the way');
+select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 48, '买书', 'installment', 48, 'account')$$) #>> '{loan,schedule,47,due_on}',
+  (:'today'::date + 336)::text, 'a loan of 48 periods paid out');
 insert into terms (name, starts_on, ends_on) values ('本学期', :'today'::date - 10, :'today'::date + 3);
-select is(tests.call(:'teller', 'select loan_quote(''s3'')') ->> 'max_weeks', '8', 'in a term ending in 3 days, still 8 weeks');
-select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's3', 40, '买书', 'bullet', 8, 'account')$$) #>> '{loan,schedule,0,due_on}',
-  (:'today'::date + 56)::text, 'due well past the term''s end');
+select is(tests.call(:'teller', 'select loan_quote(''s3'')') ->> 'max_weeks', '48', 'in a term ending in 3 days, still 48 weeks');
+select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's3', 40, '买书', 'bullet', 12, 'account')$$) #>> '{loan,schedule,0,due_on}',
+  (:'today'::date + 84)::text, 'due well past the term''s end');
 
 -- No function refuses for want of a term or for running past one.
 select is(count(*)::int, 0, 'NO_TERM and TERM_TOO_LONG are gone') from pg_proc where prosrc ~ 'NO_TERM|TERM_TOO_LONG';

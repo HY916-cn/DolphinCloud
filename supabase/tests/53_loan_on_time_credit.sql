@@ -10,11 +10,11 @@ create function tests.points(p_no text) returns text language sql as $$
   select coalesce(string_agg(concat_ws(' ', rule, delta, ref), ', ' order by id), '') from credit_events where student_no = p_no
 $$;
 
--- At the counter today: 100 in 8 periods into the account, paid back in full at once.
+-- At the counter today: 100 in 12 periods into the account, paid back in full at once.
 select tests.student('s1', 100) as s1 \gset
-select tests.call(:'t1', $$select open_loan('00000000-0000-4000-8000-0000000000f1', 's1', 100, '买文具', 'installment', 8, 'account')$$);
+select tests.call(:'t1', $$select open_loan('00000000-0000-4000-8000-0000000000f1', 's1', 100, '买文具', 'installment', 12, 'account')$$);
 select is(tests.call(:'t1', $$select repay_loan(gen_random_uuid(), '00000000-0000-4000-8000-0000000000f1', 100, 'account', null)$$) #>> '{loan,status}',
-  'closed', '8 periods borrowed and paid off the same day');
+  'closed', '12 periods borrowed and paid off the same day');
 select is(tests.points('s1'), '', 'no 按时还款 and no 提前还清');
 select is((select score from credit_scores where student_no = 's1'), 600, 'the score as it was');
 

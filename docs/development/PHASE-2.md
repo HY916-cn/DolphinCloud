@@ -129,9 +129,11 @@ P1 §7.5 的「柜员下班总结」在逐笔业务之后加一张现金表，�
 - 面额列取参数 `denominations`（P1 §5.3）。
 - **收入** = 存款收到的 + 现金兑换收到的 + 现金还款收到的。
 - **付出** = 取款配出的 + 现金兑换找零 + 现金放款配出的。
+- **备用金** = 上班时登记的 + 中途补拿的（`add_float`，见 7.1）。总结在现金表下逐次列出补拿：时间、各面额张数、合计、经办人。
 - **应有** = 备用金 + 收入 − 付出。某面额为负时写「少 N 张」（备用金里这种面额不够，柜员用了别的面额找零）。
 - 已冲正的业务和它的冲正流水都不计入。冲正发生在另一次上班时，现金计入办理冲正的那次上班（见 7.3）。
-- 「实点」一行在下班时由柜员录入（第 7 节）；打印的总结里是空格，签字人手写核对。
+- 「实点」一行在下班时由柜员录入（第 7 节）；打印的总结里自动填上柜员录入的实点，签字人照着核对。
+- **配钞**：取款、现金兑换找零和现金放款付出的面额由服务器从储蓄盒里配（客户端不传面额）。储蓄盒现有各面额 = 这次上班的应有（`duty_cash` 的 `expected`，含补拿的备用金，负数按 0 算；兑换找零时先加上学生交来的面额）。配法：在现有张数之内凑出正好的金额，张数最少；同样少时大面额多的优先（有张数上限，用动态规划，不用贪心）。凑不出时这笔业务不办理，返回 `CHANGE_UNAVAILABLE`，写明现有零钱最多能付多少、还差多少、建议补拿哪些面额（差额按不限张数的张数最少配），柜员补拿备用金并登记后再办理。没有登记备用金的上班（备用金上线前开始的）和不在任何上班里的付出（如补录）仍按面额从大到小配。客户端按同一规则预览（`cash_plan`，或 `client/src/lib/cash.ts` 的 `planPayout`），以服务器返回的 `denominations` 为准。离线存款不受影响。
 
 ---
 
@@ -186,7 +188,7 @@ P1 §7.5 的「柜员下班总结」在逐笔业务之后加一张现金表，�
 ### 6.2 学期与各项规则
 
 - 计息、结息、锚点、信用分、贷款都不区分学期内和假期：每天都计活期利息和贷款利息、处理自动扣款和逾期，每个周一都结息、加减信用分、公布锚点（第 13 节），周末和节假日也算（一周 7 天）。
-- **期限**：贷款最长 8 周，定期按所选期限，应还日、到期日都可以落在假期或下一学期；理财没有期限，持有到卖出。
+- **期限**：贷款可选 2 / 4 / 12 / 24 / 48 周，定期按所选期限，应还日、到期日都可以落在假期或下一学期；理财没有期限，持有到卖出。
 - 学期最后几天的利息由学期结束后的第一个周一结清；学期开始后的第一个周一照常调整锚点、加减信用分。
 - 这套规则从 M20 的迁移（`20261129000000_no_holidays.sql`）执行那天起生效。此前定时任务已经处理过、标为假期（`holiday`）的日子不回头重算：那些日子没有计息记录和每周加减分，也没有锚点。
 
@@ -206,7 +208,7 @@ P1 §7.5 的「柜员下班总结」在逐笔业务之后加一张现金表，�
 ### 7.1 流程
 
 1. **上班**：柜员点「上班」时登记储蓄盒里的备用金（各面额张数）：储蓄盒里现有的零钱。默认是上次下班时点出的张数，复核时改过的按复核的数；按实际张数修改，没有就填 0。默认张数由服务器给出（`default_float()`）：复核时录入的实点，否则柜员的实点，都没有时取上次的备用金，从未上过班时全为 0。
-2. **办理**：照常。
+2. **办理**：照常。储蓄盒的零钱凑不出要付的金额时，柜员再去拿备用金，放进储蓄盒后登记（`add_float`，各面额张数）：加到这次上班的备用金上，应有随之增加，每次补拿单独记一行（时间、各面额、经办人），写日志。只能在今天开始、还没下班的上班里登记；不生成风险提醒，补拿的钱和其余备用金一样在下班和复核时点数。
 3. **下班**：下班总结（第 4 节）生成后，柜员数储蓄盒，录入各面额的实点张数。系统按面额比对：
    - 每种面额都相等：显示「平账」，打印签字后确认下班。
    - 有差额：显示每种面额多几张、少几张（差额 = 实点 − 应有），以及本次上班的逐笔现金业务，供柜员逐笔核对；柜员必须写明原因（1～200 字）才能确认下班，同时生成一条风险提醒（`cash_unbalanced`）。
@@ -489,9 +491,9 @@ P1 §7.5 的「柜员下班总结」在逐笔业务之后加一张现金表，�
 - 新贷款填：
   - 金额：1 HTB 起，不超过按信用分算出的额度。
   - 用途：必填文字，1～30 字。
-  - 还款方式：分期（每周一期，期数 1～8）或一次还清（期限 1～8 周）。最后一期的应还日 = 放款那天 + 7 × 期数（周数），可以晚于学期末，落在假期或下一学期。
+  - 还款方式：分期（每周一期）或一次还清，期数（周数）只能选 2、4、12、24、48，其他值 `INVALID_INPUT`（`{"field":"periods","options":[2,4,12,24,48]}`）。最后一期的应还日 = 放款那天 + 7 × 期数（周数），可以晚于学期末，落在假期或下一学期。以前放的 1～8 期的贷款照原计划还。
   - 放款方式：存入账户，或付现金（按面额配钞，同取款）。
-- 确认页列出全部应还日和每期应还本金、估算利息（`loan_preview`，算法见 10.4），二次确认后放款，生成一笔 `loan` 流水。存入账户的活期增加；付现金的活期不变，`cash_delta` 为负，配钞记在流水的 `denominations`，计入下班总结的「付出」。
+- 选期限时就显示整个还款方案（`loan_preview`，算法见 10.4）：每期应还日、本金、估算利息和合计，下面写本金、利息、应还合计和最后一期的日期；确认页列出同一张表，二次确认后放款，生成一笔 `loan` 流水。存入账户的活期增加；付现金的活期不变，`cash_delta` 为负，配钞记在流水的 `denominations`，计入下班总结的「付出」。
 - 放款时锁定周利率 = `loan_rate(本周锚点, 当时的分数)`，记在 `loans.rate`，还清前不变；罚息利率 = `penalty_rate(loans.rate)`。
 - 贷款号 = `DK` + 放款日 `YYMMDD` + 序号（全系统递增，至少 4 位，如 `DK2611120001`）。
 - 不能办的情况：信用分低于 400（`CREDIT_TOO_LOW`，详情 `{"score","min_score"}`）、超过额度（`OVER_CREDIT_LIMIT`，详情 `{"limit"}`）、有未结清贷款（`LOAN_OUTSTANDING`）、账户不是在读（`STUDENT_INACTIVE`）、为本人或本人的工资账户办理（`SELF_SERVICE_FORBIDDEN`）。柜员要在上班中（`OFF_DUTY`），行长不办理。
@@ -500,10 +502,10 @@ P1 §7.5 的「柜员下班总结」在逐笔业务之后加一张现金表，�
 
 ### 10.4 还款计划与计息
 
-- **等额本金**：每期应还本金 = 本金 ÷ 期数（向下取整，最后一期补齐余数）；分期的应还日是放款后每满 7 天，一次还清只有一期，应还日是放款后第 N×7 天。
+- **等额本金**：每期应还本金 = 本金 ÷ 期数（向下取整），余数从最后一期往前每期多 1 HTB（130 HTB 分 48 期：前 14 期各 2 HTB，后 34 期各 3 HTB）；分期的应还日是放款后每满 7 天，一次还清只有一期，应还日是放款后第 N×7 天。
 - **按天计息**：每天结束时（含假期），剩余本金 × 放款时锁定的周利率 ÷ 7，精确到 0.01 HTB（舍去更小的部分），加到 `loans.interest_centi`。应还日在当天之前、仍未还清的本金（逾期部分）按罚息利率计；两部分相加后一起舍去。放款当天计息；当天的扣款先于当天的计息（13），所以应还日当天结束时自动扣掉的、或当天在柜台还掉的本金，当天不再计息。
 - 还款时先付已产生的利息，再还本金。利息取整：已产生的利息向下取整到 1 HTB 应付，零头留到下次还款；结清时零头不足 1 HTB 的按 1 HTB 收。还清本金的那笔还款必须同时付清利息（零头按 1 HTB）：金额恰好是「剩余本金 + 利息整数部分」而利息还有零头时，柜台返回 `INVALID_AMOUNT`（详情 `{"payoff": 全部结清的金额}`），自动扣款少扣 1 HTB。
-- 本金按期先后还：先还应还日已到（当天及以前）的各期，再还最近的一期；还完最近一期后多出的部分从后面各期扣，后面各期的应还本金按剩余期数重新平均（向下取整，最后一期补齐余数，多还得多时可能出现 0 HTB 的期，视为已还清）。
+- 本金按期先后还：先还应还日已到（当天及以前）的各期，再还最近的一期；还完最近一期后多出的部分从后面各期扣，后面各期的应还本金按剩余期数重新平均（同样向下取整、余数从最后一期往前每期多 1 HTB，多还得多时可能出现 0 HTB 的期，视为已还清）。
 - 提前还款按实际天数计息，提前就少付利息；可以多还。
 - **本期应还**（`loan_json` 的 `next.amount`）= 最早一期没还清的那期及之前各期未还的本金 + 利息整数部分；它已是全部剩余本金时为全部结清的金额。**全部结清**（`payoff`）= 剩余本金 + 利息向上取整到 1 HTB。
 - **估算利息**（`loan_preview`，`app_private.loan_estimate`）：假设每期都在应还日当天还，每期累计的利息 `interest_centi` = 该期天数 × ⌊那一期开始时的剩余本金 × 周利率 ÷ 7⌋（0.01 HTB），`interest` 为当期应还日实收的整数利息（零头滚到下一期，最后一期向上取整）。按时还款时实际收的利息与它相同。
@@ -1086,6 +1088,16 @@ create table cash_counts (                    -- 轧账，每次上班一行
 );
 -- 读取：柜员读本人的，财务、行长、银行管理员读全部
 
+create table float_adds (                     -- 中途补拿的备用金，每次一行，只增不改（append_only 触发器）
+  id          uuid primary key,               -- 客户端生成，作幂等键
+  duty_id     uuid not null references duty(id),
+  notes       jsonb not null,                 -- 各面额张数，只列张数为正的面额
+  total       integer not null check (total > 0),
+  operator_id uuid not null references profiles(id),
+  created_at  timestamptz not null default now()
+);
+-- 同时加到 cash_counts.float 上；读取同 cash_counts
+
 create table currency_moves (                 -- 货币登记（从上线起），只增不改（append_only 触发器）
   id            uuid primary key,             -- 客户端生成，作幂等键
   kind          text not null check (kind in ('baseline','issue','recover','destroy','correction')),
@@ -1207,7 +1219,12 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | `set_salary_rates(p_rates)` | teacher | 工资标准，整表提交：`{"teller":{"am":10,"pm":10},"accountant":{"am":10,"pm":10},"storekeeper":{…},"president":{…}}`，每项 1～10000 的整数；返回同样格式的全表；行长 `FORBIDDEN`；缺身份、多身份（含 `teacher`、`sysadmin`）、缺班次或越界 `INVALID_INPUT`（`{"field":"rates"}`，某个身份的值不对时加 `role`）。前端读 `salary_rates` 表（所有登录可读：`role, shift, amount, updated_by, updated_at`） |
 | `pay_salaries(p_week)` | teacher | 行长 `FORBIDDEN`；每个班次按 `attendance.role` 和班次取工资标准；返回的 `rates` 为整张工资标准（格式同 `set_salary_rates`）；`paid`、`skipped` 不变 |
 | `start_duty(p_float)` | 改动 | 上班时登记备用金；不传时取上次下班的实点（7.1） |
-| `duty_cash(p_duty_id)` | teller / accountant / president / teacher | 第 4 节的现金表；柜员只能查本人的上班，不传时为本人当前的上班。另有 `cash_txns`：计入现金表的逐笔现金业务（按时间），每笔 `{"txn_no","created_at","type","student_no","name","amount","payment","status","income","payout"}`，`income`、`payout` 为这笔收进、付出的各面额张数（没有时为 `null`），合计等于现金表的收入、付出；早先上班的业务在本次被冲正时，冲正流水在这里 |
+| `duty_cash(p_duty_id)` | teller / accountant / president / teacher | 第 4 节的现金表；柜员只能查本人的上班，不传时为本人当前的上班。另有 `cash_txns`：计入现金表的逐笔现金业务（按时间），每笔 `{"txn_no","created_at","type","student_no","name","amount","payment","status","income","payout"}`，`income`、`payout` 为这笔收进、付出的各面额张数（没有时为 `null`），合计等于现金表的收入、付出；早先上班的业务在本次被冲正时，冲正流水在这里。另有 `float_adds`：这次上班中途补拿的备用金（已计入 `float`），按时间 `[{"id","created_at","notes":{"10":3},"total":30,"operator_id","operator_name"}]`，没有时 `[]` |
+| `add_float(p_id, p_float)` | teller | 7.1 补拿备用金：`p_float` 同备用金的写法，至少一张（张数为 0 的面额不记）；加到本人今天开始的、还没下班的上班。`p_id` 是这次补拿的 id（幂等键，重复提交返回同一结果，下班后也是）。返回 `duty_cash` 加 `float_add`（这一次，格式同 `float_adds` 的一项）。错误：`OFF_DUTY`、`STALE_DUTY`（`{"started_at"}`，上班开始于今天以前）、`INVALID_AMOUNT`（面额、张数不对或一张都没有）、`INVALID_INPUT`（`field: id`，为空，或是别人的补拿）。日志记为新增补拿备用金记录（`float_adds.insert`）和轧账记录的修改（`cash_counts.update`） |
+| `cash_plan(p_amount, p_received default null)` | teller | 第 4 节配钞的预览：付出 `p_amount`，`p_received` 为兑换时学生交来的面额（先放进储蓄盒）。返回 `{"amount","box","in_box","counts","paid","short","fetch"}`：`box` 为储蓄盒现有各面额（含每个已配置的面额），`in_box` 为其合计（HTB），`counts` 为配出的面额（只列用到的），`paid` 为 `counts` 的合计；凑得出时 `paid` = `amount`、`short` 为 0、`fetch` 为 `{}`；凑不出时 `counts` 为能付出的最多金额 `paid` 的配法，`short` = `amount` − `paid`，`fetch` 为建议补拿的面额。例：储蓄盒 10 元 × 4、1 元 × 1，`cash_plan(37)` → `{"amount":37,"box":{"1":1,"2":0,"5":0,"10":4},"in_box":41,"counts":{"10":3,"1":1},"paid":31,"short":6,"fetch":{"5":1,"1":1}}`。没有登记备用金的上班 `box`、`in_box` 为 `null`，按从大到小配。错误：`OFF_DUTY`、`INVALID_AMOUNT`（金额不是 1～100000，或 `p_received` 不对） |
+| `withdraw`、`purchase`（现金）、`open_loan`（付现金） | 改动 | 付出的面额由服务器从储蓄盒配（第 4 节），签名不变；凑不出时整笔不办理，`CHANGE_UNAVAILABLE`（`{"amount","paid","short","fetch","in_box"}`，含义同 `cash_plan`），如 `{"amount":37,"paid":31,"short":6,"fetch":{"5":1,"1":1},"in_box":41}` |
+| `duty_txns(p_duty_id default null)` | teller / accountant / president / teacher | 改动：下班总结的逐笔业务。不传时为本人当前的上班（未上班 `OFF_DUTY`，同 P1）；传 `p_duty_id` 时为那次上班从上班到下班的全部业务（与当时 `end_duty` 计的笔数相同）。柜员只能读本人的上班，财务、行长、银行管理员能读所有人的（`FORBIDDEN`）；上班不存在 `INVALID_INPUT`（`field: duty_id`）。以前的总结 = `duty_txns(p_duty_id)` + `duty_cash(p_duty_id)`（含补拿的备用金和轧账的实点） |
+| `duty_history(p_user_id default null, p_from default null, p_to default null, p_before default null, p_limit default 20)` | teller / accountant / president / teacher | 16.1「考勤」里以前的下班总结列表，按上班时间从新到旧：`[{"id","user_id","name","started_at","ended_at","txns","status","float_adds","shifts":[{"day":"2026-11-29","shift":"am"}]}]`。`txns` 为总结的笔数（还在上班时为目前的笔数），`status` 为轧账状态（`open`、`pending`、`done`、`forced`；备用金上线前的上班为 `null`），`float_adds` 为补拿次数，`shifts` 为上班、下班时刻所在的班次，与考勤表的班次对应。柜员只看本人的（`p_user_id` 是别人时 `FORBIDDEN`），财务、行长、银行管理员看所有人的或 `p_user_id` 的；`p_from`、`p_to` 为上班日期（上海时间）的起止；`p_before` 为上一页最后一条的 `id`（不存在 `INVALID_INPUT`，`field: before`）；`p_limit` 1～50（`INVALID_INPUT`，`field: limit`） |
 | 轧账记录 | — | 下面几个函数返回的一次上班的轧账：`{"duty_id","user_id","name","started_at","ended_at","status","float","expected","teller_count","teller_note","review_count","review_note","count","diff","balanced","reviewed_by","reviewer_name","reviewed_at","forced_by","forced_reason","overdue","reversed"}`。张数都是 `{"面额": 张数}`，含每个已配置的面额；`count` 为最终实点（复核时录入了取复核的，否则取柜员的），`diff` 为 `count − expected`（多为正、少为负），`balanced` 为各面额都相等，没有实点时三者为 `null`；`expected_total`、`teller_total`、`count_total`、`diff_total` 为对应的金额合计（HTB，没有时 `null`）；`forced_by`、`forced_reason` 复核后仍保留，不为空即强制下班过；`name`、`reviewer_name` 为柜员、复核人的姓名；`overdue` 见 7.2；`reversed` 为本次上班计入现金、之后被冲正的业务 `[{"txn_no","reversed_at"}]`（7.3） |
 | `end_duty(p_txns, p_count default null, p_note default null)` | 改动 | 下班时录入实点（`p_count`，同备用金的写法，不合法时 `INVALID_AMOUNT`）。各面额都等于应有时 `p_note` 可以为空；不等时必填，否则 `NOTE_REQUIRED`（`{"diff"}`），不下班；原因超过 200 字 `INVALID_INPUT`（`field: note`）。返回 `duty` 一行（`id`、`txns` 等）加轧账记录，加 `cash_txns`（同 `duty_cash`），状态为 `pending`。不传 `p_count` 时不比对，柜员实点为空，由复核人复核时录入 |
 | `review_cash_count(p_duty_id, p_count default null, p_note default null)` | accountant / president / teacher | 复核（7.1），返回轧账记录，状态为 `done`，`reviewed_by` 为调用者本人。柜员调用 `FORBIDDEN`（`{"roles":["accountant","teacher"]}`）。`p_count` 为空表示与柜员一致，柜员没有实点时（强制下班、未录实点）`INVALID_INPUT`（`field: count`）；不为空时以它为准，与柜员实点不等时（没有柜员实点时与应有不等时）`p_note` 必填（`NOTE_REQUIRED`，`{"diff"}`，与应有的差额）。上班不存在 `INVALID_INPUT`（`field: duty_id`），还在上班或已复核 `INVALID_INPUT`（`{"field":"duty_id","status"}`）；原因超过 200 字 `INVALID_INPUT`（`field: note`） |
@@ -1219,9 +1236,9 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | `term_quote(p_student_no)` | teller | 10.2 柜台「定期」面板：`{"student_no","score","term":{"id","name","ends_on"},"options":[{"weeks","rate","matures_on"}],"balance","term_total","deposits":[term_deposits 一行…]}`；`options` 列出全部 5 种存期（按周数排列），`rate` 为 `term_rates` 的固定周利率；不在学期内时 `term` 为 `null`，`options` 照常；`deposits` 为该生的全部定期，按开定期日期从新到旧。学生不存在 `STUDENT_NOT_FOUND`，已注销 `STUDENT_INACTIVE`，本人或本人工资账户 `SELF_SERVICE_FORBIDDEN` |
 | `open_term_deposit(p_id, p_student_no, p_amount, p_weeks)` | teller（行长不可） | 10.2；`p_id` 是定期的 id（幂等键，重复提交返回同一结果）；返回流水结果（同 P1）加 `term`（`term_deposits` 一行）。学期内和假期里都能开。错误：`INVALID_INPUT`（`field: weeks`，不是 2/4/12/24/48）、`INVALID_AMOUNT`、`INSUFFICIENT_BALANCE`（`{"balance","short"}`）、`STUDENT_INACTIVE`、`SELF_SERVICE_FORBIDDEN`、`OFF_DUTY`、`LOAN_OUTSTANDING`（有未结清贷款） |
 | `withdraw_term_early(p_term_id)` | teller（行长不可） | 10.2、9.5；返回同上，`term.status` 为 `early`，`term.interest_centi` 为实付利息；重复提交返回原来那笔。定期不存在、已到期、已作废或已过到期日返回 `INVALID_INPUT`（`{"field":"term_id","status":"…"}`）；账户不在读 `STUDENT_INACTIVE` |
-| `loan_quote(p_student_no)` | teller | 10.3 柜台「贷款」面板：`{"student_no","score","limit","rate","penalty_rate","max_weeks","max_periods","term":{"id","name","ends_on"},"balance","blocked","loan"}`。`limit` 为单笔额度（不能贷款时 `null`），`rate`、`penalty_rate` 为按本周锚点和现在的分数算的贷款周利率与罚息利率；`max_weeks`、`max_periods` 相同，为最多能选的周数（期数），总是 8；`term` 为今天所在的学期（同 `term_quote`，只作显示），假期里为 `null`；`blocked` 为不能办新贷款的原因（`STUDENT_INACTIVE`、`LOAN_OUTSTANDING`、`CREDIT_TOO_LOW`，可以办时 `null`）；`loan` 为未结清的贷款（下面的「贷款详情」），没有时 `null`。学生不存在 `STUDENT_NOT_FOUND`，已注销 `STUDENT_INACTIVE`，本人或本人工资账户 `SELF_SERVICE_FORBIDDEN` |
-| `loan_preview(p_student_no, p_amount, p_plan, p_periods)` | teller | 10.3 确认页：`{"rate","penalty_rate","interest","interest_centi","schedule":[{"seq","due_on","principal","interest_centi","interest"}]}`，按今天放款、每期按时还算（10.4 估算利息）。额度、期限由 `open_loan` 把关；错误 `INVALID_INPUT`（`plan`、`periods`）、`INVALID_AMOUNT`、`CREDIT_TOO_LOW`，学生检查同 `loan_quote` |
-| `open_loan(p_id, p_student_no, p_amount, p_purpose, p_plan, p_periods, p_via)` | teller（行长不可） | 10.3；`p_id` 是贷款的 id（幂等键）；`p_plan` 为 `installment` / `bullet`，`p_periods` 为期数或周数（1～8），`p_via` 为 `account` / `cash`；返回流水结果（同 P1，付现金时 `denominations` 为配钞）加 `loan`（贷款详情）。学期内和假期里都能办，应还日可以晚于学期末。错误：`INVALID_INPUT`（`field`：`plan`、`periods`、`via`、`purpose`）、`LOAN_OUTSTANDING`、`CREDIT_TOO_LOW`（`{"score","min_score"}`）、`INVALID_AMOUNT`、`OVER_CREDIT_LIMIT`（`{"limit"}`）、`STUDENT_INACTIVE`、`STUDENT_NOT_FOUND`、`SELF_SERVICE_FORBIDDEN`、`OFF_DUTY` |
+| `loan_quote(p_student_no)` | teller | 10.3 柜台「贷款」面板：`{"student_no","score","limit","rate","penalty_rate","periods","max_weeks","max_periods","term":{"id","name","ends_on"},"balance","blocked","loan"}`。`limit` 为单笔额度（不能贷款时 `null`），`rate`、`penalty_rate` 为按本周锚点和现在的分数算的贷款周利率与罚息利率；`periods` 为能选的期数（周数）`[2,4,12,24,48]`，`max_weeks`、`max_periods` 相同，为其中最长的 48；`term` 为今天所在的学期（同 `term_quote`，只作显示），假期里为 `null`；`blocked` 为不能办新贷款的原因（`STUDENT_INACTIVE`、`LOAN_OUTSTANDING`、`CREDIT_TOO_LOW`，可以办时 `null`）；`loan` 为未结清的贷款（下面的「贷款详情」），没有时 `null`。学生不存在 `STUDENT_NOT_FOUND`，已注销 `STUDENT_INACTIVE`，本人或本人工资账户 `SELF_SERVICE_FORBIDDEN` |
+| `loan_preview(p_student_no, p_amount, p_plan, p_periods)` | teller | 10.3 选期限时的还款方案和确认页：`{"rate","penalty_rate","principal","interest","interest_centi","total","last_due_on","schedule":[{"seq","due_on","principal","interest_centi","interest","amount"}]}`，按今天放款、每期按时还算（10.4 估算利息）。每期 `amount` = 本金 + 估算利息（`interest` 为当期实收的整数利息），`total` 为本金加全部利息，`last_due_on` 为最后一期的应还日。例：`loan_preview('20260001', 100, 'installment', 4)` → `{"rate":6.2667,"penalty_rate":9.4001,"principal":100,"interest":16,"interest_centi":1554,"total":116,"last_due_on":"2026-12-27","schedule":[{"seq":1,"due_on":"2026-12-06","principal":25,"interest_centi":623,"interest":6,"amount":31},…,{"seq":4,"due_on":"2026-12-27","principal":25,"interest_centi":154,"interest":2,"amount":27}]}`。额度由 `open_loan` 把关；错误 `INVALID_INPUT`（`plan`；`{"field":"periods","options":[2,4,12,24,48]}`）、`INVALID_AMOUNT`、`CREDIT_TOO_LOW`，学生检查同 `loan_quote` |
+| `open_loan(p_id, p_student_no, p_amount, p_purpose, p_plan, p_periods, p_via)` | teller（行长不可） | 10.3；`p_id` 是贷款的 id（幂等键）；`p_plan` 为 `installment` / `bullet`，`p_periods` 为期数或周数（2、4、12、24、48），`p_via` 为 `account` / `cash`；返回流水结果（同 P1，付现金时 `denominations` 为从储蓄盒配出的面额，第 4 节）加 `loan`（贷款详情）。学期内和假期里都能办，应还日可以晚于学期末。错误：`INVALID_INPUT`（`field`：`plan`、`periods`、`via`、`purpose`）、`LOAN_OUTSTANDING`、`CREDIT_TOO_LOW`（`{"score","min_score"}`）、`INVALID_AMOUNT`、`OVER_CREDIT_LIMIT`（`{"limit"}`）、`STUDENT_INACTIVE`、`STUDENT_NOT_FOUND`、`SELF_SERVICE_FORBIDDEN`、`OFF_DUTY`、`CHANGE_UNAVAILABLE`（付现金时储蓄盒凑不出） |
 | `repay_loan(p_id, p_loan_id, p_amount, p_payment, p_denominations)` | teller（行长不可） | 10.5；`p_id` 是还款流水的 id（幂等键）；`p_payment` 为 `account` / `cash`，现金时金额为 `p_denominations` 的合计；返回流水结果加 `loan`。错误：`INVALID_INPUT`（`{"field":"loan_id"}` 贷款不存在，`{"field":"loan_id","status"}` 已结清或作废；`field: payment`）、`INVALID_AMOUNT`（金额不对；只差利息零头就能结清时详情 `{"payoff"}`）、`REPAY_TOO_MUCH`（`{"max"}`）、`INSUFFICIENT_BALANCE`（`{"balance","short"}`）、`STUDENT_INACTIVE`、`SELF_SERVICE_FORBIDDEN`、`OFF_DUTY` |
 | `terminate_loan(p_loan_id, p_reason)` | president / teacher | 10.8；返回 `{"loan": 贷款详情, "txn": 扣款的流水结果或 null}`。原因为空 `INVALID_INPUT`（`field: reason`）；贷款不存在或已结清、作废 `INVALID_INPUT`（`field: loan_id`） |
 | `wealth_quote(p_student_no)` | teller | 10.10 柜台「理财」面板：`{"student_no","today","products","balance","wealth_total","leverage","value_centi","gain_centi","holdings"}`。`leverage` 为加杠杆的条件 `{"max":10,"rate":6.2667,"blocked":null}`：`rate` 为这位学生现在的周贷款利率（同 `loan_quote`，不能贷款时为空），`blocked` 为不能加杠杆的原因（`LOAN_OUTSTANDING`、`CREDIT_TOO_LOW`，可以时为空）；买入预览按 10.10 算：借来 = (倍数 − 1) × 金额，一天的利息 ⌊借来 × `rate` ÷ 7⌋（0.01 HTB），平仓净值 = 当前净值 × (倍数 − 1) ÷ 倍数（保留 6 位小数），即跌 1 ÷ 倍数就平仓。`products` 为六个品种（`wealth_params.products` 的顺序：bond、gold、csi300、chinext、hsi、ndx），每个 `{"key","name","nav","nav_day","change","waiting"}`：当前净值（6 位小数）和它的日子，`change` 为那天的收益率（%，4 位小数，已含日基准和倍率；只有起点时为空），`waiting` 为这个品种有已过可写入时刻、还没取到的行情（净值停在 `nav_day`）。`value_centi`、`gain_centi` 为持有中的现值合计与盈亏合计（0.01 HTB）。`holdings` 为这位学生的理财，按买入日从新到旧，每笔 `{"id","product","name","principal","buy_nav","bought_at","value_centi","gain_centi","sellable_on","status","closed_on","returned_centi","leverage","borrowed","loan_rate","interest_centi","daily_interest_centi","liquidation_nav"}`：`bought_at` 为买入流水的时间；`value_centi` 持有中为按当前净值的现值，已卖出、已到期为转回时的现值；`gain_centi` 为现值 − 本金；`sellable_on` 为买入次日；`status` 为 `open`（持有中）、`redeemed`（已卖出）、`matured`（已到期）、`liquidated`（已平仓）；`closed_on` 为卖出、转回或平仓的那天；`returned_centi` 为已卖出、已到期、已平仓时转回的现值（已平仓为 0；持有中为空，整数部分进活期、零头留作待入账利息）；`leverage` 为倍数（1～10），`borrowed` 为借来的 HTB，`loan_rate` 为锁定的周利率（1 倍为空），`interest_centi` 为累计利息，`daily_interest_centi` 为一天的利息（1 倍为 0），`liquidation_nav` 为持有中、倍数大于 1 的平仓净值（按现在的累计利息，其余为空）。按期限买入的另有 `weeks`、`tier_name`、`multiplier`、`matures_on`。作废的不列出。学生检查同 `term_quote` |
@@ -1281,6 +1298,7 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | `LOAN_OUTSTANDING` | 还有贷款没还清 | 先还清这笔贷款，才能办新贷款或新定期。 |
 | `CREDIT_TOO_LOW` | 信用分不够 | 信用分 {min_score} 分以上才能贷款，现在是 {score} 分。（理财加杠杆时：信用分 {min_score} 分以上才能加杠杆，现在是 {score} 分。可以按 1 倍买入。） |
 | `OVER_CREDIT_LIMIT` | 超过贷款额度 | 按现在的信用分，最多能贷 {limit} HTB。 |
+| `CHANGE_UNAVAILABLE` | 储蓄盒里的零钱凑不出 {amount} HTB | 现有零钱最多付 {paid} HTB，还差 {short} HTB。请再拿 {short} HTB 备用金（{fetch}）放进储蓄盒，登记后再办理。（储蓄盒合计 `in_box` 小于 `amount` 时前半句写「储蓄盒里只有 {in_box} HTB」；`fetch` 写成「5 元 × 1 张、1 元 × 1 张」） |
 | `TERM_OPEN_ITEMS` | 还不能结转 | 下面这些处理完后，再结转学期。 |
 | `TERM_OVERLAP` | 学期日期重叠 | 和「{term}」的日期重叠，请调整开始日或结束日。 |
 | `TERM_NOT_ENDED` | 学期还没结束 | {ends_on} 之后才能结转。 |
@@ -1319,10 +1337,10 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 
 - 办理页业务栏：存款 / 取款 / 兑换 / **贷款** / **定期** / **理财** / 查询（七项，手机排成两行、每行四项）。离线时只有存款可用（P1 §7.7）。
 - 学生卡片在「今日还可取」旁加小号信用仪表盘（8.4，分数取 `lookup_student` 返回的 `credit.score`）；有逾期贷款时（`loan_overdue`）卡片上标红「贷款逾期」。
-- 「贷款」：10.3～10.9，数据取 `loan_quote`，确认页的计划取 `loan_preview`。
-  - 顶部是中号信用仪表盘，加单笔额度（`limit`，为空时「不能贷款」）、本周贷款利率（`rate`）和最晚应还日（今天 + 7 × `max_weeks`，即 8 周后，「1月20日」）。
+- 「贷款」：10.3～10.9，数据取 `loan_quote`，还款方案取 `loan_preview`。
+  - 顶部是中号信用仪表盘，加单笔额度（`limit`，为空时「不能贷款」）、本周贷款利率（`rate`）和最晚应还日（今天 + 7 × `max_weeks`，即 48 周后，「11月6日」）。
   - 不能办理时（`blocked`）只显示一句提示，不显示表单：`CREDIT_TOO_LOW`「信用分 400 分以上才能贷款，现在是 350 分。」，`STUDENT_INACTIVE`「账户已冻结，不能贷款。」（毕业同理）。学期内和假期里一样，不提示学期末。
-  - 新贷款表单：金额提示「1 HTB 起，最多 165 HTB」；用途必填，最多 30 字；还款方式分「分期还 / 一次还清」，选期数或周数（1～`max_periods`）后提示最后一期的日期；放款方式「存入账户 / 付现金」，付现金时显示配钞（同取款）。
+  - 新贷款表单：金额提示「1 HTB 起，最多 165 HTB」；用途必填，最多 30 字；还款方式分「分期还 / 一次还清」，期数或周数从 `periods`（2、4、12、24、48）里选；金额和期限选好后即显示还款方案（`loan_preview`）：每期应还日、本金、约估利息和合计，下面写本金、利息、应还合计和最后一期的日期，改金额或期限时随之更新；放款方式「存入账户 / 付现金」，付现金时显示配钞（同取款）。
   - 确认弹层标题「给张小明放款 130 HTB？」，按钮「确认放款」；列出计划表：期、应还日、本金、约估利息（`loan_preview` 每期的 `interest_centi`，两位小数，前写「约」），下面合计；说明「利息按天算，提前还就少付。逾期部分按罚息 8.835%/周 计息，并扣信用分。」（罚息取 `penalty_rate`）。
   - 有未结清贷款时（`loan`）：显示剩余本金、已产生利息（`interest_centi`，两位小数）、本期应还（`next`）、周利率；逾期时加一行罚息利率，标红。下面是还款计划与还款表单，提示「本期应还 33 HTB · 全部结清 100 HTB」（`next.amount`、`payoff`，客户端不自己取整），付款方式「从账户扣 / 交现金」；确认弹层「张小明还款 33 HTB？」，按钮「确认还款」。
   - 逾期时提示「11月17日 那期还差 20 HTB。逾期的本金按罚息计息，每满一周再扣 30 分。」几期同时逾期时前半句写「11月17日 起 2 期共还差 52 HTB」，学生端同样。
@@ -1344,8 +1362,12 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
   - 卖出（`sell_wealth`）：持有中、已到 `sellable_on` 的才能卖出，买入当天返回 `WEALTH_LOCKED`；转回的整数 HTB 是流水的 `amount`，零头留作待入账利息。柜台不能冲正卖出；买入当天可在办理单冲正买入。
   - 冻结、毕业的账户不显示品种卡，写「账户已冻结，不能买理财。」；持有的理财照常列出、不能卖出，列表上写「账户已冻结，理财照常涨跌，解冻后才能卖出。」（毕业写「账户已毕业，理财照常涨跌，不能在柜台卖出。」）。
 - 「查询」：账户累计里加理财（`lookup_student` 的 `wealth_total` 本金、`wealth_value_centi` 现值）、定期合计（`lookup_student` 的 `term_total`）、贷款剩余（`loan_remaining`，逾期时标红）、信用分。
-- 上班：「上班」弹出备用金录入（各面额张数，默认取 `default_float()`）。
-- 下班：点钞 → 核对 → 打印总结 → 确认下班。点钞：在现金表（第 4 节）下的「实点」一行录入各面额张数；核对：逐面额显示差额（「多 N 张」「少 N 张」，取 `end_duty` 返回的 `diff`，提交前可按 `duty_cash` 的应有先算出来显示），都相等时显示「平账」，不等时列出本次上班的逐笔现金业务（`duty_cash` 的 `cash_txns`）并要求写原因，提示「不平账会记一条风险提醒，复核时再点一遍储蓄盒。」；打印出来的总结里，实点一行仍然留空，手写填；最后确认下班（`end_duty`）。
+- 上班：「上班」弹出备用金录入（各面额张数，默认取 `default_float()`）。上班中可以「补拿备用金」（`add_float`，各面额张数，二次确认）。
+- 二次确认：每笔业务（含存款）、结束办理、上班、下班、补拿备用金都先弹出确认，核对后再办理。
+- 退出、切换账号：柜员还在上班时点「退出」或「切换账号」，先弹窗提醒这次上班还没下班，可以去下班，也可以仍要退出（切换）；这次上班不结束。
+- 配钞（第 4 节）：取款、现金兑换找零、贷款付现金在金额下面用只读的步进器（没有加减按钮）显示配钞方案，每种面额写储蓄盒现有张数和要付的张数，按储蓄盒现有面额尽量凑出（`cash_plan` 或客户端同一算法）；凑不出时提示还差的面额和金额、建议补拿的备用金（`CHANGE_UNAVAILABLE` 的写法），主按钮禁用，补拿登记（`add_float`）后再办理。
+- 下班：点钞 → 核对 → 打印总结 → 确认下班。点钞：在现金表（第 4 节）下的「实点」一行录入各面额张数；核对：逐面额显示差额（「多 N 张」「少 N 张」，取 `end_duty` 返回的 `diff`，提交前可按 `duty_cash` 的应有先算出来显示），都相等时显示「平账」，不等时列出本次上班的逐笔现金业务（`duty_cash` 的 `cash_txns`）并要求写原因，提示「不平账会记一条风险提醒，复核时再点一遍储蓄盒。」；打印出来的总结里，实点一行自动填上柜员录入的实点；最后确认下班（`end_duty`）。「打印总结」是主要按钮，「直接下班」是次要按钮（不打印，二次确认后下班）。下班总结列出这次上班补拿的备用金（`duty_cash` 的 `float_adds`）。
+- 考勤：以前的下班总结都能再看、再打印。「上下班记录」列出 `duty_history`（按上班时间从新到旧，分页），每行上下班时间、笔数、轧账状态，按 `shifts` 与考勤表的班次对应；点一行打开那次的总结（`duty_txns(p_duty_id)`、`duty_cash(p_duty_id)`）。柜员看本人的，财务、行长、银行管理员看所有人的。
 - 办理单、今日业务、下班总结都包含新类型的业务。
 
 ### 16.2 后台
@@ -1527,10 +1549,11 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | M25 活期计息开关 | 银行管理员关闭、重新开启活期计息；关闭的日子利率为 0，按开关的历史判断，补跑、补录更正、提前支取与按时运行相同；结息照常；学生端标出暂停，利率看板的活期写 0% | 活期计息开关测试通过 |
 | M26 行长处理轧账 | 行长与银行管理员一样复核轧账（复核人记为行长本人）、强制下班，读轧账列表、现金表和总览上待复核的统计；行长的其他限制不变 | 轧账测试通过，后台「轧账」页和总览对行长显示复核 |
 | M27 文件传输带文字 | 一次发送可以带至多 10,000 字的文字，也可以只发文字；接收时显示文字；后台只看到字数；文字随取件到期、删除，不进备份 | 文件传输测试通过 |
+| M29 柜台期限、配钞与以前的总结 | 新贷款只能选 2 / 4 / 12 / 24 / 48 周，选期限时显示整个还款方案，等额本金的余数分到最后几期；服务器从储蓄盒配钞（张数最少），凑不出时 `CHANGE_UNAVAILABLE`；上班中补拿备用金（`add_float`）；考勤里看以前的下班总结（`duty_history`、`duty_txns(p_duty_id)`）；所有操作二次确认，上班中退出提醒先下班，打印的总结填上实点 | 柜台与贷款测试通过 |
 | M28 理财杠杆 | 买入理财时选 1～10 倍；借来的部分按这位学生买入时的周贷款利率锁定，按净值的日子每天计息；现值 = 本金 + 倍数 × 本金 × 涨跌 − 利息，最低 0，亏到 0 时系统自动平仓（金额 0，不欠款，不能冲正）；理财本金仍按本金计入存款余额和排名 | 理财杠杆测试（`supabase/tests/60_wealth_leverage.sql`）与模拟通过，柜台和学生端显示倍数、借来的金额、利息和平仓净值 |
 | M15 上线 | P1 §12.1 的上线步骤，加上：登记第一个学期、银行期初现金；柜员培训新业务 | P1 §12.2 与本文第 19 节验收全部通过 |
 
-M6 不依赖其他里程碑，最先做。M8 以后各里程碑依次依赖前一个。M16～M20 在 M11 之后、M12 之前完成，M16～M18 互不依赖，M19 在 M16 之后，M20 在 M19 之后，M21 在 M18 之后。M22 不依赖 M12～M14。M23 在 M19 之后。M24 在 M23 之后。M25 在 M23 之后。M27 在 M22 之后。M28 在 M24 之后。
+M6 不依赖其他里程碑，最先做。M8 以后各里程碑依次依赖前一个。M16～M20 在 M11 之后、M12 之前完成，M16～M18 互不依赖，M19 在 M16 之后，M20 在 M19 之后，M21 在 M18 之后。M22 不依赖 M12～M14。M23 在 M19 之后。M24 在 M23 之后。M25 在 M23 之后。M27 在 M22 之后。M28 在 M24 之后。M29 在 M12 之后。
 
 ---
 
@@ -1549,7 +1572,7 @@ M6 不依赖其他里程碑，最先做。M8 以后各里程碑依次依赖前�
 - [x] 应还日余额足够时自动扣款；不足时标逾期、罚息、扣分，结清前不能再贷款。
 - [x] 行长或银行管理员终止贷款后，剩余本息立即到期并按余额扣款。
 - [x] 定期到期自动转回活期并付息；提前支取只付活期利息。
-- [x] 贷款最长 8 周，学期内和假期都能办，可以跨学期；活期计息、结息、锚点、信用分在假期照常。
+- [x] 贷款可选 2 / 4 / 12 / 24 / 48 周（以前放的 1～8 周照原计划），学期内和假期都能办，可以跨学期；活期计息、结息、锚点、信用分在假期照常。
 - [x] 定期可选 2 / 4 / 12 / 24 / 48 周，可以跨学期，假期照常计息，到期按锁定的固定利率付息。
 - [x] 按期限买入的理财每天按沪深 300 涨跌和所选档位变动，休市日只计基础收益，可能亏损；取不到行情时手动登记；随时按现值卖出，到期自动转回活期。
 - [x] 学期结转后余额、信用分和未结的定期、理财、贷款转入下学期，上学期数据按学期可查，只能通过补录、编辑改动。
@@ -1571,6 +1594,9 @@ M6 不依赖其他里程碑，最先做。M8 以后各里程碑依次依赖前�
 - [ ] 大屏时间与服务器时间相差不超过 1 秒，每秒跳动一次。
 - [x] 不登录上传多个文件，得到 4 位取件码，7 天内凭码反复下载；到期后取不到，文件被删除；大小、次数和输错的限制都生效。
 - [ ] 不登录只发一段文字或文件加文字，凭取件码看到文字；超过 10,000 字被拒；后台只看到字数。
+- [ ] 新贷款只能选 2、4、12、24、48 周，选好金额和期限即显示每期应还日、本金、估算利息和合计；48 期的计划等额、按时计息、逾期罚息与扣分正确。
+- [ ] 取款、找零、现金放款按储蓄盒现有面额配钞（张数最少）；凑不出时提示还差多少、该补拿哪些面额，补拿备用金登记后能办理，下班总结和轧账计入补拿的备用金。
+- [ ] 考勤里能打开以前任意一次上班的下班总结：柜员看本人的，财务、行长、银行管理员看所有人的。
 
 ---
 

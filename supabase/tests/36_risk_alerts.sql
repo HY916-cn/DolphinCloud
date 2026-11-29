@@ -137,14 +137,14 @@ select is((select row(d.status, a.balance, a.term_total)::text from term_deposit
   row('open', 20, 100)::text, 'the deposit is open again');
 
 -- loan_large: above 50 HTB, or lent below 600 points.
-select tests.call(:'t1', $$select open_loan('00000000-0000-4000-8000-000000000301', 's3b', 50, '买书', 'bullet', 1, 'account')$$);
+select tests.call(:'t1', $$select open_loan('00000000-0000-4000-8000-000000000301', 's3b', 50, '买书', 'bullet', 2, 'account')$$);
 select is(tests.n('loan_large'), 0::bigint, '50 HTB at 600 points raises nothing');
 select tests.call(:'t1', $$select open_loan('00000000-0000-4000-8000-000000000302', 's3', 51, '买书', 'installment', 2, 'account')$$);
 select tests.alert('loan_large', 'loans:00000000-0000-4000-8000-000000000302') as l1 \gset
 select is((select row(student_no, staff_id, detail ->> 'amount', detail ->> 'score')::text from risk_alerts where id = :l1),
   row('s3', :'t1'::uuid, '51', '600')::text, 'above 50 HTB');
 update credit_scores set score = 599 where student_no = 'low';
-select tests.call(:'t1', $$select open_loan('00000000-0000-4000-8000-000000000303', 'low', 10, '买书', 'bullet', 1, 'account')$$);
+select tests.call(:'t1', $$select open_loan('00000000-0000-4000-8000-000000000303', 'low', 10, '买书', 'bullet', 2, 'account')$$);
 select tests.alert('loan_large', 'loans:00000000-0000-4000-8000-000000000303') as l2 \gset
 select is((select detail ->> 'score' from risk_alerts where id = :l2), '599', 'or below 600 points');
 select is(tests.handle(:'admin', :l1, 'terminate', '额度过大') #>> '{result,loan,status}', 'closed', '终止: 提前到期');

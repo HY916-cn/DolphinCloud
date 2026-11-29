@@ -45,7 +45,7 @@ select tests.call(:'t1', $$select reverse_txn(gen_random_uuid(), '00000000-0000-
 
 select tests.call(:'t1', $$select duty_cash()$$) as c1 \gset
 select is(:'c1'::jsonb - 'duty_id' - 'user_id' - 'started_at' - 'cash_txns', '{
-  "ended_at": null, "status": "open", "denominations": [1, 2, 5, 10],
+  "ended_at": null, "status": "open", "float_adds": [], "denominations": [1, 2, 5, 10],
   "float":    {"counts": {"1": 20, "2": 10, "5": 4, "10": 0}, "amounts": {"1": 20, "2": 20, "5": 20, "10": 0}, "total": 60},
   "income":   {"counts": {"1": 0, "2": 0, "5": 1, "10": 3}, "amounts": {"1": 0, "2": 0, "5": 5, "10": 30}, "total": 35},
   "payout":   {"counts": {"1": 2, "2": 2, "5": 0, "10": 1}, "amounts": {"1": 2, "2": 4, "5": 0, "10": 10}, "total": 16},

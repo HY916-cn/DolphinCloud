@@ -154,17 +154,19 @@ select tests.student('pay', 100);
 insert into staff_payroll (user_id, account) values (:'teller', 'pay');
 
 select is(tests.call(:'teller', 'select loan_quote(''s1'')'),
-  jsonb_build_object('student_no', 's1', 'score', 600, 'limit', 130, 'rate', 6.2667, 'penalty_rate', 9.4001, 'max_weeks', 8, 'max_periods', 8,
+  jsonb_build_object('student_no', 's1', 'score', 600, 'limit', 130, 'rate', 6.2667, 'penalty_rate', 9.4001, 'periods', jsonb_build_array(2, 4, 12, 24, 48), 'max_weeks', 48, 'max_periods', 48,
     'term', jsonb_build_object('id', (select id from terms where name = '本学期'), 'name', '本学期', 'ends_on', :'today'::date + 30),
     'balance', 100, 'blocked', null, 'loan', null),
-  'the quote: score, 额度, this week''s rate and penalty, 8 weeks at most whatever the term');
+  'the quote: score, 额度, this week''s rate and penalty, 2, 4, 12, 24 or 48 weeks whatever the term');
 select is(tests.call(:'teller', 'select loan_preview(''s1'', 100, ''installment'', 4)'),
-  jsonb_build_object('rate', 6.2667, 'penalty_rate', 9.4001, 'interest', 16, 'interest_centi', 1554, 'schedule', (select jsonb_agg(jsonb_build_object('seq', k,
-    'due_on', :'today'::date + 7 * k, 'principal', 25, 'interest_centi', (array[623, 469, 308, 154])[k], 'interest', (array[6, 4, 4, 2])[k]) order by k)
+  jsonb_build_object('rate', 6.2667, 'penalty_rate', 9.4001, 'principal', 100, 'interest', 16, 'interest_centi', 1554, 'total', 116,
+    'last_due_on', :'today'::date + 28, 'schedule', (select jsonb_agg(jsonb_build_object('seq', k,
+    'due_on', :'today'::date + 7 * k, 'principal', 25, 'interest_centi', (array[623, 469, 308, 154])[k], 'interest', (array[6, 4, 4, 2])[k],
+    'amount', 25 + (array[6, 4, 4, 2])[k]) order by k)
     from generate_series(1, 4) k)),
   'the preview: each period''s principal, the interest it accrues and the whole HTB paid with it');
 select is(tests.call(:'teller', 'select loan_preview(''s1'', 100, ''bullet'', 2)') -> 'schedule',
-  jsonb_build_array(jsonb_build_object('seq', 1, 'due_on', :'today'::date + 14, 'principal', 100, 'interest_centi', 1246, 'interest', 13)),
+  jsonb_build_array(jsonb_build_object('seq', 1, 'due_on', :'today'::date + 14, 'principal', 100, 'interest_centi', 1246, 'interest', 13, 'amount', 113)),
   'all at once: 14 × 0.89 → 13');
 
 select tests.call(:'teller', $$select open_loan('00000000-0000-4000-8000-0000000000f1', 's1', 100, ' 买文具 ', 'installment', 4, 'account')$$) as opened \gset
@@ -183,33 +185,34 @@ select is((select concat_ws(' ', reason, payment, cash_delta, loan_id, operator_
 select is(tests.call(:'teller', $$select open_loan('00000000-0000-4000-8000-0000000000f1', 's1', 100, '买文具', 'installment', 4, 'account')$$) ->> 'id',
   :'opened'::jsonb ->> 'id', 'sent again, the same result');
 savepoint past_term;
-select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 10, 'x', 'installment', 8, 'account')$$) #>> '{loan,schedule,7,due_on}',
-  (:'today'::date + 56)::text, '8 weeks, the last period due past the term''s end');
+select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 48, 'x', 'installment', 48, 'account')$$) #>> '{loan,schedule,47,due_on}',
+  (:'today'::date + 336)::text, '48 weeks, the last period due past the term''s end');
 rollback to savepoint past_term;
-select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 131, 'x', 'bullet', 1, 'account')$$),
+select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 131, 'x', 'bullet', 2, 'account')$$),
   '{"error":"OVER_CREDIT_LIMIT","detail":"{\"limit\": 130}"}', 'not over the 额度');
-select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 'low', 10, 'x', 'bullet', 1, 'account')$$),
+select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 'low', 10, 'x', 'bullet', 2, 'account')$$),
   '{"error":"CREDIT_TOO_LOW","detail":"{\"score\": 350, \"min_score\": 400}"}', '400 分 or more');
 select is(tests.err(:'teller', format('select open_loan(gen_random_uuid(), %L, %s, %L, %L, %s, %L)', n, a, u, p, k, v)), e, why)
-from (values ('s1', 10, 'x', 'bullet', 1, 'account', 'LOAN_OUTSTANDING', 'one loan at a time'),
-  ('s2', 0, 'x', 'bullet', 1, 'account', 'INVALID_AMOUNT', '1 HTB or more'),
+from (values ('s1', 10, 'x', 'bullet', 2, 'account', 'LOAN_OUTSTANDING', 'one loan at a time'),
+  ('s2', 0, 'x', 'bullet', 2, 'account', 'INVALID_AMOUNT', '1 HTB or more'),
   ('s2', 10, 'x', 'weekly', 1, 'account', 'INVALID_INPUT', 'installment or bullet'),
-  ('s2', 10, 'x', 'bullet', 0, 'account', 'INVALID_INPUT', '1–8 periods'),
-  ('s2', 10, 'x', 'bullet', 1, 'card', 'INVALID_INPUT', 'into the account or in cash'),
-  ('s2', 10, ' ', 'bullet', 1, 'account', 'INVALID_INPUT', 'a purpose'),
-  ('s2', 10, repeat('字', 31), 'bullet', 1, 'account', 'INVALID_INPUT', 'of 30 characters at most'),
-  ('frz', 10, 'x', 'bullet', 1, 'account', 'STUDENT_INACTIVE', 'an account in use'),
-  ('pay', 10, 'x', 'bullet', 1, 'account', 'SELF_SERVICE_FORBIDDEN', 'not the teller''s own pay account'),
-  ('nobody', 10, 'x', 'bullet', 1, 'account', 'STUDENT_NOT_FOUND', 'a student that exists')) t(n, a, u, p, k, v, e, why);
-select is(tests.err(w, $$select open_loan(gen_random_uuid(), 's2', 10, 'x', 'bullet', 1, 'account')$$), 'FORBIDDEN', 'the counter''s alone')
+  ('s2', 10, 'x', 'bullet', 0, 'account', 'INVALID_INPUT', '2, 4, 12, 24 or 48 periods'),
+  ('s2', 10, 'x', 'installment', 8, 'account', 'INVALID_INPUT', 'not the 8 periods of before'),
+  ('s2', 10, 'x', 'bullet', 2, 'card', 'INVALID_INPUT', 'into the account or in cash'),
+  ('s2', 10, ' ', 'bullet', 2, 'account', 'INVALID_INPUT', 'a purpose'),
+  ('s2', 10, repeat('字', 31), 'bullet', 2, 'account', 'INVALID_INPUT', 'of 30 characters at most'),
+  ('frz', 10, 'x', 'bullet', 2, 'account', 'STUDENT_INACTIVE', 'an account in use'),
+  ('pay', 10, 'x', 'bullet', 2, 'account', 'SELF_SERVICE_FORBIDDEN', 'not the teller''s own pay account'),
+  ('nobody', 10, 'x', 'bullet', 2, 'account', 'STUDENT_NOT_FOUND', 'a student that exists')) t(n, a, u, p, k, v, e, why);
+select is(tests.err(w, $$select open_loan(gen_random_uuid(), 's2', 10, 'x', 'bullet', 2, 'account')$$), 'FORBIDDEN', 'the counter''s alone')
 from unnest(array[:'president', :'teacher', :'accountant', :'s2']::uuid[]) w;
 update duty set ended_at = now(), txns = 0 where user_id = :'teller2';
-select is(tests.err(:'teller2', $$select open_loan(gen_random_uuid(), 's2', 10, 'x', 'bullet', 1, 'account')$$), 'OFF_DUTY', 'on duty');
+select is(tests.err(:'teller2', $$select open_loan(gen_random_uuid(), 's2', 10, 'x', 'bullet', 2, 'account')$$), 'OFF_DUTY', 'on duty');
 savepoint holiday;
 update terms set starts_on = :'today'::date + 1, ends_on = :'today'::date + 60 where name = '本学期';
 select is(tests.call(:'teller', 'select loan_quote(''s2'')') - 'student_no' - 'score' - 'limit' - 'rate' - 'penalty_rate' - 'balance',
-  '{"term":null,"max_weeks":8,"max_periods":8,"blocked":null,"loan":null}', 'in the holidays the quote has no term and nothing in the way');
-select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 10, 'x', 'bullet', 8, 'account')$$) #>> '{loan,status}', 'active',
+  '{"term":null,"periods":[2,4,12,24,48],"max_weeks":48,"max_periods":48,"blocked":null,"loan":null}', 'in the holidays the quote has no term and nothing in the way');
+select is(tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's2', 10, 'x', 'bullet', 12, 'account')$$) #>> '{loan,status}', 'active',
   'and a loan is paid out as in term');
 rollback to savepoint holiday;
 select is(tests.call(:'teller', 'select loan_quote(''low'')') ->> 'blocked', 'CREDIT_TOO_LOW', 'below 400 分');
@@ -309,7 +312,7 @@ select is(tests.call(:'teller', $$select repay_loan('00000000-0000-4000-8000-000
 select is(array(select concat_ws(' ', rule, delta, ref) from credit_events where student_no = 's5' order by id),
   array['repay_on_time 5 loans:00000000-0000-4000-8000-0000000000f5:1', 'repay_early 10 loans:00000000-0000-4000-8000-0000000000f5'],
   '+5 for the period and +10 for paying off early');
-select tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's5', 10, '买书', 'bullet', 1, 'account')$$) is not null;
+select tests.call(:'teller', $$select open_loan(gen_random_uuid(), 's5', 10, '买书', 'bullet', 2, 'account')$$) is not null;
 select is(tests.err(:'teller', $$select reverse_txn(gen_random_uuid(), '00000000-0000-4000-8000-0000000000c5', '金额录错')$$), 'REVERSAL_NOT_ALLOWED',
   'a loan paid off stays so once the student has another');
 
@@ -335,7 +338,7 @@ select is(tests.call(:'teacher', $$select terminate_loan('00000000-0000-4000-800
 -- 排名 (§16.3) by 活期 + 定期本金 less the loan: rb borrowed 50 into its 80 and still comes second.
 select tests.student('ra', 100, null, 'junior') as ra \gset
 select tests.student('rb', 80, null, 'junior') as rb \gset
-select tests.call(:'teller', $$select open_loan(gen_random_uuid(), 'rb', 50, '买书', 'bullet', 1, 'account')$$) is not null;
+select tests.call(:'teller', $$select open_loan(gen_random_uuid(), 'rb', 50, '买书', 'bullet', 2, 'account')$$) is not null;
 select is(jsonb_path_query_array(tests.call(:'rb', 'select deposit_ranking()') -> 'top', '$[*].balance'), '[100, 80]', 'borrowing raises no one''s place');
 
 -- Who reads what (§3, §16).

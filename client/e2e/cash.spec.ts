@@ -25,13 +25,13 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await page.locator('.dc-nav-item', { hasText: '考勤' }).click();
   await endDuty(page, true);
   // 上班 starts from the last count (default_float): the accountant's when there is one, else the teller's.
-  sql(`update public.cash_counts set teller_count = '{"1":20,"2":1,"5":4,"10":2}', review_count = null
+  sql(`update public.cash_counts set teller_count = '{"1":22,"2":0,"5":4,"10":2}', review_count = null
     where duty_id = (select id from public.duty where user_id = ${teller} order by started_at desc limit 1)`);
 
   await page.locator('.dc-nav-item', { hasText: '办理' }).click();
   await page.getByRole('button', { name: '上班', exact: true }).click();
   const card = page.locator('.dc-card', { hasText: '登记备用金' });
-  for (const [face, n] of [[1, 20], [2, 1], [5, 4], [10, 2]]) await expect(card.getByLabel(`${face} 元张数`)).toHaveValue(String(n));
+  for (const [face, n] of [[1, 22], [2, 0], [5, 4], [10, 2]]) await expect(card.getByLabel(`${face} 元张数`)).toHaveValue(String(n));
   await expect(card.locator('.is-total dd')).toHaveText('62HTB');
   await card.getByLabel('增加一张 10 元').click();
   await expect(card.locator('.is-total dd')).toHaveText('72HTB');
@@ -41,7 +41,7 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await page.route('**/rest/v1/rpc/start_duty', (route) => route.continue({ postData: JSON.stringify({ p_float: { 1: -1 } }) }), { times: 1 });
   await page.getByRole('button', { name: '上班', exact: true }).click();
   await expect(page.locator('.dc-sheet-title')).toHaveText('按备用金 72 HTB 上班？');
-  await expect(page.locator('.dc-sheet-text')).toHaveText('1 元 × 20 张、2 元 × 1 张、5 元 × 4 张、10 元 × 3 张。上班后办理的现金都算在这次上班，下班时按面额点储蓄盒。');
+  await expect(page.locator('.dc-sheet-text')).toHaveText('1 元 × 22 张、5 元 × 4 张、10 元 × 3 张。上班后办理的现金都算在这次上班，下班时按面额点储蓄盒。');
   await confirmIn(page, '确认上班');
   await expect(page.locator('.dc-notice-danger')).toContainText('备用金张数有误');
   await expect(page.locator('.dc-notice-danger')).toContainText('每种面额填 0 或正整数。');
@@ -51,9 +51,10 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await confirmIn(page, '确认上班');
   await expect(search(page)).toBeVisible();
   expect(sql(`select c.float from public.cash_counts c join public.duty d on d.id = c.duty_id where d.user_id = ${teller} and d.ended_at is null`))
-    .toBe('{"1": 20, "2": 1, "5": 4, "10": 3}');
+    .toBe('{"1": 22, "2": 0, "5": 4, "10": 3}');
 
-  // In: 17 deposited (10 + 5 + 1 + 1) and 10 for a 6 HTB pen; out: its change, 2 元 × 2. The withdrawal is reversed.
+  // In: 17 deposited (10 + 5 + 1 + 1) and 10 for a 6 HTB pen; out: its change from the box, 1 元 × 4 (no 2 元 in it).
+  // The withdrawal is reversed.
   await findStudent(page, 'zxm', '张小明');
   await page.getByLabel('增加一张 10 元').click();
   await page.getByLabel('增加一张 5 元').click();
@@ -76,7 +77,7 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await page.getByLabel('增加一张 10 元').click();
   await page.getByRole('button', { name: '确认兑换 6 HTB' }).click();
   await confirmIn(page, '确认兑换');
-  await expect(receipt(page)).toContainText('找零 4 HTB（2 元 × 2 张）');
+  await expect(receipt(page)).toContainText('找零 4 HTB（1 元 × 4 张）');
   await receipt(page).getByRole('button', { name: '冲正取款' }).click();
   await page.locator('.dc-sheet .dc-check', { hasText: '金额录错' }).click();
   await confirmIn(page, '确认冲正');
@@ -84,7 +85,7 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await receipt(page).getByRole('button', { name: /^结束办理/ }).click();
   await confirmIn(page, '结束办理');
 
-  // 下班: what came in and went out by face value, and the box short of one 2 元 note (应有 少 1 张).
+  // 下班: what came in and went out by face value, and two 1 元 notes more in the box than it should hold.
   await page.locator('.dc-nav-item', { hasText: '考勤' }).click();
   const cash = page.waitForResponse((r) => r.url().includes('/rest/v1/rpc/duty_cash'));
   await page.getByRole('button', { name: '下班' }).click();
@@ -96,31 +97,30 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   const answer = await (await cash).json();
   expect(answer).toMatchObject({
     denominations: [1, 2, 5, 10],
-    float: part([20, 1, 4, 3], 72),
+    float: part([22, 0, 4, 3], 72),
     income: part([2, 0, 1, 2], 27),
-    payout: part([0, 2, 0, 0], 4),
-    expected: part([22, -1, 5, 5], 95),
+    payout: part([4, 0, 0, 0], 4),
+    expected: part([20, 0, 5, 5], 95),
   });
   expect(answer.cash_txns.map((t: { type: string }) => t.type)).toEqual(['deposit', 'purchase']); // the withdrawal is reversed within the duty
 
   const box = page.locator('section[aria-label="点储蓄盒"]');
   const qty = (face: number) => box.locator('.dc-qty', { hasText: `${face}元` });
-  await expect(box.locator('.dc-qty-sum')).toHaveText(['应有22', '应有少 1 张', '应有5', '应有5']);
-  await expect(qty(2).locator('.dc-qty-sum b.is-danger')).toBeVisible();
+  await expect(box.locator('.dc-qty-sum')).toHaveText(['应有20', '应有0', '应有5', '应有5']);
   await expect(box.locator('.dc-kv > div').first()).toHaveText('应有合计95 HTB');
   for (const [face, n] of [[1, 22], [5, 5], [10, 5]]) await box.getByLabel(`${face} 元实点张数`).fill(String(n));
   await expect(box.locator('.is-total dd')).toHaveText('97HTB');
   const actions = page.locator('.dc-actions');
   await actions.getByRole('button', { name: '核对' }).click();
-  await expect(box.locator('.dc-qty-diff')).toHaveText(['相符', '多 1 张', '相符', '相符']);
-  await expect(qty(2)).toHaveClass(/is-off/);
-  await expect(qty(1)).toHaveClass(/is-even/);
+  await expect(box.locator('.dc-qty-diff')).toHaveText(['多 2 张', '相符', '相符', '相符']);
+  await expect(qty(1)).toHaveClass(/is-off/);
+  await expect(qty(2)).toHaveClass(/is-even/);
   const off = box.locator('.dc-notice-danger');
   await expect(off).toContainText('不平账，多 2 HTB');
-  await expect(off).toContainText('2 元多 1 张。对照下面的现金业务再点一遍；确实不平，写明原因再下班。');
+  await expect(off).toContainText('1 元多 2 张。对照下面的现金业务再点一遍；确实不平，写明原因再下班。');
   const txns = box.getByRole('list', { name: '本次上班的现金业务' }).locator('.dc-txn');
   await expect(txns.locator('.dc-txn-title')).toHaveText(['存款 · 张小明', '兑换 · 李思远']);
-  await expect(txns.locator('.dc-txn-time')).toHaveText([/ · 收 10 元 × 1、5 元 × 1、1 元 × 2$/, / · 收 10 元 × 1，找 2 元 × 2$/]);
+  await expect(txns.locator('.dc-txn-time')).toHaveText([/ · 收 10 元 × 1、5 元 × 1、1 元 × 2$/, / · 收 10 元 × 1，找 1 元 × 4$/]);
   const end = actions.getByRole('button', { name: '直接下班' });
   await expect(end).toBeDisabled(); // no reason yet
   await expect(actions.getByRole('button', { name: '打印总结' })).toBeDisabled();
@@ -155,7 +155,7 @@ test('上班 records the 备用金, by default the last count, and 下班 counts
   await expect(page.locator('section[aria-label="上下班"]')).toContainText('未上班');
   expect(sql(`select c.expected || jsonb_build_object('count', c.teller_count, 'note', c.teller_note) from public.cash_counts c
     join public.duty d on d.id = c.duty_id where d.user_id = ${teller} order by d.started_at desc limit 1`))
-    .toBe('{"1": 22, "2": -1, "5": 5, "10": 5, "note": "找零少给了 1 张 2 元", "count": {"1": 22, "2": 0, "5": 5, "10": 5}}');
+    .toBe('{"1": 20, "2": 0, "5": 5, "10": 5, "note": "找零少给了 1 张 2 元", "count": {"1": 22, "2": 0, "5": 5, "10": 5}}');
 });
 
 test('the next 上班 starts from that count, and a box that balances ends at once', async ({ page }) => {

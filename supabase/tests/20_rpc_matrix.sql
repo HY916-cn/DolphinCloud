@@ -75,7 +75,11 @@ insert into tests.matrix values
   ('student_txns(text,bigint,integer,date,date,time without time zone,time without time zone,txn_type[],text)',
     'select student_txns(''nobody'')', '{teller}'),
   ('start_duty(jsonb)', 'select start_duty()', '{teller}'),
-  ('duty_txns()', 'select duty_txns()', '{teller}'),
+  ('duty_txns(uuid)', 'select duty_txns()', '{teller,accountant,president,teacher}'),
+  -- 补拿备用金 and 配钞 on duty; the list of 下班总结 for 考勤 (PHASE-2.md §4, §7.1)
+  ('add_float(uuid,jsonb)', 'select add_float(gen_random_uuid(), ''{}'')', '{teller}'),
+  ('cash_plan(integer,jsonb)', 'select cash_plan(0)', '{teller}'),
+  ('duty_history(uuid,date,date,uuid,integer)', 'select duty_history(p_limit => 0)', '{teller,accountant,president,teacher}'),
   ('end_duty(integer,jsonb,text)', 'select end_duty(-1)', '{teller}'),
   -- 下班总结的现金表: the teller their own duty, the accountant, president and bank admin any (PHASE-2.md §4)
   ('duty_cash(uuid)', 'select duty_cash()', '{teller,accountant,president,teacher}'),
@@ -214,6 +218,7 @@ insert into tests.writes values
   ('settings', 'update settings set value = ''0'''),
   ('duty', 'update duty set ended_at = now()'),
   ('cash_counts', 'update cash_counts set status = ''done'''),
+  ('float_adds', 'delete from float_adds'),
   ('attendance', 'update attendance set status = ''confirmed'''),
   ('staff_payroll', 'update staff_payroll set attendance = true'),
   ('salary_rates', 'update salary_rates set amount = 10000'),
