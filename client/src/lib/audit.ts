@@ -203,9 +203,11 @@ const TABLE_FIELDS: Record<string, Fields> = {
   wealth_holdings: {
     id: null, student_no: '学号', product: ['品种', words(PRODUCTS)], principal: ['本金', amount], weeks: ['期限', unit('周')],
     opened_on: '买入日期', starts_on: '起息日期', matures_on: '到期日期', value_centi: ['市值', amountCenti], valued_to: '估值日期',
-    status: ['状态', words({ open: '持有中', matured: '已到期', redeemed: '已卖出', reversed: '已作废' })], open_txn: null, close_txn: null,
+    status: ['状态', words({ open: '持有中', matured: '已到期', redeemed: '已卖出', liquidated: '已平仓', reversed: '已作废' })], open_txn: null, close_txn: null,
     tier: null, tier_name: '档位', multiplier: ['倍率', times], factor: ['系数', times], base: ['基础收益', rate],
     min_rate: ['每天最多亏', rate], max_rate: ['每天最多赚', rate], closed_on: '卖出日期', buy_nav: '买入净值',
+    leverage: ['杠杆倍数', times], borrowed: ['借来的金额', amount], loan_rate: ['融资周利率', rate],
+    interest_centi: ['累计利息', amountCenti], buy_nav_day: '买入净值日期',
   },
   cash_counts: {
     duty_id: null, float: ['备用金', cash], expected: ['应有', cash], teller_count: ['柜员实点', cash], teller_note: '柜员说明',

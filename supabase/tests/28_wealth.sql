@@ -51,7 +51,7 @@ select is(array(select app_private.day_base((tests.old_params() -> 'base' ->> w:
   array[0.5512, 0.5623, 0.5153, 0.4539, 0.3649]::numeric[], 'the daily base: (1 + weekly)^(1/7) − 1');
 create function tests.hold(p_weeks integer, p_tier jsonb) returns wealth_holdings language sql as $$
   select row(null, null, 1, p_weeks, null, null, null, 10000, null, 'open', null, null, p_tier ->> 'key', p_tier ->> 'name', (p_tier ->> 'multiplier')::numeric,
-    2, (tests.old_params() -> 'base' ->> p_weeks::text)::numeric, (p_tier ->> 'min')::numeric, (p_tier ->> 'max')::numeric, null, 'csi300', null)::wealth_holdings
+    2, (tests.old_params() -> 'base' ->> p_weeks::text)::numeric, (p_tier ->> 'min')::numeric, (p_tier ->> 'max')::numeric, null, 'csi300', null, 1, 0, null, 0, null)::wealth_holdings
 $$;
 select is(array(select app_private.holding_rate(tests.hold(2, t), c)
   from jsonb_array_elements(tests.old_params() -> 'tiers') with ordinality x(t, i), unnest(array[1, -1, 3, -3, 0]) with ordinality y(c, j)

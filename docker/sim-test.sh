@@ -83,9 +83,10 @@ begin
   from public.term_deposits d join public.students s using (student_no)
   where d.status = 'open' and s.status = 'normal' and d.matures_on >= p_day and random() < 0.02;
   perform app_private.start_wealth(gen_random_uuid(), x.student_no, 1 + (random() * (x.balance / 3))::integer, x.product,
-    app_private.system_user(), (p_day + time '17:47') at time zone 'Asia/Shanghai')
-  from (select a.student_no, a.balance, (array['bond', 'gold', 'csi300', 'chinext', 'hsi', 'ndx'])[1 + floor(random() * 6)::integer] as product
-        from public.accounts a join public.students s using (student_no)
+    app_private.system_user(), (p_day + time '17:47') at time zone 'Asia/Shanghai', x.leverage)
+  from (select a.student_no, a.balance, (array['bond', 'gold', 'csi300', 'chinext', 'hsi', 'ndx'])[1 + floor(random() * 6)::integer] as product,
+          case when random() < 0.5 and app_private.credit_limit(c.score) is not null then 1 + floor(random() * 10)::integer else 1 end as leverage
+        from public.accounts a join public.students s using (student_no) join public.credit_scores c using (student_no)
         where s.status = 'normal' and a.balance >= 10 and random() < 0.005
           and not exists (select 1 from public.loans l where l.student_no = a.student_no and l.status in ('active', 'overdue'))) x;
   perform app_private.end_wealth(h.id, 'redeemed', app_private.system_user(), (p_day + time '17:52') at time zone 'Asia/Shanghai')
@@ -192,11 +193,15 @@ psql -c "select concat_ws(' ', count(*), count(*) filter (where status = 'mature
 }
 psql -c "select concat_ws(' ', count(*), count(*) filter (where status = 'redeemed'), count(*) filter (where status = 'open'),
   coalesce(sum(value_centi - 100 * principal) filter (where status <> 'open'), 0),
-  count(*) filter (where status = 'redeemed' and closed_on <= opened_on)) from public.wealth_holdings" | {
-  read -r n sold open gain early
+  count(*) filter (where status = 'redeemed' and closed_on <= opened_on), count(*) filter (where leverage > 1),
+  count(*) filter (where status = 'liquidated'), count(*) filter (where status = 'open' and leverage > 1 and value_centi = 0),
+  coalesce(sum(interest_centi), 0)) from public.wealth_holdings" | {
+  read -r n sold open gain early levered liquidated zero interest
   [ "$n" -gt 0 ] || fail "no 理财"
   [ "$early" = 0 ] || fail "$early 理财 sold the day bought"
-  echo "理财: $n bought, $sold sold, $open still open; $gain (0.01 HTB) gained over the principal"
+  [ "$levered" -gt 0 ] || fail "no 理财 on leverage"
+  [ "$zero" = 0 ] || fail "$zero 理财 on leverage open at 0"
+  echo "理财: $n bought ($levered on leverage), $sold sold, $liquidated 平仓, $open still open; $gain (0.01 HTB) gained over the principal, $interest (0.01 HTB) of interest"
 }
 # Every product has a net value for each day from 31 August to 11 January (134 rows).
 psql -F ' ' -c "select product, count(*), max(day), min(nav), max(nav), (array_agg(nav order by day desc))[1] from public.wealth_navs group by product order by product" | {

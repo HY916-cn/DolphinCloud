@@ -129,7 +129,7 @@ insert into tests.matrix values
   -- 理财: the counter's; the 理财 page the accountant's, president's and bank admin's, 手动登记 the bank admin's alone
   -- (PHASE-2.md §10.10); students and the back office read the wealth tables
   ('wealth_quote(text)', 'select wealth_quote(''nobody'')', '{teller}'),
-  ('buy_wealth(uuid,text,text,integer)', 'select buy_wealth(gen_random_uuid(), ''nobody'', ''csi300'', 1)', '{teller}'),
+  ('buy_wealth(uuid,text,text,integer,integer)', 'select buy_wealth(gen_random_uuid(), ''nobody'', ''csi300'', 1)', '{teller}'),
   ('sell_wealth(uuid)', 'select sell_wealth(gen_random_uuid())', '{teller}'),
   ('my_wealth()', 'select my_wealth()', '{student}'),
   ('wealth_overview(date,integer)', 'select wealth_overview()', '{accountant,president,teacher}'),

@@ -183,7 +183,8 @@ select is(:'bought'::jsonb - 'id' - 'txn_no' - 'created_at' - 'holding',
 select is(:'bought'::jsonb -> 'holding',
   jsonb_build_object('id', '00000000-0000-4000-8000-0000000047d1', 'product', 'csi300', 'name', '沪深 300', 'principal', 100, 'buy_nav', 1.05,
     'bought_at', (select created_at from txns where id = (:'bought'::jsonb ->> 'id')::uuid), 'value_centi', 10000, 'gain_centi', 0,
-    'sellable_on', :'today'::date + 1, 'status', 'open', 'closed_on', null, 'returned_centi', null),
+    'sellable_on', :'today'::date + 1, 'status', 'open', 'closed_on', null, 'returned_centi', null, 'leverage', 1, 'borrowed', 0,
+    'loan_rate', null, 'interest_centi', 0, 'daily_interest_centi', 0, 'liquidation_nav', null),
   'at the latest net value, sellable tomorrow, no term');
 select is((select concat_ws(' ', balance_delta, cash_delta, operator_id = :'teller', reason) from txns where id = (:'bought'::jsonb ->> 'id')::uuid),
   '-100 0 t 沪深 300，净值 1.0500', 'no cash moves; the product and the net value');
@@ -207,13 +208,13 @@ rollback to savepoint loan;
 
 -- The quote.
 select tests.call(:'teller', 'select wealth_quote(''s1'')') as quote \gset
-select is(:'quote'::jsonb - 'products' - 'holdings', jsonb_build_object('student_no', 's1', 'today', :'today'::date, 'balance', 400, 'wealth_total', 100,
+select is(:'quote'::jsonb - 'products' - 'holdings' - 'leverage', jsonb_build_object('student_no', 's1', 'today', :'today'::date, 'balance', 400, 'wealth_total', 100,
   'value_centi', 10000, 'gain_centi', 0), 'the quote: today, 活期, 理财本金 and the open holdings'' value and gain');
 select is(jsonb_path_query_array(:'quote'::jsonb -> 'products', '$[*].key'), '["bond","gold","csi300","chinext","hsi","ndx"]', 'the six products in order');
 select is(:'quote'::jsonb -> 'products' -> 2, jsonb_build_object('key', 'csi300', 'name', '沪深 300', 'nav', 1.05, 'nav_day', :'today'::date - 1,
     'change', 5, 'waiting', (extract(isodow from :'today'::date) <= 5 and now() >= app_private.wealth_ready_at('csi300', :'today'))),
   'each with its latest net value, its day, that day''s rate, and whether a close past its time is missing');
-select is(tests.call(:'s1', 'select my_wealth()') - 'products', :'quote'::jsonb - 'products' - 'balance', 'the student reads the same of their own');
+select is(tests.call(:'s1', 'select my_wealth()') - 'products', :'quote'::jsonb - 'products' - 'balance' - 'leverage', 'the student reads the same of their own');
 select is(tests.call(:'s1', 'select my_wealth()') -> 'products', :'quote'::jsonb -> 'products', 'and the products');
 select is(tests.err(w, 'select my_wealth()'), 'FORBIDDEN', 'a student''s own') from unnest(array[:'teller', :'teacher']::uuid[]) w;
 select is(:'quote'::jsonb -> 'products' -> 0 -> 'nav', '1.000000', 'one not moved yet at 1');
@@ -313,9 +314,9 @@ select is(tests.call(w, 'select to_jsonb(count(*) = (select count(*) from wealth
 from unnest(array[:'s1', :'teller', :'ops']::uuid[]) w;
 select is(tests.err(w, 'select wealth_overview()'), 'FORBIDDEN', 'the 理财 page is the back office''s') from unnest(array[:'teller', :'s1', :'ops']::uuid[]) w;
 select is((tests.call(:'teacher', 'select wealth_overview()') -> 'products' -> 0) - 'days' - 'missing' - 'inferred' - 'nav' - 'nav_day' - 'change' - 'waiting',
-  '{"key": "bond", "name": "国债", "count": 1, "principal": 10, "value_centi": 1000}',
+  '{"key": "bond", "name": "国债", "count": 1, "principal": 10, "value_centi": 1000, "borrowed": 0, "interest_centi": 0}',
   'the 理财 page: each product''s holdings open');
-select is(tests.call(:'teacher', 'select wealth_overview()') -> 'open', '{"count": 1, "principal": 10, "value_centi": 1000}', 'and all');
+select is(tests.call(:'teacher', 'select wealth_overview()') -> 'open', '{"count": 1, "principal": 10, "value_centi": 1000, "borrowed": 0, "interest_centi": 0}', 'and all');
 
 -- 排名 (§16.3) by 活期 + 定期 + 理财本金.
 select tests.student('ra', 150, null, 'junior') as ra \gset
