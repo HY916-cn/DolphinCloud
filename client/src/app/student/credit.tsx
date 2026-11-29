@@ -64,7 +64,7 @@ export default function StudentCredit() {
               : !wealth.data ? <TxnListLoading rows={2} label="正在加载理财" />
               : wealth.data.holdings.length ? (
                 <div className="dc-stack">
-                  <p className="dc-caption">理财有六个品种，每个跟着一种行情每天涨跌：涨了多得，跌了会少拿。买入第二天起可以到柜台卖出。</p>
+                  <p className="dc-caption">理财有六个品种，每个跟着一种行情每天涨跌：涨了多得，跌了会少拿。买入第二天起可以到柜台卖出。加了杠杆的涨跌更大，借来的钱要付利息，亏完会自动平仓。</p>
                   {held && (
                     <div className="dc-card">
                       <dl className="dc-kv">

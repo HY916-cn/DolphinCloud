@@ -8,7 +8,7 @@ import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { monthDay } from '@/lib/term';
 import {
-  dayName, gain, holdingName, missingText, nav4, parseChange, plClass, signedPct, type Holding, type OverviewDay, type OverviewProduct,
+  dayName, gain, holdingName, liquidationNav, missingText, nav4, parseChange, plClass, shortRate, signedPct, type Holding, type OverviewDay, type OverviewProduct,
   type WealthOverview,
 } from '@/lib/wealth';
 
@@ -24,7 +24,7 @@ function lastWeekday(now: string) {
 // The change entered, as the confirmation says it: −0.80%, +1.2345%.
 const entered = (n: number) => (Math.round(n * 10_000) % 100 ? `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%` : signedPct(n));
 const pl = (r: number | null, bold = false) => (r == null ? '—' : <span className={`dc-pl ${plClass(r)}`}>{bold ? <b>{signedPct(r)}</b> : signedPct(r)}</span>);
-type Open = Pick<Holding, 'id' | 'product' | 'principal' | 'buy_nav' | 'value_centi' | 'weeks' | 'tier_name' | 'multiplier'> & {
+type Open = Pick<Holding, 'id' | 'product' | 'principal' | 'buy_nav' | 'value_centi' | 'weeks' | 'tier_name' | 'multiplier' | 'leverage' | 'borrowed' | 'loan_rate' | 'interest_centi'> & {
   student_no: string; opened_on: string; students: { name: string } | null;
 };
 
@@ -58,7 +58,7 @@ export default function Wealth() {
     },
     queryFn: async ({ pageParam }) => {
       const { data, error, count } = await supabase.from('wealth_holdings')
-        .select('id,student_no,product,principal,buy_nav,value_centi,opened_on,weeks,tier_name,multiplier,students(name)', { count: 'exact' })
+        .select('id,student_no,product,principal,buy_nav,value_centi,opened_on,weeks,tier_name,multiplier,leverage,borrowed,loan_rate,interest_centi,students(name)', { count: 'exact' })
         .eq('status', 'open').order('opened_on', { ascending: false }).order('student_no').order('id')
         .range(pageParam, pageParam + HELD - 1);
       if (error) throw error;
@@ -99,7 +99,8 @@ export default function Wealth() {
               <table className="dc-table" aria-label="理财品种">
                 <thead><tr>
                   <th scope="col">品种</th><th scope="col" className="n">当前净值</th><th scope="col">净值日期</th><th scope="col" className="n">涨跌</th>
-                  <th scope="col" className="n">持有笔数</th><th scope="col" className="n">本金 HTB</th><th scope="col" className="n">现值 HTB</th>
+                  <th scope="col" className="n">持有笔数</th><th scope="col" className="n">本金 HTB</th><th scope="col" className="n">借来的 HTB</th>
+                  <th scope="col" className="n">累计利息 HTB</th><th scope="col" className="n">现值 HTB</th>
                 </tr></thead>
                 <tbody>
                   {products.map((p) => (
@@ -107,13 +108,15 @@ export default function Wealth() {
                       <td>{p.name}</td><td className="n">{p.nav == null ? '—' : p.nav.toFixed(6)}</td>
                       <td>{p.nav_day ? dayName(p.nav_day, now) : '—'}{p.waiting && <> <span className="dc-tag dc-tag-pending">待登记</span></>}</td>
                       <td className="n">{pl(p.change)}</td><td className="n">{p.count}</td>
-                      <td className="n">{formatAmount(p.principal)}</td><td className="n">{formatCenti(p.value_centi)}</td>
+                      <td className="n">{formatAmount(p.principal)}</td><td className="n">{formatAmount(p.borrowed)}</td>
+                      <td className="n">{formatCenti(p.interest_centi)}</td><td className="n">{formatCenti(p.value_centi)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot><tr>
                   <td>合计</td><td /><td /><td /><td className="n">{o.open.count}</td>
-                  <td className="n">{formatAmount(o.open.principal)}</td><td className="n">{formatCenti(o.open.value_centi)}</td>
+                  <td className="n">{formatAmount(o.open.principal)}</td><td className="n">{formatAmount(o.open.borrowed)}</td>
+                  <td className="n">{formatCenti(o.open.interest_centi)}</td><td className="n">{formatCenti(o.open.value_centi)}</td>
                 </tr></tfoot>
               </table>
             </div>
@@ -168,16 +171,25 @@ export default function Wealth() {
             <div className="dc-table-scroll">
               <table className="dc-table" aria-label="持有中的理财">
                 <thead><tr>
-                  <th scope="col">学生</th><th scope="col">品种</th><th scope="col" className="n">本金</th><th scope="col" className="n">买入净值</th>
+                  <th scope="col">学生</th><th scope="col">品种</th><th scope="col" className="n">倍数</th><th scope="col" className="n">本金</th>
+                  <th scope="col" className="n">借来的</th><th scope="col" className="n">周利率</th><th scope="col" className="n">累计利息</th>
+                  <th scope="col" className="n">买入净值</th><th scope="col" className="n">平仓净值</th>
                   <th scope="col" className="n">现值</th><th scope="col" className="n">盈亏</th><th scope="col">买入日</th>
                 </tr></thead>
                 <tbody>
                   {held.map((h) => {
                     const g = gain(h.value_centi - 100 * h.principal);
+                    // 杠杆 (§10.10): 1 倍 has nothing borrowed, so its columns say —; 平仓净值 with the interest so far.
+                    const lev = h.leverage > 1;
+                    const liq = lev && h.buy_nav != null ? liquidationNav(h.buy_nav, h.leverage, h.principal, h.interest_centi) : null;
                     return (
                       <tr key={h.id}>
                         <td>{h.students?.name} · {h.student_no}</td><td>{holdingName({ ...h, name: nameOf(h.product) })}</td>
-                        <td className="n">{formatAmount(h.principal)} HTB</td><td className="n">{h.buy_nav == null ? '—' : nav4(h.buy_nav)}</td>
+                        <td className="n">{lev ? `${h.leverage} 倍` : '—'}</td><td className="n">{formatAmount(h.principal)} HTB</td>
+                        <td className="n">{lev ? `${formatAmount(h.borrowed)} HTB` : '—'}</td>
+                        <td className="n">{lev && h.loan_rate != null ? shortRate(h.loan_rate) : '—'}</td>
+                        <td className="n">{lev ? `${formatCenti(h.interest_centi)} HTB` : '—'}</td>
+                        <td className="n">{h.buy_nav == null ? '—' : nav4(h.buy_nav)}</td><td className="n">{liq == null ? '—' : nav4(liq)}</td>
                         <td className="n">{formatCenti(h.value_centi)} HTB</td>
                         <td className="n">{g.cls ? <span className={`dc-pl ${g.cls}`}>{g.text}</span> : g.text}</td><td>{monthDay(h.opened_on)}</td>
                       </tr>

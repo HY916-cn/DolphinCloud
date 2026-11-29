@@ -15,15 +15,20 @@ export const cnDay = (iso: string) => CN_DAY.format(new Date(iso));
 export type Product = { key: string; name: string; nav: number | null; nav_day: string | null; change: number | null; waiting: boolean };
 export type Holding = {
   id: string; product: string; name: string; principal: number; buy_nav: number | null; bought_at: string; value_centi: number;
-  gain_centi: number; sellable_on: string; status: 'open' | 'redeemed' | 'matured'; closed_on: string | null; returned_centi: number | null;
+  gain_centi: number; sellable_on: string; status: 'open' | 'redeemed' | 'matured' | 'liquidated'; closed_on: string | null;
+  returned_centi: number | null;
+  // 杠杆: 1 倍 is 1, 0, null, 0, 0, null. borrowed in HTB, loan_rate the weekly rate locked (%), liquidation_nav while open.
+  leverage: number; borrowed: number; loan_rate: number | null; interest_centi: number; daily_interest_centi: number; liquidation_nav: number | null;
   weeks?: number; tier_name?: string; multiplier?: number; matures_on?: string;
 };
-// wealth_quote (the counter); my_wealth is the same without balance.
+// wealth_quote (the counter); my_wealth is the same without balance and leverage. leverage.rate is the student's weekly
+// loan rate now (null when they may not borrow); blocked says why they may only buy at 1 倍.
+export type Leverage = { max: number; rate: number | null; blocked: 'LOAN_OUTSTANDING' | 'CREDIT_TOO_LOW' | null };
 export type WealthQuote = {
   student_no: string; today: string; products: Product[]; balance: number; wealth_total: number; value_centi: number; gain_centi: number;
-  holdings: Holding[];
+  holdings: Holding[]; leverage: Leverage;
 };
-export type MyWealth = Omit<WealthQuote, 'balance'>;
+export type MyWealth = Omit<WealthQuote, 'balance' | 'leverage'>;
 export type ProductParams = { key: string; name: string; symbol: string; multiplier: number; premium: number };
 export type WealthParams = { cap: number; products: ProductParams[] };
 export type OverviewDay = {
@@ -31,7 +36,7 @@ export type OverviewDay = {
   source: string | null; source_name: string | null; note: string | null; created_by_name: string | null; created_at: string | null;
   rate: number | null; nav: number | null;
 };
-export type Totals = { count: number; principal: number; value_centi: number };
+export type Totals = { count: number; principal: number; value_centi: number; borrowed: number; interest_centi: number };
 // `inferred`: the weekdays among its last 30 days of net values taken as closed with no close (oldest first), not to be entered.
 export type OverviewProduct = Product & Totals & { missing: string[]; inferred: string[]; days: OverviewDay[] };
 export type WealthOverview = { params: WealthParams; products: OverviewProduct[]; term: Totals; open: Totals };
@@ -74,6 +79,42 @@ export function amountHint(amount: number, balance: number) {
 export const buyText = (p: Pick<Product, 'name' | 'nav'>, amount: number) =>
   `按${p.name}当前净值 ${nav4(p.nav ?? 1)} 买入 ${formatAmount(amount)} HTB。净值涨 1%，这笔理财也涨 1%；明天起可以卖出。`;
 
+// 杠杆 (§10.10). What is borrowed on top of an amount: (倍数 − 1) × 本金, in HTB.
+export const borrowedOf = (amount: number, leverage: number) => (leverage - 1) * amount;
+// A day's interest on what is borrowed, in 0.01 HTB, cut down as the server does: ⌊borrowed × weekly rate (%) ÷ 7⌋.
+export const dailyInterest = (borrowed: number, rate: number | null) =>
+  rate == null ? 0 : Math.floor((borrowed * Math.round(rate * 10_000)) / 70_000);
+// The net value at which the value comes to 0 with the interest so far: buy nav × ((倍数 − 1) × 100 × 本金 + interest)
+// ÷ (100 × 本金 × 倍数), to 6 decimals; null at 1 倍.
+export function liquidationNav(buyNav: number, leverage: number, principal: number, interestCenti = 0) {
+  if (leverage <= 1 || principal <= 0) return null;
+  return Math.round((buyNav * ((leverage - 1) * 100 * principal + interestCenti) / (100 * principal * leverage)) * 1e6) / 1e6;
+}
+// How far the net value may fall before it is all lost, as the student reads it: 10% at 10 倍, 33% at 3 倍.
+export const fallPct = (leverage: number) => `${Math.round(100 / leverage)}%`;
+// The slider's value: 1 倍 · 不借钱, 10 倍.
+export const leverageText = (leverage: number) => (leverage > 1 ? `${leverage} 倍` : '1 倍 · 不借钱');
+// A weekly rate to 2 decimals, as lists write it: 6.27%/周.
+export const shortRate = (rate: number) => `${fixedPct(rate)}/周`;
+// …and in full, as the confirmation writes it: 6.2667%/周.
+export const fullRate = (rate: number) => `${Number(rate.toFixed(4))}%/周`;
+// Why the slider stays at 1 倍.
+export const leverageBlocked = (blocked: Leverage['blocked']) => (blocked === 'LOAN_OUTSTANDING' ? '有贷款没还清，只能按 1 倍买入。'
+  : blocked === 'CREDIT_TOO_LOW' ? '信用分还不能贷款，只能按 1 倍买入。' : null);
+// What a buy at a leverage comes to before it is made, as the quote's preview does it (§14.2).
+export function leveragePreview(p: Pick<Product, 'nav'>, amount: number, leverage: number, rate: number | null) {
+  const borrowed = borrowedOf(amount, leverage);
+  return { borrowed, daily: dailyInterest(borrowed, rate), liquidation: liquidationNav(p.nav ?? 1, leverage, amount) };
+}
+// The line under the amount at 2 倍 and over: what is borrowed, what 1% moves, the interest a day and where it is all lost.
+export function leveredBuyText(p: Pick<Product, 'name' | 'nav'>, amount: number, leverage: number, rate: number) {
+  const v = leveragePreview(p, amount, leverage, rate);
+  const step = leverage * amount; // 1% of 倍数 × 本金, in 0.01 HTB
+  return `借 ${formatAmount(v.borrowed)} HTB，一起按${p.name}当前净值 ${nav4(p.nav ?? 1)} 买入。`
+    + `净值涨 1%，现值涨约 ${step % 100 ? formatCenti(step) : formatAmount(step / 100)} HTB；`
+    + `借来的按 ${shortRate(rate)} 计息，每天 ${formatCenti(v.daily)} HTB。净值跌到 ${nav4(v.liquidation ?? 0)} 左右就亏完，系统自动平仓，不欠款。`;
+}
+
 // A holding's name: 黄金, or 沪深 300 · 12 周 · 平衡 ×2 for one bought for a term.
 export const holdingName = (h: Pick<Holding, 'name' | 'weeks' | 'tier_name' | 'multiplier'>) =>
   h.weeks != null ? `${h.name} · ${h.weeks} 周 · ${h.tier_name} ×${Number(h.multiplier)}` : h.name;
@@ -85,14 +126,23 @@ export function holdingLine(h: Holding, today: string, student = false) {
   const open = h.status === 'open';
   const value = open ? h.value_centi : (h.returned_centi ?? h.value_centi);
   const bought = dayName(cnDay(h.bought_at), today);
-  const day = h.status === 'redeemed' ? `${monthDay(h.closed_on ?? today)} 卖出`
+  const lev = (h.leverage ?? 1) > 1;
+  // On leverage: what was borrowed, its rate (the counter, while open), the interest so far and where it is all lost.
+  const levered = !lev ? [] : [
+    `借 ${formatAmount(h.borrowed)} HTB`, open && !student && h.loan_rate != null ? shortRate(h.loan_rate) : null,
+    `利息 ${formatCenti(h.interest_centi)} HTB`,
+    open ? (student ? `跌 ${fallPct(h.leverage)} 左右会亏完` : h.liquidation_nav != null ? `跌到净值 ${nav4(h.liquidation_nav)} 平仓` : null) : null,
+  ].filter((x): x is string => !!x);
+  const day = h.status === 'liquidated' ? `${monthDay(h.closed_on ?? today)} 亏完自动平仓`
+    : h.status === 'redeemed' ? `${monthDay(h.closed_on ?? today)} 卖出`
     : h.weeks != null ? `${monthDay(h.matures_on ?? h.closed_on ?? today)} 到期`
     : student || h.buy_nav == null ? `${bought} 买入` : `${bought} 按净值 ${nav4(h.buy_nav)} 买入`;
   const wait = sellableTag(h, today);
   return {
-    lead: `${holdingName(h)} · 本金 ${formatAmount(h.principal)} HTB，${open ? '现在值' : '拿回'} `, amount: `${formatCenti(value)} HTB`,
-    gain: gain(value - 100 * h.principal), day,
-    tag: open ? (wait ? 'wait' as const : 'open' as const) : h.status === 'matured' ? 'matured' as const : 'redeemed' as const, wait,
+    lead: `${holdingName(h)}${lev ? ` · ${h.leverage} 倍` : ''} · 本金 ${formatAmount(h.principal)} HTB，${open ? '现在值' : '拿回'} `, amount: `${formatCenti(value)} HTB`,
+    gain: gain(value - 100 * h.principal), levered, day,
+    tag: open ? (wait ? 'wait' as const : 'open' as const) : h.status === 'matured' ? 'matured' as const
+      : h.status === 'liquidated' ? 'liquidated' as const : 'redeemed' as const, wait,
   };
 }
 
@@ -100,7 +150,7 @@ export function holdingLine(h: Holding, today: string, student = false) {
 export function shownHoldings<T extends Pick<Holding, 'status' | 'bought_at' | 'closed_on'>>(list: T[]) {
   const cmp = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
   const open = list.filter((h) => h.status === 'open').sort((a, b) => cmp(a.bought_at, b.bought_at));
-  const closed = list.filter((h) => h.status === 'redeemed' || h.status === 'matured').sort((a, b) => cmp(a.closed_on ?? '', b.closed_on ?? ''));
+  const closed = list.filter((h) => h.status === 'redeemed' || h.status === 'matured' || h.status === 'liquidated').sort((a, b) => cmp(a.closed_on ?? '', b.closed_on ?? ''));
   return [...open, ...closed];
 }
 

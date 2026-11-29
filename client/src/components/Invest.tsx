@@ -23,9 +23,10 @@ export function WealthList({ holdings, today = todayOf(), onSell, blocked }: {
         return (
           <li key={h.id}>
             <div className="dc-list-item">
-              <span>{l.lead}<b>{l.amount}</b><small>{l.gain.cls ? <span className={`dc-pl ${l.gain.cls}`}>{l.gain.text}</span> : l.gain.text} · {l.day}</small></span>
+              <span>{l.lead}<b>{l.amount}</b><small>{l.gain.cls ? <span className={`dc-pl ${l.gain.cls}`}>{l.gain.text}</span> : l.gain.text} · {[...l.levered, l.day].join(' · ')}</small></span>
               {l.tag === 'wait' ? <span className="dc-tag"><Icon name="clock" />{l.wait}</span>
                 : l.tag === 'matured' ? <span className="dc-tag dc-tag-success"><Icon name="success" />已到期</span>
+                : l.tag === 'liquidated' ? <span className="dc-tag"><Icon name="warning" />已平仓</span>
                 : l.tag === 'redeemed' ? <span className="dc-tag">已卖出</span>
                 : !counter ? <span className="dc-tag">持有中</span>
                 : blocked ? <button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" disabled>{blocked}</button>

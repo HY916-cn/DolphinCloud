@@ -36,6 +36,7 @@ export {
 } from './Credit';
 export { RateCard, SavingsPausedNotice, useInterest, useSavingsSwitch, type InterestProfile, type SavingsSwitch } from './Rate';
 export { outside, Stepper, type Range } from './Stepper';
+export { Slider } from './Slider';
 export { Toast } from './Toast';
 export { AlertRow, AlertTag, useAlertOverview } from './Alerts';
 export { Dashboard, useCurrency, useCurrencyMoves } from './Currency';

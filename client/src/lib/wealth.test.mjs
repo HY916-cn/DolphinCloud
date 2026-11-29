@@ -1,7 +1,8 @@
 // node src/lib/wealth.test.mjs — 理财 as the counter, 我的理财, the 首页, the back office and 参数 write it.
 import assert from 'node:assert/strict';
 const {
-  amountHint, buyText, cnDay, dayName, fixedPct, gain, heldValue, holdingLine, holdingName, missingText, nav4, parseChange,
+  amountHint, borrowedOf, buyText, cnDay, dailyInterest, fallPct, fullRate, leverageBlocked, leveragePreview, leverageText, leveredBuyText,
+  liquidationNav, shortRate, dayName, fixedPct, gain, heldValue, holdingLine, holdingName, missingText, nav4, parseChange,
   plClass, productDay, sellableTag, shownHoldings, signedPct, wealthDraft, wealthProblems, wealthValues, weekBase,
 } = await import('./wealth.ts');
 
@@ -68,6 +69,46 @@ assert.deepEqual([`${l.lead}${l.amount}`, l.gain.text, l.day, l.tag], ['国债 �
 const matured = { ...term, id: 'e', principal: 50, value_centi: 5106, returned_centi: 5106, status: 'matured', weeks: 4, tier_name: '稳健', multiplier: 1, matures_on: '2026-11-12', closed_on: '2026-11-13' };
 l = holdingLine(matured, today);
 assert.deepEqual([`${l.lead}${l.amount}`, l.day, l.tag], ['沪深 300 · 4 周 · 稳健 ×1 · 本金 50 HTB，拿回 51.06 HTB', '11月12日 到期', 'matured']);
+
+// 杠杆: borrowed (倍数 − 1) × 本金; a day's interest cut down to 0.01 HTB as the server does; the net value it is all lost at.
+assert.equal(borrowedOf(100, 10), 900);
+assert.equal(borrowedOf(100, 1), 0);
+assert.equal(dailyInterest(900, 6.2667), 805); // 900 × 6.2667 ÷ 7 = 805.72
+assert.equal(dailyInterest(100, 7), 100);
+assert.equal(dailyInterest(13, 6.5), 12); // 12.07
+assert.equal(dailyInterest(900, null), 0);
+assert.equal(liquidationNav(1.0565, 10, 100), 0.95085);
+assert.equal(liquidationNav(1.0565, 2, 100), 0.52825);
+assert.equal(liquidationNav(1.0565, 1, 100), null);
+assert.equal(liquidationNav(1.0565, 10, 100, 1610), 0.96786); // 1.0565 × (90000 + 1610) ÷ 100000
+assert.equal(fallPct(10), '10%');
+assert.equal(fallPct(3), '33%');
+assert.equal(leverageText(1), '1 倍 · 不借钱');
+assert.equal(leverageText(10), '10 倍');
+assert.equal(shortRate(6.2667), '6.27%/周');
+assert.equal(fullRate(6.2667), '6.2667%/周');
+assert.equal(fullRate(6.5), '6.5%/周');
+assert.equal(leverageBlocked('LOAN_OUTSTANDING'), '有贷款没还清，只能按 1 倍买入。');
+assert.equal(leverageBlocked('CREDIT_TOO_LOW'), '信用分还不能贷款，只能按 1 倍买入。');
+assert.equal(leverageBlocked(null), null);
+assert.deepEqual(leveragePreview({ nav: 1.0565 }, 100, 10, 6.2667), { borrowed: 900, daily: 805, liquidation: 0.95085 });
+assert.equal(leveredBuyText({ name: '黄金', nav: 1.0565 }, 100, 10, 6.2667),
+  '借 900 HTB，一起按黄金当前净值 1.0565 买入。净值涨 1%，现值涨约 10 HTB；借来的按 6.27%/周 计息，每天 8.05 HTB。净值跌到 0.9509 左右就亏完，系统自动平仓，不欠款。');
+assert.match(leveredBuyText({ name: '黄金', nav: 1.0565 }, 15, 3, 6.2667), /现值涨约 0\.45 HTB/);
+
+const lev = { ...gold, id: 'f', buy_nav: 1.0565, leverage: 10, borrowed: 900, loan_rate: 6.2667, interest_centi: 805, daily_interest_centi: 805, liquidation_nav: 0.955101 };
+l = holdingLine(lev, today);
+assert.equal(`${l.lead}${l.amount}`, '黄金 · 10 倍 · 本金 100 HTB，现在值 103.24 HTB');
+assert.deepEqual([...l.levered, l.day], ['借 900 HTB', '6.27%/周', '利息 8.05 HTB', '跌到净值 0.9551 平仓', '11月24日 按净值 1.0565 买入']);
+l = holdingLine(lev, today, true);
+assert.deepEqual([...l.levered, l.day], ['借 900 HTB', '利息 8.05 HTB', '跌 10% 左右会亏完', '11月24日 买入']);
+const gone = { ...lev, id: 'g', status: 'liquidated', value_centi: 0, gain_centi: -10000, returned_centi: 0, interest_centi: 1610, liquidation_nav: null, closed_on: '2026-11-26' };
+l = holdingLine(gone, today);
+assert.deepEqual([`${l.lead}${l.amount}`, l.gain.text, ...l.levered, l.day, l.tag],
+  ['黄金 · 10 倍 · 本金 100 HTB，拿回 0.00 HTB', '亏 −100.00 HTB', '借 900 HTB', '利息 16.10 HTB', '11月26日 亏完自动平仓', 'liquidated']);
+assert.deepEqual(holdingLine(gold, today).levered, []);
+// 已平仓 sits among the closed ones by the day it closed.
+assert.deepEqual(shownHoldings([sold, gone, matured]).map((h) => h.id), ['g', 'd', 'e']);
 
 // Open ones first, latest bought first; then the closed ones, latest closed first.
 assert.deepEqual(shownHoldings([sold, gold, matured, ndx, term]).map((h) => h.id), ['b', 'a', 'c', 'd', 'e']);

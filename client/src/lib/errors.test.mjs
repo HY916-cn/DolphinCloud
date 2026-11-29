@@ -157,3 +157,11 @@ assert.equal(explain('INVALID_INPUT', { field: 'reason', transfer: 'admin' }).te
 assert.deepEqual(explain('INVALID_INPUT', { field: 'text', max: 10000, transfer: 'send' }), { title: '文字太长', text: '一次至多 10,000 字，请分几次发送。' });
 assert.equal(explain('INVALID_INPUT', { field: 'text', max: 10000, count: 10234, transfer: 'send' }).text, '这次写了 10,234 字，一次至多 10,000 字，请分几次发送。');
 assert.equal(explain('INVALID_INPUT', { field: 'files', transfer: 'send' }).title, '文件不对');
+
+// 理财杠杆 (design system Invest): the counter passes `wealth`; `status` liquidated is the page's.
+assert.equal(explain('INVALID_INPUT', { field: 'leverage', wealth: 'buy' }).text, '倍数在 1～10 倍之间。');
+assert.equal(explain('CREDIT_TOO_LOW', { score: 380, min_score: 400, wealth: 'buy' }).text, '信用分 400 分以上才能加杠杆，现在是 380 分。可以按 1 倍买入。');
+assert.equal(explain('CREDIT_TOO_LOW', { score: 380, min_score: 400 }).text, '信用分 400 分以上才能贷款，现在是 380 分。');
+assert.equal(explain('INVALID_INPUT', { field: 'holding_id', status: 'liquidated', wealth: 'sell' }).text, '这笔理财已经亏完自动平仓，不能卖出。');
+assert.equal(explain('INVALID_INPUT', { field: 'holding_id', status: 'redeemed', wealth: 'sell' }).text, '这笔理财已经卖出或到期，不能再卖出。');
+assert.equal(explain('REVERSAL_NOT_ALLOWED', { type: 'wealth_buy', status: 'liquidated' }).text, '这笔理财已经亏完平仓，不能冲正。');

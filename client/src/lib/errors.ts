@@ -66,6 +66,8 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
     // `type` (the business reversed) and `edit` (编辑) are the client's own: the server sends no detail.
     case 'REVERSAL_NOT_ALLOWED':
       if (d.edit) return { title: '不能编辑这笔流水', text: '这笔流水已经冲正或编辑过，不能再编辑。' };
+      // `status` liquidated (the 理财 of a 买理财 or 理财转回, as the page read it) is the client's own too.
+      if (d.status === 'liquidated') return { title: '不能冲正这笔业务', text: '这笔理财已经亏完平仓，不能冲正。' };
       return { title: '不能冲正这笔业务', text: d.type === 'term_open' ? '这笔定期已经到期或提前支取，不能再冲正。'
         : d.type === 'term_close' ? '已过到期日，不能再冲正这笔提前支取。'
         : d.type === 'wealth_buy' ? '这笔理财已经卖出或到期，不能再冲正。'
@@ -132,6 +134,8 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
       if (d.field === 'id' && d.payroll) return { title: '不能作废', text: '待审的班次请审查。' };
       // `wealth` (buy, sell: the counter's 理财; record: 登记行情 on the 理财 page) is the pages' own: the server sends no such detail.
       if (d.wealth && d.field === 'product') return { title: '还没有选品种', text: '请选择品种。' };
+      if (d.wealth && d.field === 'leverage') return { title: '倍数有误', text: '倍数在 1～10 倍之间。' };
+      if (d.field === 'holding_id' && d.status === 'liquidated') return { title: '不能卖出', text: '这笔理财已经亏完自动平仓，不能卖出。' };
       if (d.field === 'holding_id') return { title: '不能卖出', text: '这笔理财已经卖出或到期，不能再卖出。' };
       if (d.field === 'change') return { title: '行情涨跌有误', text: '行情涨跌要在 −50% 到 50% 之间，最多 4 位小数。' };
       if (d.wealth && d.field === 'day') return { title: '日期有误', text: '只能登记已经过去的工作日。' };
@@ -171,7 +175,9 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
     case 'WRONG_PASSWORD': return { title: '密码不对', text: '请输入该学生账户的登录密码；连续输错 5 次，该学生账号会锁定 15 分钟。' };
     case 'LOGIN_LOCKED': return { title: '该学生账号已锁定', text: '密码输错次数过多，请 15 分钟后再试。' };
     case 'CREDIT_DISABLED': return { title: '信用分已暂停', text: '暂停期间所有学生按 600 分计，不能调整。重新开启后再调整。' };
-    case 'CREDIT_TOO_LOW': return { title: '信用分不够', text: `信用分 ${d.min_score} 分以上才能贷款，现在是 ${d.score} 分。` };
+    case 'CREDIT_TOO_LOW':
+      if (d.wealth) return { title: '信用分不够', text: `信用分 ${d.min_score} 分以上才能加杠杆，现在是 ${d.score} 分。可以按 1 倍买入。` };
+      return { title: '信用分不够', text: `信用分 ${d.min_score} 分以上才能贷款，现在是 ${d.score} 分。` };
     case 'OVER_CREDIT_LIMIT': return { title: '超过贷款额度', text: `按现在的信用分，最多能贷 ${d.limit} HTB。` };
     case 'REPAY_TOO_MUCH': return { title: '还款金额太多', text: `这笔贷款现在一共只需还 ${d.max} HTB。` };
     // On 注销 the server names the student by number; the page passes the `name` it lists. `wealth` (买理财) is the counter's own.

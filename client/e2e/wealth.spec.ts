@@ -203,10 +203,10 @@ test('后台「理财」: the days to enter, the products, each day of one produ
     `有 1 天的行情还没有取到：纳斯达克 100 ${md(W)}。这些品种的净值先停在前一天，取到或登记后自动补上。`);
   const table = page.getByRole('table', { name: '理财品种' });
   await expect(table.locator('tbody tr')).toHaveCount(6);
-  await expect(table.locator('tbody tr').nth(1)).toHaveText('黄金1.056500今天+5.65%000.00');
-  await expect(table.locator('tbody tr').nth(2)).toHaveText('沪深 3000.993800今天−0.62%11010.50');
-  await expect(table.locator('tbody tr').nth(5)).toHaveText(`纳斯达克 1001.000000${md(shift(W, -1))} 待登记—155.00`);
-  await expect(table.locator('tfoot tr')).toHaveText('合计21515.50');
+  await expect(table.locator('tbody tr').nth(1)).toHaveText('黄金1.056500今天+5.65%0000.000.00');
+  await expect(table.locator('tbody tr').nth(2)).toHaveText('沪深 3000.993800今天−0.62%11000.0010.50');
+  await expect(table.locator('tbody tr').nth(5)).toHaveText(`纳斯达克 1001.000000${md(shift(W, -1))} 待登记—1500.005.00`);
+  await expect(table.locator('tfoot tr')).toHaveText('合计21500.0015.50');
 
   // 每日行情 opens on the first product with a day to enter.
   await expect(page.getByRole('tab', { name: '纳斯达克 100' })).toHaveAttribute('aria-selected', 'true');
@@ -253,8 +253,8 @@ test('后台「理财」: the days to enter, the products, each day of one produ
   const open = page.getByRole('table', { name: '持有中的理财' });
   await expect(open.locator('tbody tr')).toHaveText([
     // 纳斯达克 100 moves with the day just entered.
-    new RegExp(`^张小明 · 20260001纳斯达克 1005 HTB1\\.0000\\d\\.\\d\\d HTB.+${md(TODAY)}$`),
-    `张小明 · 20260001沪深 30010 HTB0.993810.50 HTB盈 +0.50 HTB${md(shift(TODAY, -1))}`,
+    new RegExp(`^张小明 · 20260001纳斯达克 100—5 HTB———1\\.0000—\\d\\.\\d\\d HTB.+${md(TODAY)}$`),
+    `张小明 · 20260001沪深 300—10 HTB———0.9938—10.50 HTB盈 +0.50 HTB${md(shift(TODAY, -1))}`,
   ]);
 
   // 流水: the two types as filters.

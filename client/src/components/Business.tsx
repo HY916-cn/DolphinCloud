@@ -22,13 +22,17 @@ import { supabase } from '@/lib/supabase';
 import { monthDay } from '@/lib/term';
 import { amountHint, backCenti, type TermDeposit } from '@/lib/term-deposits';
 import { toTxn, type TxnRow } from '@/lib/txns';
-import { amountHint as wealthHint, buyText, dayName, gain, holdingName, nav4, productDay, type Holding } from '@/lib/wealth';
+import {
+  amountHint as wealthHint, buyText, dayName, fullRate, gain, holdingName, leverageBlocked, leveragePreview, leverageText, leveredBuyText, nav4,
+  productDay, type Holding,
+} from '@/lib/wealth';
 import { CashCounter, QtySum, Summary } from './Counter';
 import { FilterBar, filtered, NO_FILTER, wrongTimes, type Filter } from './Filter';
 import { Stats, Table } from './Report';
 import { CreditGauge, useGaugeCurve } from './Credit';
 import { LOAN_TAGS, PeriodList, useLoanSettings } from './Loan';
 import { outside, Stepper } from './Stepper';
+import { Slider } from './Slider';
 import { ConfirmSheet } from './Sheet';
 import { TxnListLoading } from './Account';
 import { today } from './DatePicker';
@@ -506,6 +510,7 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
   const quote = useQuery({ queryKey: ['wealth-quote', student.student_no, done], queryFn: () => wealthQuote(student.student_no) });
   const [key, setKey] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [picked, setLeverage] = useState(1);
   const [id, setId] = useState(newId);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -521,7 +526,13 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
   const hint = wealthHint(amount, balance);
   const open = !inactive && !quote.error;
   const ready = !!q && !!product && !!amount && !hint.error;
-  const what = product ? `${product.name}，净值 ${nav4(product.nav ?? 1)}` : '';
+  // 杠杆: 1 倍 while the student may not borrow (blocked) or the rate is not known.
+  const lev = q?.leverage;
+  const levBlocked = !lev || !!lev.blocked || lev.rate == null;
+  const leverage = levBlocked ? 1 : Math.min(picked, lev.max);
+  const preview = product && leverage > 1 ? leveragePreview(product, amount, leverage, lev!.rate) : null;
+  const named = product ? `${product.name}${leverage > 1 ? ` ${leverage} 倍` : ''}` : '';
+  const what = product ? `${named}，净值 ${nav4(product.nav ?? 1)}` : '';
   const refusal = (e: unknown, wealth: 'buy' | 'sell') => {
     const err = e instanceof AppError ? e : new AppError('');
     return explain(err.code, { ...err.detail, wealth, today: now });
@@ -532,13 +543,14 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
     setBusy(true);
     setError(null);
     try {
-      const result = await buyWealth(id, student.student_no, product.key, amount);
+      const result = await buyWealth(id, student.student_no, product.key, amount, leverage);
       const nav = nav4(result.holding.buy_nav ?? product.nav ?? 1);
-      onDone({ label: '买理财', detail: `${product.name}，净值 ${nav}`, amount: -amount, txnNo: result.txn_no, txnId: result.id, wealthId: result.holding.id, type: 'wealth_buy' });
-      setToast(`已买入${product.name} ${formatAmount(amount)} HTB，净值 ${nav}`);
+      onDone({ label: '买理财', detail: `${named}，净值 ${nav}`, amount: -amount, txnNo: result.txn_no, txnId: result.id, wealthId: result.holding.id, type: 'wealth_buy' });
+      setToast(`已买入${product.name} ${formatAmount(amount)} HTB，${leverage > 1 ? `${leverage} 倍，` : ''}净值 ${nav}`);
       setConfirming(false);
       setKey(null);
       setText('');
+      setLeverage(1);
       setId(newId());
     } catch (e) {
       stale(e);
@@ -590,7 +602,7 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
       <div className="dc-split">
         <section className="dc-stack">
           {open && (
-            <Notice title="理财可能亏损" icon="warning">每个品种跟着一种行情每天涨跌，卖出时拿回的钱可能少于本金。买入第二天起可以卖出。</Notice>
+            <Notice title="理财可能亏损" icon="warning">每个品种跟着一种行情每天涨跌，卖出时拿回的钱可能少于本金。买入第二天起可以卖出。加了杠杆的涨跌放大几倍，还要付利息，亏完会自动平仓。</Notice>
           )}
           {quote.error ? (
             <Notice tone="danger" title="暂时无法读取净值">
@@ -624,7 +636,11 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
                 </span>
                 <span className="dc-field-hint">{hint.error && <Icon name="warning" />}{hint.text}</span>
               </label>
-              {product && amount > 0 && !hint.error && <p className="dc-caption">{buyText(product, amount)}</p>}
+              {product && amount > 0 && !hint.error && (
+                <p className="dc-caption">{leverage > 1 ? leveredBuyText(product, amount, leverage, lev!.rate!) : buyText(product, amount)}</p>
+              )}
+              <Slider label="倍数" min={1} max={lev?.max ?? 10} value={leverage} onChange={setLeverage} text={leverageText}
+                disabled={levBlocked} hint={leverageBlocked(lev?.blocked ?? null)} />
             </>
           )}
           {list}
@@ -642,17 +658,25 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
         <ConfirmSheet title={`给${student.name}买${product.name} ${formatAmount(amount)} HTB？`} confirm="确认买入" busy={busy}
           onConfirm={submit} onClose={() => { setConfirming(false); setError(null); }}>
           <Summary rows={[
-            ['品种', product.name], ['买入净值', `${nav4(product.nav ?? 1)}（${dayName(product.nav_day ?? now, now)}）`], ['可以卖出', '明天起'],
+            ['品种', product.name],
+            ...(preview ? [
+              ['倍数', `${leverage} 倍`], ['借来的金额', `${formatAmount(preview.borrowed)} HTB（不进活期）`],
+              ['周利率', `${fullRate(lev!.rate!)}（买入时锁定）`], ['每天利息', `${formatCenti(preview.daily)} HTB`],
+              ['平仓净值', `${nav4(preview.liquidation ?? 0)}（约数，没算利息）`],
+            ] as [string, string][] : []),
+            ['买入净值', `${nav4(product.nav ?? 1)}（${dayName(product.nav_day ?? now, now)}）`], ['可以卖出', '明天起'],
             ['期限', '没有期限，卖出前一直随净值涨跌'], ['活期余额', `${formatAmount(balance)} → ${formatAmount(balance - amount)} HTB`],
           ]} />
-          <p className="dc-caption is-danger"><Icon name="warning" />理财可能亏损，卖出时拿回的钱可能少于 {formatAmount(amount)} HTB，最多亏光本金。</p>
+          <p className="dc-caption is-danger"><Icon name="warning" />{leverage > 1
+            ? `涨跌放大 ${leverage} 倍，还要付利息。亏完会自动平仓，最多亏光本金 ${formatAmount(amount)} HTB，不欠款。`
+            : `理财可能亏损，卖出时拿回的钱可能少于 ${formatAmount(amount)} HTB，最多亏光本金。`}</p>
           <p className="dc-caption">按办理时的净值成交。</p>
           {error && <Notice tone="danger" title={error.title}>{error.text}</Notice>}
         </ConfirmSheet>
       )}
       {selling && sellGain && (
         <ConfirmSheet title={`卖出这笔${holdingName(selling)}？`} confirm="卖出" busy={busy}
-          text={`${sellNav ? `按当前净值 ${nav4(sellNav)}，` : ''}现值 ${formatCenti(selling.value_centi)} HTB 转回活期，${sellGain.text}。卖出后不再随净值涨跌。`}
+          text={`${sellNav ? `按当前净值 ${nav4(sellNav)}，` : ''}现值 ${formatCenti(selling.value_centi)} HTB${selling.leverage > 1 ? `（已扣利息 ${formatCenti(selling.interest_centi)} HTB）` : ' '}转回活期，${sellGain.text}。卖出后不再随净值涨跌。`}
           onConfirm={sell} onClose={() => { setSelling(null); setError(null); }}>
           {error && <Notice tone="danger" title={error.title}>{error.text}</Notice>}
         </ConfirmSheet>
