@@ -630,7 +630,7 @@ P1 §7.5 的「柜员下班总结」在逐笔业务之后加一张现金表，�
 - **现值** = 本金 + 倍数 × 本金 × (当前净值 ÷ 买入净值 − 1) − 累计利息，四舍五入到 0.01 HTB，最低为 0（以 0.01 HTB 计：100 × 本金 × (倍数 × 当前净值 − (倍数 − 1) × 买入净值) ÷ 买入净值 四舍五入后减去累计利息；1 倍时与原公式逐位相同）。盈亏 = 现值 − 本金，已扣利息。
 - **平仓净值**（`liquidation_nav`）：现值按现在的累计利息刚好为 0 的净值 = 买入净值 × ((倍数 − 1) × 100 × 本金 + 累计利息) ÷ (100 × 本金 × 倍数)，保留 6 位小数；利息每天增加，它随之上移。接口的 `liquidation_nav` 与后台列表（直接读 `wealth_holdings`，由前端按同一公式算）用的是同一个公式，两边一致。买入时累计利息为 0，平仓净值 = 当前净值 × (倍数 − 1) ÷ 倍数，即跌 1 ÷ 倍数（10 倍跌 10%、2 倍跌 50%）就平仓。
 - **自动平仓**：每次计入净值、重新估值之后（`advance_wealth_navs` 末尾的 `app_private.liquidate_wealth`），倍数大于 1、持有中、现值为 0 的理财由系统自动卖出，不受 T+1 限制：生成金额为 0 的 `wealth_close`（经办人「系统」，零头不变），状态「已平仓」（`liquidated`），理财本金减少，活期不变，不欠款、不会变负。平仓记在算出那天净值的时刻；由每天的任务补算的日子记在那天结束时（次日 0 点）。1 倍的理财不平仓（现值不会小于 0）。冲正卖出后恢复的理财现值为 0 时，在下一次计入净值时平仓。
-- 已平仓的不能再卖（`sell_wealth` 返回 `INVALID_INPUT`，`{"field":"holding_id","status":"liquidated"}`），也**不能冲正**，它的买入也不能冲正，柜员和银行管理员都一样：`reverse_txn` 返回 `REVERSAL_NOT_ALLOWED`，详情 `{"status":"liquidated"}`（其他被拒的情况详情仍为 `{}`），柜台据此写「这笔理财已自动平仓，不能冲正。」。理由：平仓是按已计入、不可更改的净值自动发生的，冲正后现值仍是 0，会立即再平仓；若恢复到以后的净值，等于让学生事后挑选是否承担亏损。
+- 已平仓的不能再卖（`sell_wealth` 返回 `INVALID_INPUT`，`{"field":"holding_id","status":"liquidated"}`），也**不能冲正**，它的买入也不能冲正，柜员和银行管理员都一样：`reverse_txn` 返回 `REVERSAL_NOT_ALLOWED`，详情 `{"status":"liquidated"}`（其他被拒的情况详情仍为 `{}`），柜台据此写「这笔理财已经亏完平仓，不能冲正。」。理由：平仓是按已计入、不可更改的净值自动发生的，冲正后现值仍是 0，会立即再平仓；若恢复到以后的净值，等于让学生事后挑选是否承担亏损。
 - 卖出、注销、冲正卖出按上面的现值；转回的钱和零头的规则不变。冲正卖出后，卖出与冲正之间的利息照常计（按净值的日子）。
 - 杠杆的盈亏照常计入货币监控的「理财盈亏」（11.2）；`check_balances` 把已平仓与已卖出、已到期一样核对。
 
@@ -1305,7 +1305,7 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | `TERM_CLOSED` | 学期已结转 | 结转后的学期不能再修改。 |
 | `NOTE_REQUIRED` | 请写明原因 | 现金和应有不一致，写明原因后才能下班。（复核时：写明原因后才能复核通过。） |
 | `REPAY_TOO_MUCH` | 还多了 | 这笔贷款现在一共只需还 {max} HTB。 |
-| `REVERSAL_NOT_ALLOWED`（详情 `{"status":"liquidated"}`） | 不能冲正这笔业务 | 这笔理财已自动平仓，不能冲正。（其他情况照 P1 §7.6 的文案） |
+| `REVERSAL_NOT_ALLOWED`（详情 `{"status":"liquidated"}`） | 不能冲正这笔业务 | 这笔理财已经亏完平仓，不能冲正。（其他情况照 P1 §7.6 的文案） |
 | `WEALTH_LOCKED` | 还不能卖出 | 这笔理财明天起可以卖出。（`sellable_on` 不是明天时写「这笔理财M月D日起可以卖出。」） |
 | `CREDIT_DISABLED` | 信用分已暂停 | 暂停期间所有学生按 600 分计，不能调整。重新开启后再调整。 |
 | `ALERT_HANDLED` | 这条提醒已处理 | {handler_name} 已于 {handled_at} 标为已查看。（已终止时：已于 {handled_at} 终止。） |
@@ -1359,7 +1359,7 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
   - 六个品种（`products`）：名称、当前净值（`nav`，6 位小数）和它的日子（`nav_day`）、那天的收益率（`change`，红涨绿跌；为空时这个品种还没计入过）、有没有还没取到的行情（`waiting`）。
   - 买入：选品种、填金额（1 HTB 起，不超过 `balance`），按当前净值成交（`buy_wealth`）；没有期限；次日（`sellable_on`）起可以卖出。确认时要写明理财可能亏损、不保本。
   - 杠杆：买入时选倍数 1～10（默认 1，`buy_wealth` 的 `p_leverage`）。`leverage.blocked` 不为空时只能 1 倍，说明原因（`CREDIT_TOO_LOW`、`LOAN_OUTSTANDING`）。倍数大于 1 时确认页写明借来的金额、锁定的周利率（`leverage.rate`）、一天的利息、平仓净值和跌多少平仓（10.10 的公式，跌 1 ÷ 倍数），并写明亏完会自动平仓、本金全部损失、不欠款。`INVALID_INPUT`（`field: leverage`）提示「倍数在 1～10 倍之间。」。
-  - 列表（`holdings`）：品种（`name`）、本金、买入净值（`buy_nav`）、买入时间（`bought_at`）、现值（`value_centi`）、盈亏（`gain_centi`）、可卖日期（`sellable_on`）、状态（`open` 持有中 / `redeemed` 已卖出 / `matured` 已到期 / `liquidated` 已平仓，作废的不列出）、结束日（`closed_on`）、转回的现值（`returned_centi`）；倍数大于 1 的另写倍数、借来的金额（`borrowed`）、周利率（`loan_rate`）、累计利息（`interest_centi`），持有中的写平仓净值（`liquidation_nav`），已卖出的也写「借 … · 利息 …」；已平仓的不能卖出，也不能冲正它的买入：当天买入、当天就被平仓的那笔在办理单冲正时返回 `REVERSAL_NOT_ALLOWED`（`{"status":"liquidated"}`），写「这笔理财已自动平仓，不能冲正。」，不用通用的「已经卖出或到期」；上方写持有中的现值合计与盈亏合计（`value_centi`、`gain_centi`）。按期限买入的（`weeks` 不为空）另写期限、档位和到期日，照常按现值卖出，到期自动转回。
+  - 列表（`holdings`）：品种（`name`）、本金、买入净值（`buy_nav`）、买入时间（`bought_at`）、现值（`value_centi`）、盈亏（`gain_centi`）、可卖日期（`sellable_on`）、状态（`open` 持有中 / `redeemed` 已卖出 / `matured` 已到期 / `liquidated` 已平仓，作废的不列出）、结束日（`closed_on`）、转回的现值（`returned_centi`）；倍数大于 1 的另写倍数、借来的金额（`borrowed`）、周利率（`loan_rate`）、累计利息（`interest_centi`），持有中的写平仓净值（`liquidation_nav`），已卖出的也写「借 … · 利息 …」；已平仓的不能卖出，也不能冲正它的买入：当天买入、当天就被平仓的那笔在办理单冲正时返回 `REVERSAL_NOT_ALLOWED`（`{"status":"liquidated"}`），写「这笔理财已经亏完平仓，不能冲正。」，不用通用的「已经卖出或到期」；上方写持有中的现值合计与盈亏合计（`value_centi`、`gain_centi`）。按期限买入的（`weeks` 不为空）另写期限、档位和到期日，照常按现值卖出，到期自动转回。
   - 卖出（`sell_wealth`）：持有中、已到 `sellable_on` 的才能卖出，买入当天返回 `WEALTH_LOCKED`；转回的整数 HTB 是流水的 `amount`，零头留作待入账利息。柜台不能冲正卖出；买入当天可在办理单冲正买入。
   - 冻结、毕业的账户不显示品种卡，写「账户已冻结，不能买理财。」；持有的理财照常列出、不能卖出，列表上写「账户已冻结，理财照常涨跌，解冻后才能卖出。」（毕业写「账户已毕业，理财照常涨跌，不能在柜台卖出。」）。
 - 「查询」：账户累计里加理财（`lookup_student` 的 `wealth_total` 本金、`wealth_value_centi` 现值）、定期合计（`lookup_student` 的 `term_total`）、贷款剩余（`loan_remaining`，逾期时标红）、信用分。
