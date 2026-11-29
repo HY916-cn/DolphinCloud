@@ -100,12 +100,11 @@ const cell = (r: number | null, signed = false): Cell => {
 };
 const monthDay = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
 
-// What the four tiles of 利率看板 show (design system RateBoard): 活期 one rate, or 暂停计息 (`paused`, by
-// savings_enabled, not by the 0); 贷款 the scores public_rates lists, one big number at 600 while 信用分 is paused (`flat`);
-// 定期 by weeks; 理财 each product's rate, with a small line under its name: its day when not today, 休市, or both.
+// What the tiles of 利率看板 show (design system RateBoard): 活期 one rate (0% while it is paused); 贷款 the scores
+// public_rates lists, one big number at 600 while 信用分 is paused (`flat`); 定期 by weeks; 理财 each product's rate, with
+// a small line under its name: its day when not today, 休市, or both.
 export function boardView(r: PublicRates) {
   return {
-    paused: !r.savings_enabled,
     current: cell(r.current),
     flat: !r.credit_enabled,
     loans: r.scores.map((s) => ({ label: `${s.score} 分`, cell: cell(s.loan) })),
@@ -117,6 +116,20 @@ export function boardView(r: PublicRates) {
   };
 }
 export type BoardView = ReturnType<typeof boardView>;
+
+// 轮播 (RateBoard): the three pages of the board standing sideways. `page` is the one showing and `at` when it gives way
+// to the next: each page stays 10 s, 存款 → 贷款 → 理财 → 存款. Choosing a page shows it at once and holds it 30 s;
+// anyone touching, clicking, wheeling or typing holds the page for 30 s from then (and again on each touch). After a
+// hold it goes on from that page.
+export const BOARD_PAGES = ['存款', '贷款', '理财'] as const;
+export const SLIDE_STAY = 10_000;
+export const SLIDE_HOLD = 30_000;
+export type Slides = { page: number; at: number };
+export const slidesFrom = (now: number): Slides => ({ page: 0, at: now + SLIDE_STAY });
+export const slideOn = (s: Slides, now: number): Slides =>
+  now < s.at ? s : { page: (s.page + 1) % BOARD_PAGES.length, at: now + SLIDE_STAY };
+export const slideTo = (page: number, now: number): Slides => ({ page, at: now + SLIDE_HOLD });
+export const slideHold = (s: Slides, now: number): Slides => ({ page: s.page, at: Math.max(s.at, now + SLIDE_HOLD) });
 
 // 自动滚动 (RateBoard): where the board is in its loop. At the top it waits 5 s, then goes down at `speed` px/s from
 // `pos`; at the bottom it waits 5 s, then goes back up (smoothly, by the browser) and waits at the top again. `max` is

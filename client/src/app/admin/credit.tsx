@@ -214,9 +214,8 @@ function AdjustSheets({ student, score, onClose, onDone }: {
   );
 }
 
-// 信用分开关: how it stands and, for the bank admin only (not the president), the Switch 启用信用分. Pausing asks the
-// reason and then a second look; turning back on asks only the second look. Scores change everywhere, so every query
-// is read again.
+// 信用分开关: how it stands and, for the bank admin only (not the president), the Switch 启用信用分. Pausing and turning
+// back on each ask only a second look. Scores change everywhere, so every query is read again.
 function SwitchCard({ switches }: { switches: boolean }) {
   const queryClient = useQueryClient();
   const state = useCreditSwitch();
@@ -261,8 +260,6 @@ function SwitchCard({ switches }: { switches: boolean }) {
 }
 
 function SwitchSheets({ on, onClose, onDone }: { on: boolean; onClose: () => void; onDone: (r: CreditSwitchResult) => void }) {
-  const [reason, setReason] = useState('');
-  const [confirming, setConfirming] = useState(on);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -270,7 +267,8 @@ function SwitchSheets({ on, onClose, onDone }: { on: boolean; onClose: () => voi
     setBusy(true);
     setRefusal(null);
     try {
-      onDone(await call<CreditSwitchResult>('set_credit_enabled', { p_on: on, p_reason: on ? null : reason.trim() }));
+      // No reason either way; p_reason has no default, so it goes as null.
+      onDone(await call<CreditSwitchResult>('set_credit_enabled', { p_on: on, p_reason: null }));
     } catch (e) {
       const { code, detail } = e instanceof AppError ? e : new AppError('');
       setRefusal(explain(code, detail).title);
@@ -278,25 +276,12 @@ function SwitchSheets({ on, onClose, onDone }: { on: boolean; onClose: () => voi
     }
   }
 
-  if (confirming) {
-    return (
-      <ConfirmSheet title={on ? '重新开启信用分？' : '暂停信用分？'} confirm={on ? '确认开启' : '确认暂停'} busy={busy} onConfirm={turn}
-        text={on ? '恢复每位学生暂停前的分数，之后照常加减分。暂停期间没有加减的分不补。'
-          : '暂停后所有学生按 600 分计算额度和利率，分数不再加减。重新开启后恢复每位学生暂停前的分数。'}
-        onClose={on ? onClose : () => { setConfirming(false); setRefusal(null); }}>
-        {refusal && <div className="dc-sheet-body"><Notice tone="danger" title={refusal} /></div>}
-      </ConfirmSheet>
-    );
-  }
   return (
-    <ConfirmSheet title="暂停信用分" confirm="下一步" ready={!!reason.trim()} onConfirm={() => setConfirming(true)} onClose={onClose}>
-      <label className="dc-field dc-sheet-body">
-        <span className="dc-field-label"><Icon name="help" />原因</span>
-        <span className="dc-input-wrap dc-input-area">
-          <textarea autoComplete="off" className="dc-input" rows={3} maxLength={100} value={reason} placeholder="写清楚暂停的原因" onChange={(e) => setReason(e.target.value)} />
-        </span>
-        <span className="dc-field-hint">必填，最多 100 字</span>
-      </label>
+    <ConfirmSheet title={on ? '重新开启信用分？' : '暂停信用分？'} confirm={on ? '确认开启' : '确认暂停'} busy={busy} onConfirm={turn}
+      text={on ? '恢复每位学生暂停前的分数，之后照常加减分。暂停期间没有加减的分不补。'
+        : '暂停后所有学生按 600 分计算额度和利率，分数不再加减。重新开启后恢复每位学生暂停前的分数。'}
+      onClose={onClose}>
+      {refusal && <div className="dc-sheet-body"><Notice tone="danger" title={refusal} /></div>}
     </ConfirmSheet>
   );
 }

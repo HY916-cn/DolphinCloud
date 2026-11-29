@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { confirmIn, resetData, signIn, sql } from './helpers';
 
 // 活期计息开关 (PHASE-2.md §9.3, design system data.md 活期计息开关（后台）) on the seed data: the bank admin pauses 活期
-// interest on 利率; the student's 首页, 信用, 利息 and 利率看板 say 暂停计息; the president reads it without the switch; the bank
+// interest on 利率; the student's 首页, 信用 and 利息 say 暂停计息 and 利率看板 reads 0%; the president reads it without the switch; the bank
 // admin turns it back on. Tests run in order; the last one leaves 活期 on.
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(resetData);
@@ -53,12 +53,14 @@ test('the student’s 首页, 信用 and 利息 say 暂停计息; a paused day i
   await expect(page.locator('.dc-list .dc-list-item')).toHaveText([/^\d+月\d+日 星期一余额 415 HTB · 暂停计息\+0\.00 HTB$/]);
 });
 
-test('利率看板: the 活期 tile reads 暂停计息, not 0%', async ({ page }) => {
+test('利率看板: the 活期 tile reads 0%, with nothing more', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
-  const current = page.getByRole('region', { name: '活期周利率' }).locator('.dc-board-hero');
-  await expect(current).toHaveText('暂停计息');
-  await expect(current).toHaveClass(/is-paused/);
+  const tile = page.getByRole('region', { name: '活期周利率' });
+  await expect(tile.locator('.dc-board-hero')).toHaveText('0%');
+  await expect(tile.locator('.dc-board-hero')).not.toHaveClass(/is-paused/);
+  await expect(tile).toHaveText('活期本周0%');
+  await expect(page.getByText('暂停计息')).toHaveCount(0);
 });
 
 test('行长 reads that 活期 is paused, without the switch', async ({ page }) => {
@@ -85,5 +87,6 @@ test('银行管理员 turns 活期 interest back on', async ({ page }) => {
   await expect(card.getByRole('switch')).toBeChecked();
   await expect(page.getByText(paused)).toHaveCount(0);
   await page.goto('/board');
-  await expect(page.getByRole('region', { name: '活期周利率' }).locator('.dc-board-hero')).not.toHaveText('暂停计息');
+  await expect(page.getByRole('region', { name: '活期周利率' }).locator('.dc-board-hero')).toHaveText(/^\d+(\.\d+)?%$/);
+  await expect(page.getByRole('region', { name: '活期周利率' }).locator('.dc-board-hero')).not.toHaveText('0%');
 });

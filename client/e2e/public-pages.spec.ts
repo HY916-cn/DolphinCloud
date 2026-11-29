@@ -11,6 +11,27 @@ const pickup = (page: Page) => page.locator('.dc-pickup-code');
 const boxes = (page: Page) => page.getByRole('group', { name: '取件码' }).locator('input');
 const typed = (page: Page) => expect.poll(() => boxes(page).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value)));
 // The icon of each file row in a list, by its type.
+// A tile of 利率看板 by its name, on whichever page it is (the pages not showing are hidden from reading).
+const tile = (page: Page, name: string) => page.getByRole('region', { name, includeHidden: true });
+const slides = (page: Page) => page.locator('.dc-board-slide');
+const pager = (page: Page) => page.getByRole('navigation', { name: '页面' }).getByRole('button');
+// Which page of the 轮播 is showing: its tab marked current, the page active, the other two inert and hidden.
+async function expectPage(page: Page, i: number) {
+  const names = ['存款', '贷款', '理财'];
+  await expect(pager(page).and(page.locator('[aria-current="true"]'))).toHaveText(names[i]);
+  for (let j = 0; j < 3; j++) {
+    const s = slides(page).nth(j);
+    if (j === i) {
+      await expect(s).toHaveClass(/is-active/);
+      await expect(s).not.toHaveAttribute('inert');
+      await expect(s).not.toHaveAttribute('aria-hidden');
+    } else {
+      await expect(s).not.toHaveClass(/is-active/);
+      await expect(s).toHaveAttribute('inert', '');
+      await expect(s).toHaveAttribute('aria-hidden', 'true');
+    }
+  }
+}
 const expectIcons = (page: Page, list: string, icons: string[]) => expect.poll(() => page.getByRole('list', { name: list })
   .locator('.dc-list-icon svg').evaluateAll((els) => els.map((e) => e.getAttribute('data-icon')))).toEqual(icons);
 
@@ -40,7 +61,7 @@ test('the login page links to the three pages, all on one 375×667 screen', asyn
   await expect(page).toHaveURL(/\/board$/);
 });
 
-test('利率看板: four tiles, 活期 at the bank admin’s 本周锚点, no sign-in', async ({ page }) => {
+test('利率看板: three pages of tiles, 活期 at the bank admin’s 本周锚点, no sign-in', async ({ page }) => {
   await signIn(page, '工作人员', 'admin');
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto('/admin/rates');
@@ -48,15 +69,16 @@ test('利率看板: four tiles, 活期 at the bank admin’s 本周锚点, no si
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('海豚银行 · 利率实时');
-  await expect(page.locator('.dc-board-panel h2')).toHaveText(['活期本周', '贷款本周', '定期本周', '理财今天']);
-  await expect(page.locator('.dc-board-grid')).not.toHaveClass(/is-flat-loan/);
-  await expect(page.getByRole('region', { name: '活期周利率' }).locator('.dc-board-hero')).toHaveText(anchor);
-  await expect(page.getByRole('region', { name: '贷款周利率' }).locator('dt')).toHaveText(['600 分', '750 分', '900 分', '1000 分']);
-  await expect(page.getByRole('region', { name: '定期周利率' }).locator('dt')).toHaveText(['2 周', '4 周', '12 周', '24 周', '48 周']);
+  await expect(page.locator('.dc-board-panel h2')).toHaveText(['活期本周', '定期本周', '贷款本周', '理财今天']);
+  await expect(slides(page).first()).toHaveClass(/is-savings/);
+  await expect(tile(page, '活期周利率').locator('.dc-board-hero')).toHaveText(anchor);
+  await expect(tile(page, '贷款周利率').locator('dt')).toHaveText(['600 分', '750 分', '900 分', '1000 分']);
+  await expect(tile(page, '贷款周利率').locator('.dc-board-hero')).toHaveCount(0);
+  await expect(tile(page, '定期周利率').locator('dt')).toHaveText(['2 周', '4 周', '12 周', '24 周', '48 周']);
   // 理财: the six products in their order, each with its latest rate as public_rates gives it (— before its first net
   // value), and 休市 or its day under the name when that is so.
   const wealth = JSON.parse(sql(`select public_rates() -> 'wealth'`)) as { name: string; rate: number | null }[];
-  const rows = page.getByRole('region', { name: '理财各品种今天的收益率' }).locator('.dc-board-list > div');
+  const rows = tile(page, '理财各品种今天的收益率').locator('.dc-board-list.is-cols > div');
   await expect(rows.locator('dt')).toHaveText(['国债', '黄金', '沪深 300', '创业板指', '恒生指数', '纳斯达克 100'].map((n) => new RegExp(`^${n}`)));
   await expect(rows.locator('dd')).toHaveText(wealth.map((w) => (w.rate === null ? '—' : /^[+−]?\d+(\.\d+)?%$/)));
   await expect(page.getByRole('status')).toHaveText(/^更新于 \d\d:\d\d:\d\d$/);
@@ -69,10 +91,67 @@ test('利率看板: four tiles, 活期 at the bank admin’s 本周锚点, no si
   expect(fit).toEqual({ scroll: 0, spill: false });
 });
 
-test('利率看板 standing up: one column that scrolls itself after 5 s, and stops for 30 s when touched', async ({ page }) => {
-  await page.setViewportSize({ width: 1080, height: 1920 });
+test('利率看板 sideways: 存款, 贷款, 理财 in turn every 10 s; a tab shows its page at once and holds it 30 s', async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/board');
+  await expect(page.getByRole('status')).toHaveText(/^更新于/);
+  const carousel = page.locator('.dc-board-slides');
+  await expect(carousel).toHaveAttribute('aria-roledescription', '轮播');
+  await expect(carousel).toHaveAttribute('aria-label', '利率');
+  await expect(carousel).not.toHaveAttribute('aria-live');
+  await expect(slides(page)).toHaveCount(3);
+  for (const [i, name] of ['存款', '贷款', '理财'].entries()) {
+    await expect(slides(page).nth(i)).toHaveAttribute('role', 'group');
+    await expect(slides(page).nth(i)).toHaveAttribute('aria-roledescription', '页');
+    await expect(slides(page).nth(i)).toHaveAttribute('aria-label', `${name}，第 ${i + 1} 页，共 3 页`);
+  }
+  await expect(pager(page)).toHaveText(['存款', '贷款', '理财']);
+  await expectPage(page, 0);
+  // Only the page showing is there to read.
+  await expect(page.getByRole('region', { name: '活期周利率' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '贷款周利率' })).toHaveCount(0);
+  await page.clock.runFor(10_000);
+  await expectPage(page, 1);
+  await page.clock.runFor(10_000);
+  await expectPage(page, 2);
+  await page.clock.runFor(10_000);
+  await expectPage(page, 0);
+  // A tab: that page at once, then 30 s before the next. Reading the rates again (60 s) changes neither.
+  await pager(page).filter({ hasText: '理财' }).click();
+  await expectPage(page, 2);
+  await page.clock.runFor(29_000);
+  await expectPage(page, 2);
+  await page.clock.runFor(2_000);
+  await expectPage(page, 0);
+  // A key holds the page 30 s from then.
+  await page.clock.runFor(8_000);
+  await page.keyboard.press('Shift');
+  await page.clock.runFor(25_000);
+  await expectPage(page, 0);
+  await page.clock.runFor(6_000);
+  await expectPage(page, 1);
+});
+
+test('利率看板 standing up: all three pages in one column that scrolls itself after 5 s, and stops for 30 s when touched', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
   const board = page.locator('.dc-board');
+  await expect(page.getByRole('status')).toHaveText(/^更新于/);
+  await expect(slides(page).nth(1)).toHaveAttribute('inert', '');
+  // Turned up: no 轮播, no tabs, every page there to read.
+  await page.setViewportSize({ width: 1080, height: 1920 });
+  await expect(page.getByRole('navigation', { name: '页面' })).toBeHidden();
+  await expect(page.locator('.dc-board-slides')).not.toHaveAttribute('aria-roledescription');
+  for (let i = 0; i < 3; i++) {
+    const s = slides(page).nth(i);
+    await expect(s).toBeVisible();
+    await expect(s).not.toHaveAttribute('inert');
+    await expect(s).not.toHaveAttribute('aria-hidden');
+    await expect(s).not.toHaveAttribute('role');
+  }
+  for (const name of ['活期周利率', '定期周利率', '贷款周利率', '理财各品种今天的收益率']) await expect(page.getByRole('region', { name })).toBeVisible();
+  await page.reload();
   await expect(page.getByRole('status')).toHaveText(/^更新于/);
   const top = () => board.evaluate((b) => b.scrollTop);
   expect(await board.evaluate((b) => b.scrollHeight - b.clientHeight)).toBeGreaterThan(1);

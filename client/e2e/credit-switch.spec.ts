@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { confirmIn, resetData, signIn, sql } from './helpers';
 
 // 信用分开关 (PHASE-2.md §8.5) on the seed data: 张小明 starts at 650, everyone else at 600. The bank admin pauses
-// 信用分 with a reason, the student, the teller and the president see it paused, and the bank admin turns it back on,
+// 信用分 with one second look, the student, the teller and the president see it paused, and the bank admin turns it back on,
 // which gives 张小明 650 again. Tests run in order; the last one leaves 信用分 on.
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(() => {
@@ -18,7 +18,7 @@ async function findStudent(page: Page, query: string, name: string) {
   await expect(page.locator('.dc-person-name')).toHaveText(name);
 }
 
-test('银行管理员 pauses 信用分 with a reason and a second look', async ({ page }) => {
+test('银行管理员 pauses 信用分 with a second look and no reason', async ({ page }) => {
   await signIn(page, '工作人员', 'admin');
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto('/admin/credit');
@@ -28,11 +28,9 @@ test('银行管理员 pauses 信用分 with a reason and a second look', async (
   await expect(page.getByText(paused)).toHaveCount(0);
 
   await card.click();
-  await expect(sheet(page).locator('.dc-sheet-title')).toHaveText('暂停信用分');
-  await expect(sheet(page).getByRole('button', { name: '下一步' })).toBeDisabled();
-  await sheet(page).getByPlaceholder('写清楚暂停的原因').fill('月底统一核对');
-  await confirmIn(page, '下一步');
   await expect(sheet(page).locator('.dc-sheet-title')).toHaveText('暂停信用分？');
+  await expect(sheet(page)).toContainText('暂停后所有学生按 600 分计算额度和利率，分数不再加减。重新开启后恢复每位学生暂停前的分数。');
+  await expect(sheet(page).locator('textarea')).toHaveCount(0);
   await confirmIn(page, '确认暂停');
   await expect(page.locator('.dc-toast')).toHaveText('已暂停，1 位学生按 600 分计');
   const name = sql(`select display_name from public.profiles where login_id = 'admin'`);
@@ -80,15 +78,16 @@ test('the student and the teller see 信用分 paused at 600', async ({ page, br
   await teller.context().close();
 });
 
-test('利率看板 while 信用分 is paused: the loan tile holds one big number at 600', async ({ page }) => {
+test('利率看板 while 信用分 is paused: the 贷款 page holds one big number at 600', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
-  await expect(page.locator('.dc-board-grid')).toHaveClass(/is-flat-loan/);
+  await page.getByRole('navigation', { name: '页面' }).getByRole('button', { name: '贷款' }).click();
   const loan = page.getByRole('region', { name: '贷款周利率' });
-  // 600 分 at the initial anchor (2%): 6.2667%.
+  // 600 分 at the initial anchor (2%): 6.2667%, and nothing else.
   await expect(loan.locator('.dc-board-hero')).toHaveText('6.27%');
-  await expect(loan.locator('.dc-board-note')).toHaveText('信用分暂停，均按 600 分计');
+  await expect(loan).toHaveText('贷款本周6.27%');
   await expect(loan.locator('dl')).toHaveCount(0);
+  await expect(page.getByText('信用分暂停，均按 600 分计')).toHaveCount(0);
 });
 
 test('行长 reads how 信用分 stands, without the switch', async ({ page }) => {
