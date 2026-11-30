@@ -9,31 +9,17 @@
 <link rel="stylesheet" href="../../client/src/theme/bundle.css">
 <link rel="stylesheet" href="../manual/manual.css">
 <style>
-  /* 色卡 */
-  .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
-  .swatches > div { border: 2px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-raised); }
-  .swatches .chip { height: 14px; }
-  .swatches p { padding: 4px 8px 6px; font: 500 12px/17px var(--font-sans); color: var(--ink-muted); }
-  .swatches p b { display: block; font: 700 13px/18px var(--font-sans); color: var(--ink); }
-  /* 可以改 / 保持不变 两栏 */
-  .yesno { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
-  .yesno > div { border: 2px solid var(--line); border-radius: var(--radius-md); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); background: var(--surface-raised); }
-  .yesno h3 { display: flex; align-items: center; gap: var(--space-2); }
-  .yesno li { font-size: 14px; line-height: 22px; }
-  /* 图标目录 */
   #icon-catalogue { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px var(--space-3); }
   #icon-catalogue > div { display: grid; grid-template-columns: 26px 1fr; grid-template-rows: auto auto; column-gap: var(--space-2); align-items: center; padding: 4px 0; border-bottom: 1px dashed var(--line); }
   #icon-catalogue .dc-icon { grid-row: span 2; width: 24px; height: 24px; color: var(--dolphin); }
   #icon-catalogue code { background: none; padding: 0; font-size: 11px; line-height: 15px; color: var(--ink-muted); }
   #icon-catalogue span { font: 600 13px/18px var(--font-sans); color: var(--ink); }
-  /* 标志展示 */
-  .logo-show { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--space-5); align-items: center; }
-  .logo-show > img { width: 150px; height: 150px; border-radius: var(--radius-lg); background: var(--surface); border: 2px solid var(--line); }
-  .sizes { display: flex; align-items: flex-end; gap: var(--space-4); }
-  .sizes figure { align-items: center; }
-  .sizes figure img { width: var(--w); height: var(--w); border: none; background: none; border-radius: 0; }
-  .blank { display: inline-block; min-width: 140px; border-bottom: 2px solid var(--line-strong); }
+  .now { display: flex; align-items: center; gap: var(--space-4); }
+  .now img { width: 96px; height: 96px; border-radius: var(--radius-md); border: 2px solid var(--line); background: var(--surface); }
+  .blank { display: inline-block; min-width: 160px; border-bottom: 2px solid var(--line-strong); }
   .dc-table td.wrap { white-space: normal; font-weight: 400; }
+  pre.tree { margin: 0; font: 600 13px/21px ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); background: var(--cloud-100); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); }
+  pre.tree span { color: var(--ink-muted); font-weight: 500; }
 </style>
 </head>
 <body>
@@ -44,12 +30,7 @@
     <div class="brand"><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" alt="">明德实验学校 · 海豚银行</div>
     <h1>海豚云</h1>
     <p class="sub">视觉重设计交接</p>
-    <p class="meta">交给动漫设计社团：标志、App 图标、界面图标与整体视觉<br>2026年11月</p>
-    <div class="who">
-      <span class="dc-tag"><i data-icon="star"></i>标志与 App 图标</span>
-      <span class="dc-tag"><i data-icon="apps"></i>界面图标</span>
-      <span class="dc-tag"><i data-icon="settings"></i>颜色、字体与装饰</span>
-    </div>
+    <p class="meta">给动漫设计社团：要画什么、画成什么规格、怎么交<br>2026年11月</p>
   </div>
   <div class="art" aria-hidden="true">
     <svg viewBox="0 0 794 520" preserveAspectRatio="xMidYMax slice">
@@ -64,229 +45,101 @@
   </div>
 </section>
 
-<!-- 目录 -->
+<!-- 1 要做什么 -->
 <section class="page">
   <div class="body">
-    <h2 class="title">目录</h2>
-    <nav class="toc">
-      <a data-ref="c-about"><span class="n"></span><span class="t">海豚云是什么<small>谁在用、在什么屏幕上用</small></span><span class="p"></span></a>
-      <a data-ref="c-now"><span class="n"></span><span class="t">现在的样子<small>标志、颜色、字体、形状和主要页面</small></span><span class="p"></span></a>
-      <a data-ref="c-scope"><span class="n"></span><span class="t">这次重设计什么<small>可以重新设计的部分，和需要保持的部分</small></span><span class="p"></span></a>
-      <a data-ref="c-logo"><span class="n"></span><span class="t">标志与 App 图标<small>要交的文件、尺寸和检查方法</small></span><span class="p"></span></a>
-      <a data-ref="c-icons"><span class="n"></span><span class="t">界面图标<small>绘制规格和全部 56 个图标</small></span><span class="p"></span></a>
-      <a data-ref="c-color"><span class="n"></span><span class="t">颜色、字体与装饰<small>颜色的分工、对比度、字体授权、插画位置</small></span><span class="p"></span></a>
-      <a data-ref="c-rules"><span class="n"></span><span class="t">必须满足的要求<small>看得清、点得到、三种屏幕都放得下</small></span><span class="p"></span></a>
-      <a data-ref="c-deliver"><span class="n"></span><span class="t">流程与交付<small>时间安排、文件格式、授权与核对清单</small></span><span class="p"></span></a>
-    </nav>
-    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">怎样读这份文档</p><p class="dc-notice-text">先读第 1～3 章了解项目和范围，再按你负责的部分读第 4～6 章。第 7 章是每一稿都要满足的要求，第 8 章是交稿前的核对清单。截图里的姓名、学号和金额都是示例数据。</p></div></div>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<!-- 第 1 章 -->
-<section class="page">
-  <div class="body">
-    <header class="opener" id="c-about">
+    <header class="opener" id="c-what">
       <span class="no"></span>
-      <h1>海豚云是什么</h1>
-      <p>海豚云是明德实验学校校园银行「海豚银行」的线上系统。同学们在柜台用海豚币（HTB）存款、取款、兑换文创，在海豚云上查看余额、明细、信用分和存款排名，学习理财。</p>
-      <span class="ib lg"><i data-icon="coin"></i></span>
-      <div class="waves"></div>
-    </header>
-    <h2 class="heading"><span class="ib"><i data-icon="parent"></i></span>谁在用</h2>
-    <div class="tbl"><table class="dc-table">
-      <thead><tr><th>使用者</th><th>做什么</th><th>常用的屏幕</th></tr></thead>
-      <tbody>
-        <tr><td>学生</td><td class="wrap">查余额、明细、信用分、排名；可以切换到仿真「存折版」</td><td class="wrap">手机、平板、家里的电脑</td></tr>
-        <tr><td>家长</td><td class="wrap">和孩子一起看账户</td><td class="wrap">手机</td></tr>
-        <tr><td>柜员（学生担任）</td><td class="wrap">在柜台为同学办理存取款、兑换、定期、理财、贷款</td><td class="wrap">平板、电脑</td></tr>
-        <tr><td>财务、库管、行长、老师</td><td class="wrap">管理学生、商品、利率、报表、考勤</td><td class="wrap">电脑</td></tr>
-        <tr><td>全校</td><td class="wrap">大屏上的利率看板和时间</td><td class="wrap">教室和大厅的电视</td></tr>
-      </tbody>
-    </table></div>
-    <h2 class="heading"><span class="ib"><i data-icon="star"></i></span>气质：亲切的界面，正式的银行</h2>
-    <ul class="dots">
-      <li><b>界面元素对孩子友好</b>：大图标、大圆角、能「按下去」的厚底按钮，每一步都有引导。</li>
-      <li><b>文字保持银行的规范</b>：存款、取款、兑换这些业务名称和柜台一致，不用语气词、不用 emoji。</li>
-      <li><b>账目清楚可信</b>：金额是全页最大的字，收入、支出总配文字，不只靠颜色区分。</li>
-      <li><b>只有明亮主题</b>：页面始终是浅色的天空蓝底，没有深色模式。</li>
-    </ul>
-    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">想看真实效果</p><p class="dc-notice-text">项目组可以给社团开示例账号，登录测试站点体验学生、柜员和后台的全部页面。需要时联系项目组。</p></div></div>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<!-- 第 2 章 现在的样子 -->
-<section class="page">
-  <div class="body">
-    <header class="opener" id="c-now">
-      <span class="no"></span>
-      <h1>现在的样子</h1>
-      <p>现在的视觉以云朵、海浪、海豚为元素，海豚蓝为主色。这是重设计的起点，可以延续，也可以重来。</p>
+      <h1>要做什么</h1>
+      <p>海豚云是学校海豚银行的网站和 App，学生在上面查余额和明细。请社团重新画下面这些图，交图像文件和源文件就行，放进网站的事由项目组做。</p>
       <span class="ib lg"><i data-icon="file-image"></i></span>
       <div class="waves"></div>
     </header>
-    <h2 class="heading"><span class="ib"><i data-icon="star"></i></span>标志</h2>
-    <div class="logo-show">
-      <img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" alt="海豚云现在的标志">
-      <div class="stack">
-        <p class="dc-text">云朵外形里叠着层层海浪，一只海豚蓝的海豚跃出水面。现在只有一个 512×512 的 PNG，同时用作 App 图标、网页标签图标、登录页标志和侧栏标志。</p>
-        <p class="dc-text">它在小尺寸下细节会糊（见下方），也没有矢量源文件、单色版和横版组合，这是这次最需要补上的。</p>
-        <div class="sizes">
-          <figure><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" style="--w:64px" alt=""><figcaption>64px</figcaption></figure>
-          <figure><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" style="--w:32px" alt=""><figcaption>32px</figcaption></figure>
-          <figure><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" style="--w:16px" alt=""><figcaption>16px</figcaption></figure>
-        </div>
-      </div>
-    </div>
-    <h2 class="heading"><span class="ib"><i data-icon="settings"></i></span>颜色</h2>
-    <div class="swatches">
-      <div><div class="chip" style="background:#1f5ff5"></div><p><b>海豚蓝 #1f5ff5</b>按钮、链接、导航</p></div>
-      <div><div class="chip" style="background:#1546c4"></div><p><b>深海豚蓝 #1546c4</b>按下、焦点环</p></div>
-      <div><div class="chip" style="background:#13285c"></div><p><b>墨蓝 #13285c</b>标题和正文</p></div>
-      <div><div class="chip" style="background:#f4f7ff"></div><p><b>天空 #f4f7ff</b>页面底色</p></div>
-      <div><div class="chip" style="background:#e2e9fc"></div><p><b>云朵 #e2e9fc</b>选中、浅底</p></div>
-      <div><div class="chip" style="background:#88a3e5"></div><p><b>海浪 #88a3e5</b>装饰的最深一层</p></div>
-      <div><div class="chip" style="background:#ffc233"></div><p><b>海豚币金 #ffc233</b>币、奖励</p></div>
-      <div><div class="chip" style="background:#2abfd4"></div><p><b>海青 #2abfd4</b>头图装饰</p></div>
-      <div><div class="chip" style="background:#d7f5fa"></div><p><b>储蓄 #d7f5fa</b>存款类浅底</p></div>
-      <div><div class="chip" style="background:#f3eaff"></div><p><b>支取 #f3eaff</b>取款类浅底</p></div>
-      <div><div class="chip" style="background:#ffe6ef"></div><p><b>兑换 #ffe6ef</b>兑换类浅底</p></div>
-      <div><div class="chip" style="background:#fdefcf"></div><p><b>奖励 #fdefcf</b>奖励类浅底</p></div>
-    </div>
-    <h2 class="heading"><span class="ib"><i data-icon="file-text"></i></span>字体与形状</h2>
-    <ul class="dots">
-      <li><b>字体</b>：Nunito Sans 显示数字和字母，思源黑体（Noto Sans SC）显示中文。最大的金额 40px，学生看到的最小字 14px。</li>
-      <li><b>形状</b>：大圆角（卡片 20px、弹层 28px、按钮胶囊形），卡片和按钮下面是实色「厚底」，按下会下沉；三层海浪收尾余额卡和登录页头图。</li>
-    </ul>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<section class="page">
-  <div class="body">
-    <h2 class="heading"><span class="ib"><i data-icon="home"></i></span>主要页面</h2>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>要画的</th><th>必做 / 可选</th><th>规格在</th></tr></thead>
+      <tbody>
+        <tr><td>标志（Logo）</td><td class="wrap">必做</td><td class="wrap">第 2 章</td></tr>
+        <tr><td>App 图标、网页标签图标</td><td class="wrap">必做</td><td class="wrap">第 2 章</td></tr>
+        <tr><td>界面图标 56 个</td><td class="wrap">可选：整套重画，或只画其中一部分</td><td class="wrap">第 3 章</td></tr>
+        <tr><td>吉祥物、插画</td><td class="wrap">可选</td><td class="wrap">第 4 章</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="check"></i></span>只有三条要求</h2>
+    <ol class="steps">
+      <li><b>原创</b>不描摹、不改编现成的卡通形象和网上素材；字体要能免费商用。</li>
+      <li><b>小尺寸也认得出</b>标志缩到 32px、图标缩到 20px 时还看得清。</li>
+      <li><b>放在浅色底上清楚</b>网站的底色是很浅的天空蓝 <code>#f4f7ff</code> 和白色。</li>
+    </ol>
+    <h2 class="heading"><span class="ib"><i data-icon="upload"></i></span>怎么交</h2>
+    <p class="dc-text">把文件按第 4 章的文件夹放好，打成一个压缩包，或放进共享网盘，发给项目组联系人。</p>
     <div class="grid2">
-      <figure><img data-shot="00-login" alt=""><figcaption>登录页：左边是标志和头图，右边是登录面板</figcaption></figure>
-      <figure><img data-shot="12-counter-deposit" alt=""><figcaption>柜台办理（平板）：按面额录入张数，青色是「储蓄」类</figcaption></figure>
-      <figure><img data-shot="51-book-open" alt=""><figcaption>存折版：模仿实体存折，是唯一的仿真页面</figcaption></figure>
-      <figure><img data-shot="40-admin-dashboard" alt=""><figcaption>后台（电脑）：统计数字、图表和表格</figcaption></figure>
-    </div>
-    <div class="side">
-      <figure class="tall h360"><img data-shot="20-student-home-phone" alt=""><figcaption>学生首页（手机）</figcaption></figure>
-      <div>
-        <figure><img data-shot="30-board" alt=""><figcaption>利率看板（大屏电视）：3 米外要看得清</figcaption></figure>
-        <p class="dc-text">同一套页面在手机、平板、电脑上按宽度变换排版：手机用底部导航，平板用左侧图标导航，电脑用完整侧栏。重设计的每个元素都要在这三种宽度上成立。</p>
-      </div>
+      <p class="dc-text">项目组联系人 <span class="blank"></span></p>
+      <p class="dc-text">交稿日期 <span class="blank"></span></p>
     </div>
   </div>
   <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
 </section>
 
-<!-- 第 3 章 范围 -->
-<section class="page">
-  <div class="body">
-    <header class="opener" id="c-scope">
-      <span class="no"></span>
-      <h1>这次重设计什么</h1>
-      <p>社团负责「看起来是什么样」；「页面上有什么、怎么办理业务」保持现状。这样新的视觉可以直接换进现有系统，不用重写功能。</p>
-      <span class="ib lg"><i data-icon="check"></i></span>
-      <div class="waves"></div>
-    </header>
-    <div class="yesno">
-      <div>
-        <h3><span class="ib"><i data-icon="plus"></i></span>可以重新设计</h3>
-        <ul class="dots">
-          <li><b>标志</b>（必做）：图形、标准字「海豚云」、横版组合。</li>
-          <li><b>App 图标与网页标签图标</b>（必做）。</li>
-          <li><b>界面图标</b>：全部 56 个，可以整套重画。</li>
-          <li><b>颜色</b>：每种颜色的具体色值。</li>
-          <li><b>字体</b>：在授权允许的范围内更换。</li>
-          <li><b>形状与质感</b>：圆角、阴影、描边、海浪等装饰。</li>
-          <li><b>插画与吉祥物</b>：现在只用标志，不另画海豚；社团可以提出吉祥物和插画方案，放在第 6 章列出的位置。</li>
-          <li><b>存折版</b>：封面、内页的仿真质感。</li>
-          <li><b>动效的风格</b>：在时长限制内。</li>
-        </ul>
-      </div>
-      <div>
-        <h3><span class="ib"><i data-icon="lock"></i></span>保持不变</h3>
-        <ul class="dots">
-          <li><b>页面上的内容和文字</b>：业务名称、按钮文字、提示语都与柜台规范一致，设计稿里照抄现有文字。</li>
-          <li><b>页面结构和办理流程</b>：每个页面有哪些区块、按什么顺序办理。</li>
-          <li><b>颜色的分工</b>：一种颜色表示「可以点」，四种类别色表示钱怎么动，绿和橙红表示办成和没办成，红涨绿跌只用于利率和行情（第 6 章）。</li>
-          <li><b>金额的写法</b>：单位 HTB，千分位逗号，支出用减号 −，金额是全页最大的字。</li>
-          <li><b>看得清、点得到</b>：对比度、点击区和字号的底线（第 7 章）。</li>
-          <li><b>三种屏幕的排版规则</b>：断点、导航位置、手机上一屏放下的页面。</li>
-          <li><b>只有明亮主题</b>。</li>
-        </ul>
-      </div>
-    </div>
-    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">觉得某条「保持不变」挡住了好想法</p><p class="dc-notice-text">在方向稿里把想法和理由一起提出来，项目组评估后再决定。不要直接在定稿里改掉。</p></div></div>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<!-- 第 4 章 标志与 App 图标 -->
+<!-- 2 标志与 App 图标 -->
 <section class="page">
   <div class="body">
     <header class="opener" id="c-logo">
       <span class="no"></span>
       <h1>标志与 App 图标</h1>
-      <p>标志会出现在登录页、侧栏、存折封面、大屏、打印的单据和手册上，也会作为手机主屏图标和浏览器标签图标。下面是要交的全部文件。</p>
+      <p>画一个标志，再按下表导出 6 种文件。</p>
       <span class="ib lg"><i data-icon="star"></i></span>
       <div class="waves"></div>
     </header>
+    <div class="now">
+      <img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" alt="现在的标志">
+      <p class="dc-text">这是现在的标志：云朵里叠着海浪，一只海豚跃出水面。可以参考，也可以完全重画。</p>
+    </div>
     <div class="tbl"><table class="dc-table">
-      <thead><tr><th>文件</th><th>规格</th><th>用在</th></tr></thead>
+      <thead><tr><th>文件名</th><th>怎么做</th></tr></thead>
       <tbody>
-        <tr><td>主标志</td><td class="wrap">SVG 矢量 + 1024×1024 PNG，透明底，四周留出标志宽度 1/8 的空白</td><td class="wrap">登录页、存折封面、手册</td></tr>
-        <tr><td>横版组合</td><td class="wrap">图形 + 标准字「海豚云」左右排列，SVG；在 28px 高时文字仍清楚</td><td class="wrap">侧栏顶部、大屏、单据抬头</td></tr>
-        <tr><td>单色版</td><td class="wrap">纯白一版、纯海豚蓝（或新主色）一版，SVG</td><td class="wrap">深色底、黑白打印、印章</td></tr>
-        <tr><td>App 图标</td><td class="wrap">1024×1024 PNG，<b>不透明</b>正方形，不要自己画圆角（系统会裁切）</td><td class="wrap">手机主屏、平板</td></tr>
-        <tr><td>可裁切图标</td><td class="wrap">512×512 PNG，重要内容放在中心直径 80% 的圆内，外圈铺满底色</td><td class="wrap">安卓主屏（会被裁成圆形或圆角方形）</td></tr>
-        <tr><td>小尺寸版</td><td class="wrap">32×32 和 16×16 PNG，单独简化过的图形（去掉细小海浪和描边）</td><td class="wrap">浏览器标签图标</td></tr>
+        <tr><td><code>logo.svg</code><br><code>logo.png</code></td><td class="wrap">主标志。PNG 1024×1024、透明背景，四周留一点空白</td></tr>
+        <tr><td><code>logo-wide.svg</code></td><td class="wrap">标志图形 + 「海豚云」三个字，左右排开</td></tr>
+        <tr><td><code>logo-white.svg</code></td><td class="wrap">全白的一版，放在深色背景上用</td></tr>
+        <tr><td><code>app-icon.png</code></td><td class="wrap">1024×1024，背景铺满不透明，<b>不要自己画圆角</b>（手机会自动裁）</td></tr>
+        <tr><td><code>app-icon-round.png</code></td><td class="wrap">512×512，同上，但主体缩在中间 80% 的圆里，因为安卓会裁成圆形</td></tr>
+        <tr><td><code>favicon-32.png</code><br><code>favicon-16.png</code></td><td class="wrap">浏览器标签上的小图标。把标志简化，去掉细节，只留轮廓</td></tr>
       </tbody>
     </table></div>
-    <h2 class="heading"><span class="ib"><i data-icon="check"></i></span>交稿前这样检查</h2>
+    <h2 class="heading"><span class="ib"><i data-icon="check"></i></span>画完检查</h2>
     <ul class="check">
-      <li>把 App 图标缩到 60px 放在手机主屏截图里，一眼能认出是海豚云。</li>
-      <li>把小尺寸版放到浏览器标签栏里，16px 下还能看出轮廓。</li>
-      <li>主标志放在页面底色 #f4f7ff 和白色上都清楚；单色白版放在主色上清楚。</li>
-      <li>标志里除了「海豚云」不加其他文字，不放学校的校徽（校徽有自己的使用规范）。</li>
-      <li>图形是原创的：不描摹、不改编现成的卡通形象、字体商标或网上素材。</li>
+      <li>App 图标缩到 60px 放在手机桌面截图里，能一眼认出。</li>
+      <li>16px 的小图标还能看出形状。</li>
+      <li>标志里除了「海豚云」不加别的字，不放学校校徽。</li>
     </ul>
   </div>
   <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
 </section>
 
-<!-- 第 5 章 界面图标 -->
+<!-- 3 界面图标 -->
 <section class="page">
   <div class="body">
     <header class="opener" id="c-icons">
       <span class="no"></span>
       <h1>界面图标</h1>
-      <p>现在的 56 个图标取自开源图标库 Lucide：24 格、2px 圆头描边、不填充。社团可以整套重画，也可以只重画业务图标（存款、取款这一类），其余沿用。</p>
+      <p>网站里的按钮和菜单用到 56 个图标，下一页是全部清单。画法照下面 4 条，开发直接替换文件。</p>
       <span class="ib lg"><i data-icon="apps"></i></span>
       <div class="waves"></div>
     </header>
-    <h2 class="heading"><span class="ib"><i data-icon="settings"></i></span>绘制规格</h2>
-    <ul class="dots">
-      <li><b>画布</b>：24×24 的 SVG（viewBox="0 0 24 24"），四周留 2px，内容在中间 20×20。</li>
-      <li><b>单色</b>：整套只用一种颜色，颜色由页面决定（同一个图标在蓝色按钮上会变白），所以图标里不能有第二种颜色、渐变或位图。</li>
-      <li><b>一致</b>：整套用同一种画法——要么都是描边，要么都是填充；描边粗细、圆角、端点统一。</li>
-      <li><b>小尺寸可辨认</b>：最小用到 20px（标签里），最大 52px（首页宫格）。在 20px 下画一遍检查。</li>
-      <li><b>文件名不变</b>：用下一页表格里的英文名，比如 <code>deposit.svg</code>，开发这边直接替换。</li>
-    </ul>
-    <h2 class="heading"><span class="ib"><i data-icon="help"></i></span>图标总和文字一起出现</h2>
-    <p class="dc-text">海豚云里图标总配着文字（「存款」图标下面写着「存款」），所以图标不需要独自讲清楚意思，但同一套里的图标要彼此区分得开：存款和取款、文档和表格文件、学生和老师。</p>
-    <p class="dc-text">六个身份图标（学生、柜员、财务、库管、行长、运维员）会放进圆形头像里，画的时候放在圆里看一遍。</p>
+    <ol class="steps">
+      <li><b>画布 24×24</b>导出 SVG，四周留 2px，图形在中间 20×20 里。</li>
+      <li><b>只用一种颜色</b>不要渐变和贴图。网站会给图标换颜色（比如在蓝色按钮上变成白色），所以颜色随便选一种，统一就行。</li>
+      <li><b>整套画法一样</b>都用线条，或都用实心块；线条粗细、圆角统一。</li>
+      <li><b>文件名照清单</b>比如存款的图标叫 <code>deposit.svg</code>。只画了一部分也没关系，没画的继续用现在的。</li>
+    </ol>
+    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">优先画哪些</p><p class="dc-notice-text">学生首页最显眼的是业务图标：存款、取款、储蓄、兑换、查询、理财、贷款、转账、存折、海豚币、排名、信用分。时间不够就先画这 12 个。</p></div></div>
+    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">图标旁边总有文字</p><p class="dc-notice-text">图标不用自己讲清意思，但要彼此分得开：存款和取款、学生和老师。</p></div></div>
   </div>
   <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
 </section>
 
 <section class="page">
   <div class="body">
-    <h2 class="heading"><span class="ib"><i data-icon="apps"></i></span>全部图标</h2>
+    <h2 class="heading"><span class="ib"><i data-icon="apps"></i></span>全部图标（现在的样子 · 文件名 · 意思）</h2>
     <div id="icon-catalogue">
 <div><i data-icon="deposit"></i><code>deposit</code><span>存款</span></div>
 <div><i data-icon="withdraw"></i><code>withdraw</code><span>取款</span></div>
@@ -349,179 +202,33 @@
   <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
 </section>
 
-<!-- 第 6 章 颜色、字体与装饰 -->
-<section class="page">
-  <div class="body">
-    <header class="opener" id="c-color">
-      <span class="no"></span>
-      <h1>颜色、字体与装饰</h1>
-      <p>色值可以全部换，但颜色的分工要保留：同学们靠颜色认出「能点的」「钱进来的」「钱出去的」「办成了」。</p>
-      <span class="ib lg"><i data-icon="settings"></i></span>
-      <div class="waves"></div>
-    </header>
-    <div class="tbl dense"><table class="dc-table">
-      <thead><tr><th>颜色角色</th><th>表示</th><th>新方案要给出</th></tr></thead>
-      <tbody>
-        <tr><td>主色</td><td class="wrap">可以点、去办理：按钮、链接、选中的导航。全站只有它表示「能点」</td><td class="wrap">主色、按下的深一级、上面的文字色</td></tr>
-        <tr><td>页面与云朵</td><td class="wrap">底色、卡片、选中态、海浪装饰</td><td class="wrap">由浅到深 4～5 级</td></tr>
-        <tr><td>文字</td><td class="wrap">标题正文、次要说明、分隔线</td><td class="wrap">主文字、次文字、线</td></tr>
-        <tr><td>四种类别</td><td class="wrap">储蓄、支取、兑换、奖励：钱怎么动</td><td class="wrap">每类一个浅底 + 一个深色；四个浅底明暗接近，只换色相</td></tr>
-        <tr><td>状态</td><td class="wrap">办成了 / 没办成、需要注意</td><td class="wrap">绿、橙红各一深一浅；和类别色明显区分</td></tr>
-        <tr><td>涨跌</td><td class="wrap">利率和理财行情：红涨绿跌</td><td class="wrap">红、绿各一</td></tr>
-        <tr><td>海豚币</td><td class="wrap">币图标、奖励星星</td><td class="wrap">一个金色</td></tr>
-      </tbody>
-    </table></div>
-    <ul class="dots">
-      <li><b>对比度</b>：文字与底色 ≥ 4.5:1，图标、边框 ≥ 3:1。可以用 WebAIM Contrast Checker 等在线工具检查，结果填进色值表。</li>
-      <li><b>颜色不单独传递意思</b>：状态总配图标和文字，涨跌总配「+」「−」，所以色弱的同学也能看懂。</li>
-    </ul>
-    <h2 class="heading"><span class="ib"><i data-icon="file-text"></i></span>字体</h2>
-    <ul class="dots">
-      <li>要有完整的简体中文字库，数字支持等宽（金额上下对齐）。</li>
-      <li>授权要允许<b>免费嵌入网页和 App</b>，例如 SIL OFL 授权的字体（思源黑体、霞鹜文楷、Nunito Sans 都是）。很多「免费字体」只限个人使用，不能用。</li>
-      <li>界面正文要稳重好读；有个性的字体可以用在标志、标题和大屏上。</li>
-    </ul>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<section class="page">
-  <div class="body">
-    <h2 class="heading"><span class="ib"><i data-icon="file-image"></i></span>插画与吉祥物可以出现的位置</h2>
-    <div class="tbl"><table class="dc-table">
-      <thead><tr><th>位置</th><th>现在</th><th>要求</th></tr></thead>
-      <tbody>
-        <tr><td>登录页头图</td><td class="wrap">标志 + 声呐波纹 + 海浪</td><td class="wrap">手机 375×667 上连同登录框一屏放下</td></tr>
-        <tr><td>空状态</td><td class="wrap">一个图标 + 一句说明</td><td class="wrap">约 120px 见方，放在白色卡片中</td></tr>
-        <tr><td>办理成功</td><td class="wrap">对勾图标</td><td class="wrap">不遮挡金额；同一位置每天出现很多次，不要太闹</td></tr>
-        <tr><td>存折版封面</td><td class="wrap">海豚蓝封面、烫金标志</td><td class="wrap">仿实物，是唯一可以「仿真」的地方</td></tr>
-        <tr><td>大屏</td><td class="wrap">标志 + 时间 / 利率</td><td class="wrap">16:9，3 米外看得清，不抢数字</td></tr>
-        <tr><td>手册与宣传</td><td class="wrap">封面色块和海浪</td><td class="wrap">A4 打印</td></tr>
-      </tbody>
-    </table></div>
-    <ul class="dots">
-      <li>插画只做装饰和引导，<b>不放在金额、按钮和表格里</b>，不替代文字。</li>
-      <li>吉祥物可以活泼，但旁边的文字仍然是银行的正式说法，不给吉祥物配口语台词。</li>
-      <li>交 SVG（优先）或 2 倍尺寸的透明 PNG；单张不超过 200KB，旧平板也要打开得快。</li>
-    </ul>
-    <h2 class="heading"><span class="ib"><i data-icon="clock"></i></span>动效</h2>
-    <ul class="dots">
-      <li>界面动效最长 0.32 秒，数字滚动 0.6 秒；只有登录页的海浪、标志漂浮可以是缓慢的循环。</li>
-      <li>动效用来说明「按下了、换页了、钱存进去了」，不为好玩而动；系统设置了「减少动态效果」时直接显示结果。</li>
-      <li>想加吉祥物动画的，交逐帧说明或 Lottie / SVG 动画，开发这边评估后接入。</li>
-    </ul>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<!-- 第 7 章 必须满足的要求 -->
-<section class="page">
-  <div class="body">
-    <header class="opener" id="c-rules">
-      <span class="no"></span>
-      <h1>必须满足的要求</h1>
-      <p>海豚云每天有一二年级的同学、视力不好的同学和用旧平板的柜员在用。每一稿都按下面这几条检查。</p>
-      <span class="ib lg"><i data-icon="warning"></i></span>
-      <div class="waves"></div>
-    </header>
-    <div class="tips">
-      <div><span class="ib"><i data-icon="query"></i></span><div><h3>看得清</h3><p>文字对比度 ≥ 4.5:1，图标和边框 ≥ 3:1。学生看到的最小字 14px，正文 16px，金额 40px 并且是全页最大的数字。</p></div></div>
-      <div><span class="ib"><i data-icon="check"></i></span><div><h3>点得到</h3><p>能点的地方至少 44×44px，主要按钮 56px 高，相邻的能点元素至少隔 8px。每个能点的元素都要有按下和键盘选中（焦点环）的样子。</p></div></div>
-      <div><span class="ib"><i data-icon="apps"></i></span><div><h3>三种宽度都成立</h3><p>手机（以 375×667 为最小）、平板（600～1023px）、电脑（1024px 以上）。登录、存取款这些办理页在手机上必须一屏放下，存折版是固定大小的一本、一屏放下。</p></div></div>
-      <div><span class="ib"><i data-icon="success"></i></span><div><h3>不只靠颜色</h3><p>状态配图标和文字，涨跌配「+」「−」，收支写「存入」「支出」。</p></div></div>
-      <div><span class="ib"><i data-icon="lock"></i></span><div><h3>不用 emoji</h3><p>界面里只用图标组里的图标，不用 emoji 和颜文字。</p></div></div>
-      <div><span class="ib"><i data-icon="coin"></i></span><div><h3>数字清楚</h3><p>金额用等宽数字，千分位逗号，单位 HTB；读不到金额时显示占位，不显示 0。</p></div></div>
-    </div>
-    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">设计稿要画哪些尺寸</p><p class="dc-notice-text">每个页面至少画手机（375 宽）和电脑（1280 宽）两版；柜台办理页另画平板（1180×820）。按第 2 章的截图，照抄现有文字和示例数字画。</p></div></div>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<!-- 第 8 章 流程与交付 -->
+<!-- 4 插画与交付 -->
 <section class="page">
   <div class="body">
     <header class="opener" id="c-deliver">
       <span class="no"></span>
-      <h1>流程与交付</h1>
-      <p>社团交设计，项目组负责把它做进设计系统和网站，并在上线前请社团看一遍效果。</p>
+      <h1>插画与交付</h1>
+      <p>吉祥物和插画是可选的。最后把所有文件按下面的文件夹放好交给项目组。</p>
       <span class="ib lg"><i data-icon="upload"></i></span>
       <div class="waves"></div>
     </header>
-    <div class="flow">
-      <div><h3>1 了解</h3><p>读这份文档，用示例账号体验三种屏幕。</p></div><i>›</i>
-      <div><h3>2 方向稿</h3><p>2～3 个方向：标志草图、配色、一个页面示意。</p></div><i>›</i>
-      <div><h3>3 评审</h3><p>项目组和老师选定一个方向，提出修改。</p></div><i>›</i>
-      <div><h3>4 定稿</h3><p>按第 4～6 章交全部文件和页面稿。</p></div><i>›</i>
-      <div><h3>5 接入与验收</h3><p>项目组接入后，社团看测试站点确认。</p></div>
-    </div>
-    <div class="tbl dense"><table class="dc-table">
-      <thead><tr><th>交付文件夹</th><th>内容</th></tr></thead>
-      <tbody>
-        <tr><td><code>logo/</code></td><td class="wrap">第 4 章的全部标志和图标文件</td></tr>
-        <tr><td><code>icons/</code></td><td class="wrap">24×24 SVG，文件名和第 5 章表格一致</td></tr>
-        <tr><td><code>colors</code></td><td class="wrap">色值表：角色、色值、放在哪些底色上、对比度</td></tr>
-        <tr><td><code>fonts</code></td><td class="wrap">字体名称、下载地址、授权说明</td></tr>
-        <tr><td><code>illustrations/</code></td><td class="wrap">插画、吉祥物（如果有），SVG 或 2 倍 PNG</td></tr>
-        <tr><td><code>screens/</code></td><td class="wrap">页面设计稿（手机、电脑，柜台办理加平板），PNG 或 PDF</td></tr>
-        <tr><td><code>source/</code></td><td class="wrap">源文件：Figma 链接，或 AI、PSD、Procreate 文件</td></tr>
-      </tbody>
-    </table></div>
-    <h2 class="heading"><span class="ib"><i data-icon="lock"></i></span>授权与署名</h2>
-    <p class="dc-text">定稿前由学校与社团书面约定：作品授权海豚银行在海豚云及相关的手册、宣传中使用和修改；署名方式（例如在手册封底写明社团和作者）。作品须为原创，用到的字体和素材须允许这种使用。</p>
-    <div class="grid2">
-      <p class="dc-text">项目组联系人 <span class="blank"></span></p>
-      <p class="dc-text">社团联系人 <span class="blank"></span></p>
-      <p class="dc-text">方向稿日期 <span class="blank"></span></p>
-      <p class="dc-text">定稿日期 <span class="blank"></span></p>
-    </div>
-  </div>
-  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
-</section>
-
-<section class="page">
-  <div class="body">
-    <h2 class="heading"><span class="ib"><i data-icon="check"></i></span>交稿核对清单</h2>
-    <div class="grid2">
-      <div class="stack">
-        <h3>标志与 App 图标</h3>
-        <ul class="check">
-          <li>主标志 SVG + 1024 PNG</li>
-          <li>横版组合 SVG</li>
-          <li>单色白版、单色主色版</li>
-          <li>App 图标 1024，不透明、无圆角</li>
-          <li>可裁切图标 512，内容在中心 80%</li>
-          <li>32、16px 简化版</li>
-        </ul>
-        <h3>界面图标</h3>
-        <ul class="check">
-          <li>56 个 SVG，24×24，文件名不变</li>
-          <li>单色、无渐变、画法统一</li>
-          <li>20px 下逐个检查过</li>
-          <li>六个身份图标放进圆里检查过</li>
-        </ul>
-      </div>
-      <div class="stack">
-        <h3>颜色与字体</h3>
-        <ul class="check">
-          <li>色值表覆盖第 6 章的全部角色</li>
-          <li>每个文字组合 ≥ 4.5:1，图标 ≥ 3:1</li>
-          <li>四个类别浅底明暗接近</li>
-          <li>字体授权允许嵌入网页和 App</li>
-        </ul>
-        <h3>页面稿</h3>
-        <ul class="check">
-          <li>登录、学生首页、柜台办理、存折版、后台首页、大屏</li>
-          <li>手机 375 宽、电脑 1280 宽；柜台办理加平板</li>
-          <li>文字照抄现有页面</li>
-          <li>点击区 ≥ 44px，办理页手机一屏放下</li>
-        </ul>
-        <h3>其他</h3>
-        <ul class="check">
-          <li>源文件</li>
-          <li>授权与署名已书面约定</li>
-        </ul>
-      </div>
-    </div>
+    <h2 class="heading"><span class="ib"><i data-icon="file-image"></i></span>吉祥物、插画（可选）</h2>
+    <p class="dc-text">可以用在登录页、「暂无记录」的空白页、办理成功页、大屏。交 SVG 或 2 倍大小的透明 PNG，每张不超过 200KB。插画不会放在金额和按钮上。</p>
+    <h2 class="heading"><span class="ib"><i data-icon="file-archive"></i></span>文件夹</h2>
+<pre class="tree">海豚云-社团交稿/
+├─ logo/          <span>第 2 章的 6 种文件</span>
+├─ icons/         <span>deposit.svg、withdraw.svg……</span>
+├─ illustrations/ <span>插画（如果有）</span>
+├─ source/        <span>源文件：AI、PSD、Procreate、Figma 链接</span>
+└─ 说明.txt       <span>主色色值、用到的字体名称和下载地址</span></pre>
+    <h2 class="heading"><span class="ib"><i data-icon="check"></i></span>交之前对一遍</h2>
+    <ul class="check">
+      <li>logo 文件夹里 6 种文件都有。</li>
+      <li>图标是 24×24 的 SVG，文件名和清单一致。</li>
+      <li>源文件一起交了。</li>
+      <li>用到的字体能免费商用，素材都是自己画的。</li>
+      <li>署名方式（比如在网站或手册里写上社团名）已经和老师说好。</li>
+    </ul>
   </div>
   <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
 </section>
