@@ -1,0 +1,22 @@
+{
+  "name": "dolphin-cloud-launch-kline",
+  "version": "1.0.0",
+  "description": "海豚云发布会：One more thing 的 K 线镜头",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio",
+    "render": "remotion render KLine out/kline.mp4",
+    "render:4k": "remotion render KLine4K out/kline-4k.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.545",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.545"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}
