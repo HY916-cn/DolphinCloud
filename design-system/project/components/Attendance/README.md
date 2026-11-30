@@ -4,7 +4,7 @@
 
 - 班次标记 `<i class="dc-shift is-confirmed">中</i>`，六种状态：`is-confirmed` 有效（`success` 实底）、`is-pending` 待审（白底 `dolphin-deep` 描边）、`is-rejected` 未通过（柜员的班次审查未通过，`danger-soft` 底加删除线）、`is-void` 已作废（登记的班次被作废，白底 `line-strong` 描边、`ink-muted` 字加删除线）、`is-none` 未上班（`cloud-100` 底）、`is-open` 可签到（还没有记录、现在能点的班次：白底、`dolphin` 蓝色虚线框）。旁边总有文字或读屏文字，图例用 `dc-shift-legend` 列出这一页会出现的状态；“可签到”只在能签到的页面列出。
 - 周选择 `dc-weekbar`：上一周、日期（`DatePicker is-bare`）、下一周，不在本周时多一个“本周”。页面主操作不放在这里，手机上放进 `ActionBar`。
-- 上下班卡片 `dc-duty`：`dc-duty-main` 里 `<b>` 写状态、`<small>` 写一句说明，按钮放右边（多个时用 `dc-duty-actions`）。四种状态：
+- 上下班卡片 `dc-duty`：`dc-duty-main` 里 `<b>` 写状态、`<small>` 写一句说明，按钮放右边（多个时用 `dc-duty-actions`）。说明至少留 18em 宽，放不下时按钮整组换到下一行、靠右。四种状态：
   - 未上班：“未上班”，说明两个班次的分界，主按钮“上班”。
   - 已上班：“已上班 · 11月10日 07:45 起”，说明现在的班次和下班前要打印总结，次按钮“下班”。
   - 跨天未下班 `is-stale`：进行中的上班开始于上海时间今天以前。写“上次上班还没下班”，说明前加 `warning` 图标：“从 11月9日 07:45 开始，已经跨天。先下班，再重新上班。”，描边和说明用 `danger`，主按钮“下班”，走原来的下班流程。这时柜台不进入搜索，存款、取款、兑换、冲正都不能办理；离线登记的存款照常。
@@ -23,7 +23,7 @@
 
 柜员考勤页右栏（手机上在周表下面）“上下班记录”，列出所选那一周的每一次上班（`duty_history`，`p_from` 周一、`p_to` 周日），新的在上。点一行重新打印那一次的下班总结。
 
-- `dc-list-title`“上下班记录”，下面 `dc-list`，一次上班一行，写法同 `dc-list-link`（左边 `dc-list-icon` 放 `file-text`）：
+- `dc-list-title`“上下班记录”，下面 `dc-list`（不再套 `dc-card`，`dc-list` 自带边框），一次上班一行，写法同 `dc-list-link`（左边 `dc-list-icon` 放 `file-text`）：
   - 下过班的是 `button.dc-list-link`，右边 `next` 图标，`aria-label`“打印 11月29日 07:45 的下班总结”。还在上班的是 `div.dc-list-link`，没有 `next` 图标，不能点。
   - 第一行写上下班时间“11月29日 07:45 – 12:30”；跨天的下班写日期“11月28日 07:45 – 11月29日 08:10”；还在上班写“11月29日 07:45 起”。后面紧跟状态标签（`status`），写法同后台“轧账”页：`open` `dc-tag`（`clock`）“上班中”；`pending` `dc-tag-pending`“待复核”；`done` `dc-tag-success`（`success`）“已轧账”；`forced` `dc-tag-danger`（`warning`）“强制下班”；`null`（备用金上线前的上班）不放标签。
   - 第二行 `small.dc-top-sub`：“12 笔业务”，有补拿时接“ · 补拿备用金 1 次”，最后是班次“ · 中午班”“ · 中午班、下午班”（`shifts`，和周表对应）。

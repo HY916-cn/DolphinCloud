@@ -618,12 +618,14 @@ a.dc-qty-name::after { content: ""; position: absolute; inset: -9px 0; }
 .dc-seg:has(> label:nth-child(6) input:checked) { --seg-index: 5; }
 .dc-seg:has(> label:nth-child(7) input:checked) { --seg-index: 6; }
 .dc-seg:has(> label:nth-child(5)) span { padding: 0 var(--space-2); }
+/* Short labels (期数「48 期」) stay on one row with the slider even on phones. */
+.dc-seg.is-short span { padding: 0 var(--space-1); }
 /* Five or six choices (the counter's 业务) take two rows of three on phones; the checked one carries its own raised block. */
 @container app (max-width: 599px) {
-  .dc-seg:has(> label:nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--radius-lg); }
-  .dc-seg:has(> label:nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .dc-seg:has(> label:nth-child(5))::before { display: none; }
-  .dc-seg:has(> label:nth-child(5)) input:checked + span { background: var(--surface-raised); box-shadow: 0 3px 0 var(--cloud-200); }
+  .dc-seg:not(.is-short):has(> label:nth-child(5)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--radius-lg); }
+  .dc-seg:not(.is-short):has(> label:nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dc-seg:not(.is-short):has(> label:nth-child(5))::before { display: none; }
+  .dc-seg:not(.is-short):has(> label:nth-child(5)) input:checked + span { background: var(--surface-raised); box-shadow: 0 3px 0 var(--cloud-200); }
 }
 .dc-seg::before { content: ""; position: absolute; top: var(--space-1); bottom: var(--space-1); left: var(--space-1); width: calc((100% - (var(--seg-count) + 1) * var(--space-1)) / var(--seg-count)); border-radius: var(--radius-pill); background: var(--surface-raised); box-shadow: 0 3px 0 var(--cloud-200); transform: translateX(calc(var(--seg-index) * (100% + var(--space-1)))); transition: transform var(--motion-enter) var(--ease-out); }
 .dc-seg label { position: relative; z-index: 1; flex: 1; min-width: 0; }
@@ -1257,6 +1259,11 @@ a.dc-stat:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dc-table a:focus-visible, .dc-kv dd a:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dc-table tr > :first-child { padding-left: 0; }
 .dc-table tr > :last-child { padding-right: 0; }
+/* 小表（还款计划）：列间距收窄，手机宽度放得下五列；省略的几行合成一行 is-gap */
+.dc-table.is-compact th, .dc-table.is-compact td { padding-left: var(--space-2); padding-right: var(--space-2); }
+.dc-table.is-compact tr > :first-child { padding-left: 0; }
+.dc-table.is-compact tr > :last-child { padding-right: 0; }
+.dc-table tr.is-gap td { font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
 
 /* Attendance — 考勤：班次标记“中 / 下”按状态上色，旁边总有文字；柜员的上下班卡片、一周明细，管理员的周表 */
 .dc-shift { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-xs); font: 700 12px/1 var(--font-sans); font-style: normal; }
@@ -1275,6 +1282,10 @@ a.dc-stat:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dc-duty-main b { font: 700 18px/28px var(--font-sans); }
 .dc-shift-main b { font: 600 16px/24px var(--font-sans); }
 .dc-duty-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+/* 两个按钮放不下时整组换到下一行、靠右，说明不被挤窄 */
+.dc-duty:has(> .dc-duty-actions) { flex-wrap: wrap; }
+.dc-duty:has(> .dc-duty-actions) > .dc-duty-main { flex: 1 1 18em; }
+.dc-duty > .dc-duty-actions { margin-left: auto; }
 .dc-weekbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dc-week th small, .dc-week td small { display: block; font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
 .dc-week th.is-today { color: var(--dolphin-deep); }
