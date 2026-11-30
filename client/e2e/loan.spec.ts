@@ -66,7 +66,8 @@ test('柜台「贷款」: the seven businesses, a new loan with its plan, repaym
   await expect(lengthHint).toHaveText(`每周一期，最后一期 ${md(`${DAY} + 28`)}`);
   const table = page.locator('.dc-split').getByRole('table', { name: '还款计划' });
   await expect(table.locator('tbody tr')).toHaveCount(4);
-  await expect(table.locator('tbody tr').first()).toContainText(`1${md(`${DAY} + 7`)}25约 `);
+  await expect(page.locator('.dc-split .dc-list-head')).toHaveText('还款计划利息是估算的');
+  await expect(table.locator('tbody tr').first()).toHaveText(new RegExp(`^1${md(`${DAY} + 7`)}25\\d+\\.\\d\\d\\d+\\.\\d\\d$`));
   await expect(table.locator('tfoot td').nth(1)).toHaveText('100');
   await expect(page.locator('.dc-split .dc-kv > div', { hasText: '应还合计' })).toHaveText(/^应还合计约 1\d\d\.\d\d HTB$/);
   await expect(page.locator('.dc-split .dc-kv > div', { hasText: '最后一期' })).toHaveText(`最后一期${md(`${DAY} + 28`)}`);
@@ -74,11 +75,12 @@ test('柜台「贷款」: the seven businesses, a new loan with its plan, repaym
   await periods.locator('label', { hasText: '48 期' }).click();
   await expect(lengthHint).toHaveText(`每周一期，最后一期 ${md(`${DAY} + 336`)}`);
   await expect(table.locator('tbody tr')).toHaveCount(5);
-  await expect(table.locator('tbody tr').nth(3)).toHaveText('…… 第 4～47 期');
-  await expect(table.locator('tbody tr').last()).toContainText(`48${md(`${DAY} + 336`)}3约 `);
+  await expect(table.locator('tbody tr.is-gap')).toHaveText('…… 第 4～47 期');
+  await expect(table.locator('tbody tr').nth(3)).toHaveClass('is-gap');
+  await expect(table.locator('tbody tr').last()).toHaveText(new RegExp(`^48${md(`${DAY} + 336`)}3\\d+\\.\\d\\d\\d+\\.\\d\\d$`));
   await page.getByRole('button', { name: '看全部 48 期' }).click();
   await expect(table.locator('tbody tr')).toHaveCount(48);
-  await expect(table.locator('tbody tr').first()).toContainText(`1${md(`${DAY} + 7`)}2约 `);
+  await expect(table.locator('tbody tr').first()).toHaveText(new RegExp(`^1${md(`${DAY} + 7`)}2\\d+\\.\\d\\d\\d+\\.\\d\\d$`));
   await page.getByRole('button', { name: '收起' }).click();
   await expect(table.locator('tbody tr')).toHaveCount(5);
   await periods.locator('label', { hasText: /^4 期$/ }).click();
@@ -91,7 +93,8 @@ test('柜台「贷款」: the seven businesses, a new loan with its plan, repaym
   await expect(sheet(page).locator('.dc-kv > div')).toHaveText(['用途买文具', '还款方式分 4 期，每周一期', '周利率6.2667%/周（还清前不变）', '放款方式存入账户，活期 108 → 208 HTB']);
   const rows = sheet(page).getByRole('table', { name: '还款计划' }).locator('tbody tr');
   await expect(rows).toHaveCount(4);
-  await expect(rows.first()).toContainText(`1${md(`${DAY} + 7`)}25约 `);
+  await expect(sheet(page).locator('.dc-list-head')).toHaveText('还款计划利息是估算的');
+  await expect(rows.first()).toHaveText(new RegExp(`^1${md(`${DAY} + 7`)}25\\d+\\.\\d\\d\\d+\\.\\d\\d$`));
   await expect(sheet(page)).toContainText('利息按天算，提前还就少付。逾期部分按罚息 9.4001%/周 计息，并扣信用分。');
   await confirmIn(page, '确认放款');
   await expect(receipt(page)).toContainText('贷款分 4 期，存入账户 · HT');

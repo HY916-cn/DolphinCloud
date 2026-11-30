@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import {
-  about, byUrgency, closedLine, myLoanLine, openLoan, overdueText, periodLines, type Loan, type LoanPeriod, type LoanPlan, type LoanPreview, type LoanStatus,
+  byUrgency, formatCenti, closedLine, myLoanLine, openLoan, overdueText, periodLines, type Loan, type LoanPeriod, type LoanPlan, type LoanPreview, type LoanStatus,
 } from '@/lib/loans';
 import { formatAmount } from '@/lib/format';
 import { monthDay } from '@/lib/term';
@@ -33,7 +33,7 @@ export function PeriodList({ schedule, plan }: { schedule: LoanPeriod[]; plan: L
   );
 }
 
-// A new loan's 还款计划 (loan_preview): 期, 应还日, 本金, 估算利息, 合计 (本金 + 估算利息), and the totals in tfoot. `fold`: a
+// A new loan's 还款计划 (loan_preview) under its title row (利息是估算的, so the cells carry no 约): 期, 应还日, 本金, 估算利息, 合计 (本金 + 估算利息), and the totals in tfoot. `fold`: a
 // plan of more than 12 periods first lists the first 3 and the last, the rest in one row, with a button for them all.
 export function PlanTable({ p, fold = false }: { p: LoanPreview; fold?: boolean }) {
   const [all, setAll] = useState(false);
@@ -42,13 +42,14 @@ export function PlanTable({ p, fold = false }: { p: LoanPreview; fold?: boolean 
   const row = (r: LoanPreview['schedule'][number]) => (
     <tr key={r.seq}>
       <td>{r.seq}</td><td>{monthDay(r.due_on)}</td><td className="n">{formatAmount(r.principal)}</td>
-      <td className="n">{about(r.interest_centi)}</td><td className="n">{about(r.principal * 100 + r.interest_centi)}</td>
+      <td className="n">{formatCenti(r.interest_centi)}</td><td className="n">{formatCenti(r.principal * 100 + r.interest_centi)}</td>
     </tr>
   );
   return (
     <>
+      <div className="dc-list-head"><p className="dc-list-title">还款计划</p><span className="dc-caption">利息是估算的</span></div>
       <div className="dc-table-scroll">
-        <table className="dc-table" aria-label="还款计划">
+        <table className="dc-table is-compact" aria-label="还款计划">
           <thead>
             <tr><th scope="col">期</th><th scope="col">应还日</th><th className="n" scope="col">本金</th><th className="n" scope="col">估算利息</th><th className="n" scope="col">合计</th></tr>
           </thead>
@@ -56,14 +57,14 @@ export function PlanTable({ p, fold = false }: { p: LoanPreview; fold?: boolean 
             {folded ? (
               <>
                 {p.schedule.slice(0, 3).map(row)}
-                <tr><td colSpan={5}><p className="dc-caption">…… 第 4～{n - 1} 期</p></td></tr>
+                <tr className="is-gap"><td colSpan={5}>…… 第 4～{n - 1} 期</td></tr>
                 {row(p.schedule[n - 1])}
               </>
             ) : p.schedule.map(row)}
           </tbody>
           <tfoot>
-            <tr><td colSpan={2}>合计</td><td className="n">{formatAmount(p.principal)}</td><td className="n">{about(p.interest_centi)}</td>
-              <td className="n">{about(p.principal * 100 + p.interest_centi)}</td></tr>
+            <tr><td colSpan={2}>合计</td><td className="n">{formatAmount(p.principal)}</td><td className="n">{formatCenti(p.interest_centi)}</td>
+              <td className="n">{formatCenti(p.principal * 100 + p.interest_centi)}</td></tr>
           </tfoot>
         </table>
       </div>

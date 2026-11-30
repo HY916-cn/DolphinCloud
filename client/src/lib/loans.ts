@@ -1,7 +1,7 @@
 // lib/format's and lib/term's writing, copied so this file loads on its own, as the unit tests load it: 1,280; 0.37; 5.89%;
 // 2026-12-10 → 12月10日.
 const formatAmount = (n: number) => Math.abs(n).toLocaleString('en-US');
-const formatCenti = (c: number) => `${formatAmount(Math.trunc(c / 100))}.${String(c % 100).padStart(2, '0')}`;
+export const formatCenti = (c: number) => `${formatAmount(Math.trunc(c / 100))}.${String(c % 100).padStart(2, '0')}`;
 const formatRate = (r: number) => `${Number(r.toFixed(4))}%`;
 const monthDay = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
 const shiftDay = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

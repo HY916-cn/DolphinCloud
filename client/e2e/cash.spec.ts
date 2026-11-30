@@ -446,7 +446,7 @@ test.describe(() => {
       where duty_id = (select id from public.duty where user_id = ${teller} order by started_at desc limit 1)`);
     await startDuty(page);
     // On duty the card offers 补拿备用金 before 下班; with no notes the sheet waits for them.
-    await expect(page.locator('section[aria-label="上下班"] .dc-duty-actions .dc-btn')).toHaveText(['补拿备用金', '下班']);
+    await expect(page.locator('section[aria-label="上下班"] .dc-duty > .dc-duty-actions .dc-btn')).toHaveText(['补拿备用金', '下班']);
     await page.getByRole('button', { name: '补拿备用金' }).click();
     await expect(sheet(page).locator('.dc-qty-sum')).toHaveText(['盒里1', '盒里0', '盒里0', '盒里4']);
     await expect(sheet(page).locator('.dc-kv > div')).toHaveText(['储蓄盒现有41 HTB', '这次补拿0HTB']);
@@ -515,6 +515,7 @@ test.describe(() => {
     const records = page.locator('section[aria-label="上下班记录"]');
     const items = records.locator('.dc-list > li');
     await expect(items).toHaveCount(2);
+    await expect(records).not.toHaveClass(/dc-card/); // dc-list carries its own border
     await expect(items.first().locator('div.dc-list-link')).toContainText(/^\d+月\d+日 \d\d:\d\d 起 上班中1 笔业务 · 补拿备用金 1 次 · (中午班|下午班)$/);
     await expect(items.first().locator('button')).toHaveCount(0); // the open duty cannot be printed yet
     await endDuty(page);

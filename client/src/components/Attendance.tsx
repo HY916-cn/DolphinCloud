@@ -391,7 +391,7 @@ export function DutyRecords({ uid, teller, monday }: { uid: string; teller: stri
   const [printing, setPrinting] = useState<DutyEntry | null>(null);
   const rows = history.data?.pages.flat() ?? [];
   return (
-    <section className="dc-card dc-stack" aria-label="上下班记录">
+    <section aria-label="上下班记录">
       <p className="dc-list-title">上下班记录</p>
       {history.isError && !history.data ? (
         <Notice tone="danger" title="暂时无法读取上下班记录"

@@ -877,7 +877,7 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
           </fieldset>
           <div className="dc-field">
             <span className="dc-field-label" id="loan-periods">{field}</span>
-            <fieldset className="dc-seg" aria-labelledby="loan-periods">
+            <fieldset className="dc-seg is-short" aria-labelledby="loan-periods">
               {options.map((n) => (
                 <label key={n}>
                   <input type="radio" name="loan-periods" checked={periods === n} onChange={() => setPeriods(n)} />
@@ -889,7 +889,7 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
           </div>
           {!!amount && !hint.error && (
             <>
-              <p className="dc-list-title">还款计划</p>
+              {(preview.isError || !p) && <p className="dc-list-title">还款计划</p>}
               {preview.isError ? (
                 <Notice tone="danger" title="暂时无法算出还款计划"
                   actions={<button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => preview.refetch()}>重试</button>}>
