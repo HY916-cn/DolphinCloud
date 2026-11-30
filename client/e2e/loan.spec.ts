@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { confirmIn, resetData, signIn, sql } from './helpers';
 
 // 贷款 (PHASE-2.md §10.3–10.9, design system Loan) on the seed data (supabase/seed.sql): every student has 600 points
-// (limit 130 HTB, 6.2667%/周, 罚息 9.4001%/周 with no anchor published). 张小明 (20260001) has 108 HTB, 王小雨 (20260003) 0. A term around today ends in 40 days; a loan runs 8 weeks at most, past the term's end. The tests run in order:
+// (limit 130 HTB, 6.2667%/周, 罚息 9.4001%/周 with no anchor published). 张小明 (20260001) has 108 HTB, 王小雨 (20260003) 0. A term around today ends in 40 days; a loan runs 2, 4, 12, 24 or 48 weeks, past the term's end too. The tests run in order:
 // teller01 lends to 张小明 and takes repayments, lends 李思远 cash and reverses it, lends 王小雨; 张小明 reads it; the loan
 // falls overdue and is paid off; the back office lists, opens and terminates.
 test.describe.configure({ mode: 'serial' });
@@ -58,10 +58,31 @@ test('柜台「贷款」: the seven businesses, a new loan with its plan, repaym
   await amount.fill('100');
   await expect(bar(page, '放款')).toBeDisabled(); // no purpose yet
   await page.getByPlaceholder('例如：买文具').fill('买文具');
-  await expect(page.locator('.dc-qty-sum')).toHaveText(`期数最后一期 ${md(`${DAY} + 28`)}`);
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: '期数增加 1' }).click();
-  await expect(page.locator('.dc-qty-sum')).toHaveText(`期数最后一期 ${md(`${DAY} + 56`)}`);
-  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: '期数减少 1' }).click();
+  // The length from loan_quote.periods, 4 by default, and the whole plan once the amount is in.
+  const periods = page.getByRole('group', { name: '期数' });
+  await expect(periods.locator('label')).toHaveText(['2 期', '4 期', '12 期', '24 期', '48 期']);
+  await expect(periods.locator('label', { hasText: /^4 期$/ }).locator('input')).toBeChecked();
+  const lengthHint = page.locator('.dc-field-hint', { hasText: '每周一期' });
+  await expect(lengthHint).toHaveText(`每周一期，最后一期 ${md(`${DAY} + 28`)}`);
+  const table = page.locator('.dc-split').getByRole('table', { name: '还款计划' });
+  await expect(table.locator('tbody tr')).toHaveCount(4);
+  await expect(table.locator('tbody tr').first()).toContainText(`1${md(`${DAY} + 7`)}25约 `);
+  await expect(table.locator('tfoot td').nth(1)).toHaveText('100');
+  await expect(page.locator('.dc-split .dc-kv > div', { hasText: '应还合计' })).toHaveText(/^应还合计约 1\d\d\.\d\d HTB$/);
+  await expect(page.locator('.dc-split .dc-kv > div', { hasText: '最后一期' })).toHaveText(`最后一期${md(`${DAY} + 28`)}`);
+  // 48 periods: the first 3 and the last, then all of them; the remainder goes to the last periods.
+  await periods.locator('label', { hasText: '48 期' }).click();
+  await expect(lengthHint).toHaveText(`每周一期，最后一期 ${md(`${DAY} + 336`)}`);
+  await expect(table.locator('tbody tr')).toHaveCount(5);
+  await expect(table.locator('tbody tr').nth(3)).toHaveText('…… 第 4～47 期');
+  await expect(table.locator('tbody tr').last()).toContainText(`48${md(`${DAY} + 336`)}3约 `);
+  await page.getByRole('button', { name: '看全部 48 期' }).click();
+  await expect(table.locator('tbody tr')).toHaveCount(48);
+  await expect(table.locator('tbody tr').first()).toContainText(`1${md(`${DAY} + 7`)}2约 `);
+  await page.getByRole('button', { name: '收起' }).click();
+  await expect(table.locator('tbody tr')).toHaveCount(5);
+  await periods.locator('label', { hasText: /^4 期$/ }).click();
+  await expect(table.locator('tbody tr')).toHaveCount(4);
   await expect(receipt(page)).toContainText('贷款（正在办理）分 4 期，存入账户+100');
   await expect(receipt(page)).toContainText('办理后余额208 HTB');
 
@@ -141,10 +162,16 @@ test('柜台: a loan paid out in cash shows its notes, and 冲正 voids it; 今�
   await page.getByPlaceholder('请输入金额').fill('50');
   await page.getByPlaceholder('例如：买文具').fill('买书');
   await page.locator('.dc-seg label', { hasText: '一次还清' }).click();
-  await page.getByRole('button', { name: '期限（周）减少 1' }).click();
-  await page.getByRole('button', { name: '期限（周）减少 1' }).click();
-  await expect(page.locator('.dc-qty-sum')).toHaveText(`期限（周）最后一期 ${md(`${DAY} + 14`)}`);
+  const weeks = page.getByRole('group', { name: '期限' });
+  await expect(weeks.locator('label')).toHaveText(['2 周', '4 周', '12 周', '24 周', '48 周']);
+  await weeks.locator('label', { hasText: /^2 周$/ }).click();
+  await expect(page.locator('.dc-field-hint', { hasText: '一次还清' })).toHaveText(`${md(`${DAY} + 14`)} 一次还清`);
+  await expect(page.locator('.dc-split').getByRole('table', { name: '还款计划' }).locator('tbody tr')).toHaveCount(1);
   await page.locator('.dc-choice', { hasText: '付现金' }).click();
+  // 配钞 as for a withdrawal: read-only cards of the notes out of the box.
+  const payout = page.getByRole('group', { name: '配钞' });
+  await expect(payout).toHaveClass(/dc-kind-withdraw/);
+  await expect(payout.locator('.dc-qty-value')).toHaveText(['0张', '0张', '0张', '5张']);
   await expect(receipt(page)).toContainText('贷款（正在办理）一次还清 2 周，付现金现金 50');
   await expect(receipt(page)).toContainText(`办理后余额${balance} HTB`);
   await bar(page, '放款').click();
@@ -348,10 +375,14 @@ test('柜台: with no term registered, a loan still runs 12 weeks', async ({ pag
   await expect(page.locator('.dc-credit-summary .dc-kv > div').nth(2)).toHaveText('最长期限48 周');
   await page.getByPlaceholder('请输入金额').fill('20');
   await page.getByPlaceholder('例如：买文具').fill('买书');
-  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: '期数增加 1' }).click();
-  await expect(page.locator('.dc-qty-sum')).toHaveText(`期数最后一期 ${md(`${DAY} + 84`)}`);
+  await page.getByRole('group', { name: '期数' }).locator('label', { hasText: '12 期' }).click();
+  await expect(page.locator('.dc-field-hint', { hasText: '每周一期' })).toHaveText(`每周一期，最后一期 ${md(`${DAY} + 84`)}`);
   await bar(page, '放款').click();
   await expect(sheet(page).getByRole('table', { name: '还款计划' }).locator('tbody tr')).toHaveCount(12);
+  // A length the server does not offer is refused in the sheet, which stays open.
+  await page.route('**/rest/v1/rpc/open_loan', (route) => route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), p_periods: 8 }) }), { times: 1 });
+  await confirmIn(page, '确认放款');
+  await expect(sheet(page).locator('.dc-notice-danger')).toHaveText('期数不对期数只能选 2、4、12、24、48 周。');
   await confirmIn(page, '确认放款');
   await expect(receipt(page)).toContainText('贷款分 12 期，存入账户 · HT');
   expect(sql(`select periods from public.loans where student_no = '20260002' and status = 'active'`)).toBe('12');

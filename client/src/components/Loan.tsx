@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { byUrgency, closedLine, myLoanLine, openLoan, overdueText, periodLines, type Loan, type LoanPeriod, type LoanPlan, type LoanStatus } from '@/lib/loans';
+import { useState, type ReactNode } from 'react';
+import {
+  about, byUrgency, closedLine, myLoanLine, openLoan, overdueText, periodLines, type Loan, type LoanPeriod, type LoanPlan, type LoanPreview, type LoanStatus,
+} from '@/lib/loans';
+import { formatAmount } from '@/lib/format';
+import { monthDay } from '@/lib/term';
 import { supabase } from '@/lib/supabase';
 import { Icon, Notice } from './ui';
 
@@ -26,6 +30,49 @@ export function PeriodList({ schedule, plan }: { schedule: LoanPeriod[]; plan: L
         <li key={l.seq}><div className="dc-list-item"><span>{l.title}<small>{l.note}</small></span>{PERIOD_TAGS[l.tag]}</div></li>
       ))}
     </ul>
+  );
+}
+
+// A new loan's 还款计划 (loan_preview): 期, 应还日, 本金, 估算利息, 合计 (本金 + 估算利息), and the totals in tfoot. `fold`: a
+// plan of more than 12 periods first lists the first 3 and the last, the rest in one row, with a button for them all.
+export function PlanTable({ p, fold = false }: { p: LoanPreview; fold?: boolean }) {
+  const [all, setAll] = useState(false);
+  const n = p.schedule.length;
+  const folded = fold && n > 12 && !all;
+  const row = (r: LoanPreview['schedule'][number]) => (
+    <tr key={r.seq}>
+      <td>{r.seq}</td><td>{monthDay(r.due_on)}</td><td className="n">{formatAmount(r.principal)}</td>
+      <td className="n">{about(r.interest_centi)}</td><td className="n">{about(r.principal * 100 + r.interest_centi)}</td>
+    </tr>
+  );
+  return (
+    <>
+      <div className="dc-table-scroll">
+        <table className="dc-table" aria-label="还款计划">
+          <thead>
+            <tr><th scope="col">期</th><th scope="col">应还日</th><th className="n" scope="col">本金</th><th className="n" scope="col">估算利息</th><th className="n" scope="col">合计</th></tr>
+          </thead>
+          <tbody>
+            {folded ? (
+              <>
+                {p.schedule.slice(0, 3).map(row)}
+                <tr><td colSpan={5}><p className="dc-caption">…… 第 4～{n - 1} 期</p></td></tr>
+                {row(p.schedule[n - 1])}
+              </>
+            ) : p.schedule.map(row)}
+          </tbody>
+          <tfoot>
+            <tr><td colSpan={2}>合计</td><td className="n">{formatAmount(p.principal)}</td><td className="n">{about(p.interest_centi)}</td>
+              <td className="n">{about(p.principal * 100 + p.interest_centi)}</td></tr>
+          </tfoot>
+        </table>
+      </div>
+      {fold && n > 12 && (
+        <button className="dc-btn dc-btn-ghost dc-btn-sm" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? '收起' : `看全部 ${n} 期`}
+        </button>
+      )}
+    </>
   );
 }
 

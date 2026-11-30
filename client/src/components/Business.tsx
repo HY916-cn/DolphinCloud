@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { addCash, cashTotal, describeCash, nonEmpty, payoutShort, planPayout, type Counts, type Payout } from '@/lib/cash';
+import { addCash, cashTotal, describeCash, nonEmpty, planPayout, type Counts } from '@/lib/cash';
 import {
   buyWealth, classOf, deposit, loanPreview, loanQuote, newId, openLoan, openTermDeposit, purchase, repayLoan, sellWealth, termQuote, useSettings, wealthQuote,
   withdraw, withdrawTermEarly,
@@ -28,10 +28,9 @@ import {
 } from '@/lib/wealth';
 import { CashCounter, QtySum, Summary } from './Counter';
 import { FilterBar, filtered, NO_FILTER, wrongTimes, type Filter } from './Filter';
-import { Stats, Table } from './Report';
+import { Stats } from './Report';
 import { CreditGauge, useGaugeCurve } from './Credit';
-import { LOAN_TAGS, PeriodList, useLoanSettings } from './Loan';
-import { outside, Stepper } from './Stepper';
+import { LOAN_TAGS, PeriodList, PlanTable, useLoanSettings } from './Loan';
 import { Slider } from './Slider';
 import { ConfirmSheet } from './Sheet';
 import { TxnListLoading } from './Account';
@@ -39,6 +38,7 @@ import { today } from './DatePicker';
 import { TermList } from './TermDeposit';
 import { WealthList } from './Invest';
 import { Toast } from './Toast';
+import { FloatAddSheet } from './Duty';
 import { ChoicesLoading, DenomsLoading, KvLoading, TilesLoading } from './Skeleton';
 import { Icon, Notice } from './ui';
 
@@ -143,7 +143,8 @@ function useBox() {
 
 // 配钞 (design system CounterServicePage「配钞」): the notes to pay `amount` with out of the box, worked out as the server
 // does; null while the box is read or when it cannot be (the main button waits). `extra` are notes taken in first (a
-// cash purchase's).
+// cash purchase's). A business the server refused as CHANGE_UNAVAILABLE (`refuse`, true when it was that) reads the box
+// again, and the server's numbers stand in the notice until the box is read.
 function usePayout(amount: number, extra?: Counts) {
   const box = useBox();
   const faces = box.data?.denominations;
@@ -151,7 +152,16 @@ function usePayout(amount: number, extra?: Counts) {
   const extraKey = JSON.stringify(extra ?? {});
   const inBox = useMemo(() => (expected ? addCash(expected, JSON.parse(extraKey) as Counts) : null), [expected, extraKey]);
   const plan = useMemo(() => (faces && inBox ? planPayout(amount, inBox, faces) : null), [amount, faces, inBox]);
-  return { box, plan, inBox: inBox ?? {}, faces: faces ?? [] };
+  const [refused, setRefused] = useState<{ detail: Record<string, unknown>; at: number } | null>(null);
+  const server = refused && refused.detail.amount === amount && box.dataUpdatedAt <= refused.at ? refused.detail : null;
+  const short = server ?? (plan && plan.short > 0 ? plan : null);
+  const refuse = (e: unknown) => {
+    if (!(e instanceof AppError && e.code === 'CHANGE_UNAVAILABLE')) return false;
+    setRefused({ detail: e.detail, at: box.dataUpdatedAt });
+    box.refetch();
+    return true;
+  };
+  return { box, plan, short, refuse, inBox: inBox ?? {}, faces: faces ?? [], ready: !!plan && !short };
 }
 
 function PayoutNotes({ face, n, inBox }: { face: number; n: number; inBox: number }) {
@@ -170,33 +180,40 @@ function PayoutNotes({ face, n, inBox }: { face: number; n: number; inBox: numbe
 }
 
 // The 配钞 under the amount: read-only QtySteppers with the notes in the box; above them, when the box cannot make
-// the amount, what is short and the notes to fetch. Skeleton while the box is read; a failure with 重试.
-function PayoutPreview({ amount, payout, kind }: { amount: number; payout: ReturnType<typeof usePayout>; kind: string }) {
-  const { box, plan, inBox, faces } = payout;
+// the amount, what is short, the notes to fetch and 补拿备用金 with those notes filled in. Skeleton while the box is
+// read; a failure with 重试.
+function PayoutPreview({ payout, kind }: { payout: ReturnType<typeof usePayout>; kind: string }) {
+  const { box, plan, short, inBox, faces } = payout;
+  const [fetching, setFetching] = useState<Counts | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   if (box.isError) {
     return (
-      <Notice tone="danger" title="暂时无法读取储蓄盒的零钱">
+      <Notice tone="danger" title="暂时无法读取储蓄盒的零钱"
+        actions={<button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => box.refetch()}>重试</button>}>
         请检查网络后重试。
-        <button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => box.refetch()}>重试</button>
       </Notice>
     );
   }
-  const short = plan && plan.short > 0 && payoutShort(amount, plan);
+  const notice = short && explain('CHANGE_UNAVAILABLE', short);
   return (
     <>
-      {short && <Notice icon="warning" title={short.title}>{short.text}</Notice>}
+      {notice && (
+        <Notice icon="warning" title={notice.title} actions={
+          <button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => setFetching((short.fetch ?? {}) as Counts)}>补拿备用金</button>
+        }>{notice.text}</Notice>
+      )}
       <p className="dc-list-title">配钞</p>
       {!plan ? <DenomsLoading count={4} label="正在读取储蓄盒的零钱" /> : (
         <div className={`dc-denoms ${kind}`} role="group" aria-label="配钞">
           {[...faces].sort((a, b) => a - b).map((f) => <PayoutNotes key={f} face={f} n={plan.counts[f] ?? 0} inBox={Math.max(0, inBox[f] ?? 0)} />)}
         </div>
       )}
+      {fetching && <FloatAddSheet initial={fetching} onClose={() => setFetching(null)}
+        onDone={(total) => { setFetching(null); setToast(`已补拿备用金 ${formatAmount(total)} HTB`); }} />}
+      {toast && <Toast text={toast} onDone={() => setToast(null)} />}
     </>
   );
 }
-
-// The main button over a payout: 零钱不够 when the box cannot make it, off while the box is read.
-const payoutReady = (plan: Payout | null) => !!plan && plan.short === 0;
 
 // 存款: count the notes by face value. Offline, or when the call gets no answer, the deposit is registered on this
 // device and uploaded later under the same id (§7.7).
@@ -305,7 +322,7 @@ export function WithdrawPanel({ student, served, onDone, onEnd, onReverse }: Pro
   const preview = usePayout(problem ? 0 : amount);
   const plan = preview.plan;
   const payout = plan ? describeCash(plan.counts) : '';
-  const short = !!plan && plan.short > 0;
+  const short = !!preview.short;
 
   async function submit() {
     if (busy) return; // the same id is idempotent on the server too
@@ -318,7 +335,7 @@ export function WithdrawPanel({ student, served, onDone, onEnd, onReverse }: Pro
       setId(newId());
     } catch (e) {
       stale(e);
-      setError(failure(e).problem);
+      if (!preview.refuse(e)) setError(failure(e).problem);
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -340,13 +357,13 @@ export function WithdrawPanel({ student, served, onDone, onEnd, onReverse }: Pro
               {problem ? <><Icon name="warning" />{problem}</> : `单笔最多 ${single ?? '—'} HTB`}
             </span>
           </label>
-          {!!amount && !problem && <PayoutPreview amount={amount} payout={preview} kind="dc-kind-withdraw" />}
+          {!!amount && !problem && <PayoutPreview payout={preview} kind="dc-kind-withdraw" />}
         </section>
         <Receipt served={served} onEnd={onEnd} onReverse={onReverse} after={Math.max(balance - amount, 0)}
           current={amount ? { label: '取款', detail: payout && !short ? `配钞 ${payout}` : '', amount: formatSigned(-amount) } : null} />
       </div>
       {error && <Notice tone="danger" title={error.title}>{error.text}</Notice>}
-      <Bar busy={busy} ready={!!amount && !problem && payoutReady(plan)} onClick={() => setConfirming(true)}
+      <Bar busy={busy} ready={!!amount && !problem && preview.ready} onClick={() => setConfirming(true)}
         label={busy ? '正在取款' : !amount ? '请输入金额' : problem ? '金额超出可取范围' : short ? '零钱不够' : `确认取款 ${formatAmount(amount)} HTB`}
         totalLabel="合计取款" total={amount} note={`取款后余额 ${formatAmount(Math.max(balance - amount, 0))} HTB`} />
       {confirming && (
@@ -779,40 +796,38 @@ function LoanCard({ loan, penalty }: { loan: LoanDetail; penalty: string }) {
   );
 }
 
-// 新贷款: amount within the limit, purpose, plan and its length (1 to max_periods weeks), and
-// into the account or in cash. The sheet shows the plan with each period's interest estimated by loan_preview.
+// 新贷款: amount within the limit, purpose, plan and its length (one of loan_quote.periods, 4 by default), the whole
+// 还款计划 as loan_preview gives it once the amount and length are set, and into the account or in cash. The sheet lists
+// every period of the same plan.
 function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: LoanQuote }) {
   const stale = useStaleRefusal();
-  const max = q.max_periods;
+  const options = q.periods;
   const [text, setText] = useState('');
   const [purpose, setPurpose] = useState('');
   const [plan, setPlan] = useState<LoanPlan>('installment');
-  const [n, setN] = useState(String(Math.min(4, max)));
+  const [periods, setPeriods] = useState(options.includes(4) ? 4 : options[0]);
   const [via, setVia] = useState<'account' | 'cash'>('account');
   const [id, setId] = useState(newId);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<Problem>(null);
   const amount = Number(text) || 0;
-  const periods = Number(n);
-  const range = { min: 1, max };
   const hint = loanAmountHint(amount, q.limit!);
-  const due = lastDue(today(), periods || 1);
-  const ready = !!amount && !hint.error && !!purpose.trim() && !outside(n, range);
+  const due = lastDue(today(), periods);
   const cash = usePayout(via === 'cash' && !hint.error ? amount : 0);
   const payout = cash.plan ? describeCash(cash.plan.counts) : '';
-  const cashShort = via === 'cash' && !!amount && !!cash.plan && cash.plan.short > 0;
-  const length = plan === 'installment' ? '期数' : '期限（周）';
+  const cashShort = via === 'cash' && !!amount && !!cash.short;
   const how = `${planText(plan, periods, true)}，${via === 'account' ? '存入账户' : '付现金'}`;
   const balance = q.balance;
   const preview = useQuery({
     queryKey: ['loan-preview', student.student_no, amount, plan, periods],
-    enabled: confirming,
+    enabled: !!amount && !hint.error,
     retry: false,
     queryFn: () => loanPreview(student.student_no, amount, plan, periods),
   });
-  const p = preview.data;
-  const previewError = preview.error && failure(preview.error).problem;
+  const p = !!amount && !hint.error ? preview.data : undefined;
+  const ready = !!amount && !hint.error && !!purpose.trim() && !!p;
+  const field = plan === 'installment' ? '期数' : '期限';
 
   async function submit() {
     if (busy) return; // the same id is idempotent on the server too
@@ -828,7 +843,8 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
       setId(newId());
     } catch (e) {
       stale(e);
-      setError(failure(e).problem);
+      if (cash.refuse(e)) setConfirming(false);
+      else setError(failure(e).problem);
     } finally {
       setBusy(false);
     }
@@ -859,13 +875,39 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
               <label key={value}><input type="radio" name="loan-plan" checked={plan === value} onChange={() => setPlan(value)} /><span>{label}</span></label>
             ))}
           </fieldset>
-          <div className={`dc-qty ${outside(n, range) ? '' : 'is-filled'}`}>
-            <div className="dc-qty-head">
-              <span className="dc-qty-face">{n || '—'}<small>{plan === 'installment' ? '期' : '周'}</small></span>
-              <span className="dc-qty-sum">{length}<b>最后一期 {due}</b></span>
-            </div>
-            <Stepper label={length} value={n} onChange={setN} step={1} range={range} />
+          <div className="dc-field">
+            <span className="dc-field-label" id="loan-periods">{field}</span>
+            <fieldset className="dc-seg" aria-labelledby="loan-periods">
+              {options.map((n) => (
+                <label key={n}>
+                  <input type="radio" name="loan-periods" checked={periods === n} onChange={() => setPeriods(n)} />
+                  <span>{n} {plan === 'installment' ? '期' : '周'}</span>
+                </label>
+              ))}
+            </fieldset>
+            <span className="dc-field-hint">{plan === 'installment' ? `每周一期，最后一期 ${due}` : `${due} 一次还清`}</span>
           </div>
+          {!!amount && !hint.error && (
+            <>
+              <p className="dc-list-title">还款计划</p>
+              {preview.isError ? (
+                <Notice tone="danger" title="暂时无法算出还款计划"
+                  actions={<button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => preview.refetch()}>重试</button>}>
+                  {failure(preview.error).problem.text}
+                </Notice>
+              ) : !p ? <KvLoading rows={3} card={false} /> : (
+                <>
+                  <PlanTable key={`${plan}-${periods}`} p={p} fold />
+                  <dl className="dc-kv">
+                    <div><dt>本金</dt><dd>{formatAmount(p.principal)}<small> HTB</small></dd></div>
+                    <div><dt>估算利息</dt><dd>{about(p.interest_centi)}<small> HTB</small></dd></div>
+                    <div className="is-total"><dt>应还合计</dt><dd>{about(p.principal * 100 + p.interest_centi)}<small> HTB</small></dd></div>
+                    <div><dt>最后一期</dt><dd>{monthDay(p.last_due_on)}</dd></div>
+                  </dl>
+                </>
+              )}
+            </>
+          )}
           <div className="dc-choices dc-kind-withdraw" role="radiogroup" aria-label="放款方式">
             {([['account', '存入账户', `活期 +${formatAmount(amount)} HTB`], ['cash', '付现金', '按面额配钞']] as const).map(([value, name, note]) => (
               <label key={value} className="dc-choice">
@@ -874,31 +916,24 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
               </label>
             ))}
           </div>
-          {via === 'cash' && !!amount && !hint.error && <PayoutPreview amount={amount} payout={cash} kind="dc-kind-withdraw" />}
+          {via === 'cash' && !!amount && !hint.error && <PayoutPreview payout={cash} kind="dc-kind-withdraw" />}
         </section>
         <Receipt served={served} onEnd={onEnd} onReverse={onReverse} after={via === 'account' ? balance + amount : balance}
           current={amount ? { label: '贷款', detail: how, amount: via === 'account' ? formatSigned(amount) : `现金 ${formatAmount(amount)}` } : null} />
       </div>
       {error && !confirming && <Notice tone="danger" title={error.title}>{error.text}</Notice>}
-      <Bar busy={busy} ready={ready && (via === 'account' || payoutReady(cash.plan))} onClick={() => { setError(null); setConfirming(true); }}
+      <Bar busy={busy} ready={ready && (via === 'account' || cash.ready)} onClick={() => { setError(null); setConfirming(true); }}
         label={busy ? '正在放款' : cashShort ? '零钱不够' : '放款'}
         totalLabel="贷款" total={amount} note={amount ? (via === 'account' ? `存入后余额 ${formatAmount(balance + amount)} HTB` : payout && !cashShort ? `配钞 ${payout}` : undefined) : undefined} />
-      {confirming && (
-        <ConfirmSheet title={`给${student.name}放款 ${formatAmount(amount)} HTB？`} confirm="确认放款" busy={busy} ready={!!p}
+      {confirming && p && (
+        <ConfirmSheet title={`给${student.name}放款 ${formatAmount(amount)} HTB？`} confirm="确认放款" busy={busy}
           onConfirm={submit} onClose={() => { setConfirming(false); setError(null); }}>
-          {previewError ? <Notice tone="danger" title={previewError.title}>{previewError.text}</Notice>
-            : !p ? <KvLoading rows={4} card={false} /> : (
-              <>
-                <Summary rows={[
-                  ['用途', purpose.trim()], ['还款方式', planText(plan, periods)], ['周利率', `${rateText(p.rate)}（还清前不变）`],
-                  ['放款方式', via === 'account' ? `存入账户，活期 ${formatAmount(balance)} → ${formatAmount(balance + amount)} HTB` : `付现金，配钞 ${payout}`],
-                ]} />
-                <Table label="还款计划" head={['期', '应还日', '本金', '估算利息']}
-                  rows={p.schedule.map((r) => [r.seq, monthDay(r.due_on), r.principal, about(r.interest_centi)])}
-                  foot={['合计', '', p.schedule.reduce((s, r) => s + r.principal, 0), about(p.interest_centi)]} />
-                <p className="dc-caption">利息按天算，提前还就少付。逾期部分按罚息 {rateText(p.penalty_rate)} 计息，并扣信用分。</p>
-              </>
-            )}
+          <Summary rows={[
+            ['用途', purpose.trim()], ['还款方式', planText(plan, periods)], ['周利率', `${rateText(p.rate)}（还清前不变）`],
+            ['放款方式', via === 'account' ? `存入账户，活期 ${formatAmount(balance)} → ${formatAmount(balance + amount)} HTB` : `付现金，配钞 ${payout}`],
+          ]} />
+          <PlanTable p={p} />
+          <p className="dc-caption">利息按天算，提前还就少付。逾期部分按罚息 {rateText(p.penalty_rate)} 计息，并扣信用分。</p>
           {error && <Notice tone="danger" title={error.title}>{error.text}</Notice>}
         </ConfirmSheet>
       )}
@@ -1075,7 +1110,7 @@ export function ShopPanel({ student, served, onDone, onEnd, onReverse }: Props) 
   // The change comes out of the box once the student's notes are in it.
   const preview = usePayout(payment === 'cash' && paid >= due ? change : 0, received);
   const changeNotes = preview.plan ? describeCash(preview.plan.counts) : '';
-  const changeShort = payment === 'cash' && change > 0 && !!preview.plan && preview.plan.short > 0;
+  const changeShort = payment === 'cash' && change > 0 && !!preview.short;
   const problem =
     !lines.length ? '请选择商品'
     : payment === 'account' && due > balance ? `余额不足，还差 ${formatAmount(due - balance)} HTB`
@@ -1100,7 +1135,7 @@ export function ShopPanel({ student, served, onDone, onEnd, onReverse }: Props) 
     } catch (e) {
       stale(e);
       const { err, problem } = failure(e);
-      setError(problem);
+      if (!preview.refuse(e)) setError(problem);
       if (err.code === 'OUT_OF_STOCK' || err.code === 'PRODUCT_UNLISTED' || err.code === 'PRODUCT_NOT_FOUND') products.refetch();
     } finally {
       setBusy(false);
@@ -1133,7 +1168,7 @@ export function ShopPanel({ student, served, onDone, onEnd, onReverse }: Props) 
                 <>
                   <h2 className="heading is-section">录入收到的现金</h2>
                   <CashCounter faces={denominations} counts={received} onChange={setReceived} kind="dc-kind-exchange" />
-                  {change > 0 && paid >= due && <PayoutPreview amount={change} payout={preview} kind="dc-kind-exchange" />}
+                  {change > 0 && paid >= due && <PayoutPreview payout={preview} kind="dc-kind-exchange" />}
                 </>
               )}
             </>
@@ -1148,7 +1183,7 @@ export function ShopPanel({ student, served, onDone, onEnd, onReverse }: Props) 
           } : null} />
       </div>
       {error && <Notice tone="danger" title={error.title}>{error.text}</Notice>}
-      <Bar busy={busy} ready={!problem && (payment === 'account' || !change || payoutReady(preview.plan))} onClick={() => setConfirming(true)}
+      <Bar busy={busy} ready={!problem && (payment === 'account' || !change || preview.ready)} onClick={() => setConfirming(true)}
         label={busy ? '正在兑换' : problem ?? (changeShort ? '零钱不够' : `确认兑换 ${formatAmount(due)} HTB`)}
         totalLabel="应付" total={due} note={payment === 'cash' && change > 0 && `找零 ${formatAmount(change)} HTB`} />
       {confirming && (

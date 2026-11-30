@@ -1,11 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { bindSalaryAccount, SHIFT_STATUS, SHIFTS, usePayroll, useSalaryRates, useShifts, weekOf, type Payroll, type Shift, type ShiftRow } from '@/lib/attendance';
+import { useDutyHistory, type DutyEntry } from '@/lib/duty';
 import { AppError, explain } from '@/lib/errors';
-import { formatAmount, formatTime, shiftAt, shiftDay } from '@/lib/format';
+import { dutySpan, formatAmount, formatTime, shiftAt, shiftDay } from '@/lib/format';
 import { call } from '@/lib/rpc';
 import { earned, shiftState, type PaidRole } from '@/lib/salary';
 import { Summary } from './Counter';
+import { PastSummarySheet } from './Duty';
 import { DatePicker, formatDate, today } from './DatePicker';
 import { Stats } from './Report';
 import { ConfirmSheet } from './Sheet';
@@ -361,6 +363,77 @@ export function MyShifts({ userId, role }: { userId: string; role: PaidRole }) {
             : shifts.isPending ? <ListLoading rows={3} label="正在加载考勤" /> : <WeekShifts monday={monday} rows={rows} />}
           <p className="dc-caption">工资：中午班每个 {r?.am ?? '—'} HTB，下午班每个 {r?.pm ?? '—'} HTB。</p>
         </>
+      )}
+    </section>
+  );
+}
+
+// A duty's 轧账 status as on the 轧账 page; none for a duty begun before there was a 备用金.
+const DUTY_TAGS: Record<string, ReactNode> = {
+  open: <span className="dc-tag"><Icon name="clock" />上班中</span>,
+  pending: <span className="dc-tag dc-tag-pending">待复核</span>,
+  done: <span className="dc-tag dc-tag-success"><Icon name="success" />已轧账</span>,
+  forced: <span className="dc-tag dc-tag-danger"><Icon name="warning" />强制下班</span>,
+};
+
+// "12 笔业务 · 补拿备用金 1 次 · 中午班": the transactions, the fetches when there were any, and the shifts of 上班 and 下班
+// (with their days when the duty ran past midnight).
+export function dutyLine(d: DutyEntry) {
+  const days = new Set(d.shifts.map((s) => s.day)).size > 1;
+  const shifts = [...d.shifts].sort((a, b) => (a.day + a.shift).localeCompare(b.day + b.shift)).map((s) => `${days ? `${md(s.day)} ` : ''}${SHIFTS[s.shift]}`);
+  return [`${d.txns} 笔业务`, ...(d.float_adds ? [`补拿备用金 ${d.float_adds} 次`] : []), ...(shifts.length ? [shifts.join('、')] : [])].join(' · ');
+}
+
+// 上下班记录 on the teller's 考勤 (design system Attendance): every duty begun in the week shown, newest first, 20 at a
+// time. An ended one prints its 下班总结 again; the open one cannot be tapped.
+export function DutyRecords({ uid, teller, monday }: { uid: string; teller: string; monday: string }) {
+  const history = useDutyHistory(uid, monday, shiftDay(monday, 6));
+  const [printing, setPrinting] = useState<DutyEntry | null>(null);
+  const rows = history.data?.pages.flat() ?? [];
+  return (
+    <section className="dc-card dc-stack" aria-label="上下班记录">
+      <p className="dc-list-title">上下班记录</p>
+      {history.isError && !history.data ? (
+        <Notice tone="danger" title="暂时无法读取上下班记录"
+          actions={<button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => history.refetch()}>重试</button>} />
+      ) : !history.data ? <ListLoading rows={3} label="正在加载上下班记录" /> : !rows.length ? (
+        <p className="dc-caption">这一周没有上班记录。</p>
+      ) : (
+        <>
+          <ul className="dc-list">
+            {rows.map((d) => {
+              const body = (
+                <>
+                  <span className="dc-list-icon"><Icon name="file-text" /></span>
+                  <span>{dutySpan(d.started_at, d.ended_at)} {d.status && DUTY_TAGS[d.status]}<small className="dc-top-sub">{dutyLine(d)}</small></span>
+                </>
+              );
+              return (
+                <li key={d.id}>
+                  {d.ended_at ? (
+                    <button className="dc-list-link" type="button" aria-label={`打印 ${formatTime(d.started_at)} 的下班总结`} onClick={() => setPrinting(d)}>
+                      {body}<Icon name="next" />
+                    </button>
+                  ) : <div className="dc-list-link">{body}</div>}
+                </li>
+              );
+            })}
+          </ul>
+          {history.isFetchNextPageError ? (
+            <div className="dc-load-more">
+              <p className="dc-caption is-danger">暂时无法读取更早的记录</p>
+              <button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => history.fetchNextPage()}><Icon name="retry" />重试</button>
+            </div>
+          ) : history.hasNextPage && (
+            <div className="dc-load-more">
+              <button className={`dc-btn dc-btn-secondary dc-btn-sm ${history.isFetchingNextPage ? 'is-loading' : ''}`} type="button"
+                disabled={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>加载更多</button>
+            </div>
+          )}
+        </>
+      )}
+      {printing?.ended_at && (
+        <PastSummarySheet duty={{ id: printing.id, started_at: printing.started_at, ended_at: printing.ended_at }} teller={teller} onClose={() => setPrinting(null)} />
       )}
     </section>
   );

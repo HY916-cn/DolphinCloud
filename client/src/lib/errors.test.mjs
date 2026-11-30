@@ -58,6 +58,13 @@ assert.equal(explain('LOAN_OUTSTANDING').text, '先还清这笔贷款，才能�
 assert.equal(explain('LOAN_OUTSTANDING', { student_no: '20260001', loan_no: 'DK2611120001', name: '张小明' }).text, '张小明 还有贷款没还清，结清后才能注销。');
 assert.equal(explain('INVALID_INPUT', { field: 'purpose' }).text, '请检查用途。');
 assert.equal(explain('INVALID_INPUT', { field: 'periods' }).text, '请检查期数。');
+assert.deepEqual(explain('INVALID_INPUT', { field: 'periods', options: [2, 4, 12, 24, 48] }), { title: '期数不对', text: '期数只能选 2、4、12、24、48 周。' });
+// 补拿备用金 (design system CashCount): the sheet's own wording for add_float's refusals.
+assert.deepEqual(explain('OFF_DUTY', { float: true }), { title: '已经下班', text: '这次上班已经结束，重新上班后再登记备用金。' });
+assert.deepEqual(explain('STALE_DUTY', { float: true, started_at: '2026-11-27T23:45:00Z' }),
+  { title: '上次上班已经跨天', text: '从 11月28日 07:45 开始的上班已经跨天，先下班再重新上班。' });
+assert.deepEqual(explain('INVALID_AMOUNT', { float: true }), { title: '补拿张数有误', text: '每种面额填 0 或正整数，至少拿一张。' });
+assert.deepEqual(explain('INVALID_INPUT', { float: true, field: 'id' }), { title: '这次补拿没有登记上', text: '请关闭弹层后重新登记。' });
 assert.equal(explain('INVALID_INPUT', { field: 'loan_id', status: 'closed' }).text, '这笔贷款已经结清。');
 assert.equal(explain('INVALID_INPUT', { field: 'loan_id', status: 'reversed' }).text, '这笔贷款已经作废。');
 

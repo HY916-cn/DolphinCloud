@@ -20,6 +20,10 @@ function size(bytes: number) {
   return '';
 }
 
+// "5 元 × 1 张、1 元 × 1 张", largest face first: lib/cash's describeCash, written here for the same reason.
+const notesText = (counts: Record<string, number>) => Object.entries(counts).filter(([, n]) => n > 0)
+  .sort(([a], [b]) => Number(b) - Number(a)).map(([face, n]) => `${face} 元 × ${n} 张`).join('、');
+
 // Error codes from the database functions (app_private.fail) as the counter shows them (PHASE-1.md §7.6).
 export type Detail = Record<string, unknown>;
 
@@ -88,6 +92,7 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
           : '每种面额 0～100000 张，合计不超过 10,000,000 HTB，不能为 0。' };
       }
       if (d.cash) return { title: '张数有误', text: '实点张数不对，请检查各面额。' };
+      if (d.float) return { title: '补拿张数有误', text: '每种面额填 0 或正整数，至少拿一张。' };
       if (d.wealth) return { title: '金额有误', text: '金额要是 1 HTB 起的整数。' };
       return { title: '金额有误', text: d.payoff != null ? `还清本金要连利息零头一起付，全部结清是 ${d.payoff} HTB。` : '请输入正整数金额，并使用柜台列出的面额。' };
     // `today` is the page's: the server sends only the day the 理财 may be sold.
@@ -128,6 +133,8 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
         return { title: '文字太长', text: `${d.count ? `这次写了 ${Number(d.count).toLocaleString('en-US')} 字，` : ''}一次至多 ${Number(d.max ?? 10000).toLocaleString('en-US')} 字，请分几次发送。` };
       }
       if (d.transfer === 'send') return { title: '文件不对', text: '文件名要在 255 字以内，请改名后重新选择。' };
+      if (d.float && d.field === 'id') return { title: '这次补拿没有登记上', text: '请关闭弹层后重新登记。' };
+      if (d.field === 'periods' && Array.isArray(d.options)) return { title: '期数不对', text: `期数只能选 ${d.options.join('、')} 周。` };
       if (d.field === 'price') return { title: '价格有误', text: '价格要是 1～1,000,000 HTB 的整数' };
       if (d.field === 'rates') return { title: '工资标准有误', text: '工资标准每格 1～10000 HTB。' };
       if (d.field === 'user_id' && d.payroll) return { title: '不参与考勤', text: '银行管理员和运维员不参与考勤。' };
@@ -164,12 +171,26 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
     case 'SALARY_UNBOUND': return { title: '还没有绑定工资账户', text: d.sign ? '先绑定工资账户，再签到。' : '先绑定工资账户，再开启参与考勤。' };
     // `person` is who the 考勤 table signs for (makeup_attendance), the page's own.
     case 'ATTENDANCE_OFF': return { title: '还没有参与考勤', text: d.person ? `请先为${d.person}开启参与考勤，再签到。` : '请银行管理员开启参与考勤后再签到。' };
+    // `float` (补拿备用金) is the sheet's own: the server sends only when the duty began.
     case 'STALE_DUTY':
+      if (d.float) return { title: '上次上班已经跨天', text: `从 ${shanghaiTime(String(d.started_at))} 开始的上班已经跨天，先下班再重新上班。` };
       return { title: '上次上班还没下班', text: `这次上班从 ${shanghaiTime(String(d.started_at))} 开始，已经跨天。请先下班，再重新上班办理业务。` };
     case 'NOTE_REQUIRED':
       return d.cash === 'review' ? { title: '请写明原因', text: '点出的现金和应有不一致，写明原因后才能复核通过。' }
         : { title: '请写明原因', text: '现金和应有不一致，写明原因后才能下班。' };
-    case 'OFF_DUTY': return { title: '还没有上班', text: '请先在「考勤」点「上班」，再办理业务。' };
+    case 'OFF_DUTY':
+      if (d.float) return { title: '已经下班', text: '这次上班已经结束，重新上班后再登记备用金。' };
+      return { title: '还没有上班', text: '请先在「考勤」点「上班」，再办理业务。' };
+    // 配钞 (design system CounterServicePage「配钞」): the server's refusal and the counter's own preview alike, from
+    // {amount, paid, short, fetch, in_box}.
+    case 'CHANGE_UNAVAILABLE': {
+      const n = (v: unknown) => Number(v).toLocaleString('en-US');
+      return {
+        title: `储蓄盒里的零钱凑不出 ${n(d.amount)} HTB`,
+        text: `${Number(d.in_box) < Number(d.amount) ? `储蓄盒里只有 ${n(d.in_box)} HTB` : `现有零钱最多付 ${n(d.paid)} HTB`}，还差 ${n(d.short)} HTB。`
+          + `请再拿 ${n(d.short)} HTB 备用金（${notesText((d.fetch ?? {}) as Record<string, number>)}）放进储蓄盒，登记后再办理。`,
+      };
+    }
     case 'SUMMARY_STALE': return { title: '总结需要重新生成', text: `上班后又办理了业务（共 ${d.txns} 笔），请重新生成并打印总结后再下班。` };
     case 'ACCOUNT_CLOSED': return { title: '账号已注销', text: '注销的账号不能再启用或修改。' };
     case 'WRONG_PASSWORD': return { title: '密码不对', text: '请输入该学生账户的登录密码；连续输错 5 次，该学生账号会锁定 15 分钟。' };

@@ -45,8 +45,9 @@ function fewestNotes(top: number, faces: number[], limit: (face: number) => numb
 // 配钞 (design system CounterServicePage「配钞」): the notes to pay `amount` with out of the cash box (`box`, the
 // duty's expected notes; a face short counts 0). The fewest notes that make it exactly, equally few the larger faces
 // first. When the box cannot make it: the most it can pay up to the amount (`paid`, with those notes), how much is
-// short, and the fewest notes of any number to fetch for the shortfall (`fetch`). The server pays out by the same rule.
-export type Payout = { counts: Counts; paid: number; short: number; fetch: Counts; inBox: number };
+// short, and the fewest notes of any number to fetch for the shortfall (`fetch`). The server pays out by the same rule
+// (cash_plan, and CHANGE_UNAVAILABLE's detail when it cannot: the same fields but `counts`).
+export type Payout = { amount: number; counts: Counts; paid: number; short: number; fetch: Counts; in_box: number };
 export function planPayout(amount: number, box: Counts, faces: number[]): Payout {
   const have = (face: number) => Math.max(0, Math.floor(box[face] ?? 0));
   const inBox = faces.reduce((sum, f) => sum + f * have(f), 0);
@@ -56,17 +57,7 @@ export function planPayout(amount: number, box: Counts, faces: number[]): Payout
   while (!counts) counts = make(--paid); // 0 is always made
   const short = amount - paid;
   const fetch = short ? fewestNotes(short, faces, () => Infinity)(short) ?? {} : {};
-  return { counts, paid, short, fetch, inBox };
-}
-
-// The notice over a payout the box cannot make: what it can pay, what is short and which notes to fetch for it.
-export function payoutShort(amount: number, p: Payout) {
-  const f = (n: number) => n.toLocaleString('en-US');
-  return {
-    title: `储蓄盒里的零钱凑不出 ${f(amount)} HTB`,
-    text: `${p.inBox < amount ? `储蓄盒里只有 ${f(p.inBox)} HTB` : `现有零钱最多付 ${f(p.paid)} HTB`}，还差 ${f(p.short)} HTB。`
-      + `请再拿 ${f(p.short)} HTB 备用金（${describeCash(p.fetch)}）放进储蓄盒，登记后再办理。`,
-  };
+  return { amount, counts, paid, short, fetch, in_box: inBox };
 }
 
 // The box with the notes just taken in added (a cash purchase pays its change after the student's notes go in).

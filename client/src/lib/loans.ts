@@ -22,13 +22,13 @@ export type LoanDetail = Loan & {
   payments: { txn_id: string; txn_no: string; created_at: string; amount: number; interest: number; principal: number; auto: boolean; payment: 'account' | 'cash'; status: 'normal' | 'reversed' }[];
 };
 export type LoanQuote = {
-  student_no: string; score: number; limit: number | null; rate: number; penalty_rate: number; max_weeks: number; max_periods: number;
+  student_no: string; score: number; limit: number | null; rate: number; penalty_rate: number; periods: number[]; max_weeks: number; max_periods: number;
   term: { id: string; name: string; ends_on: string } | null; balance: number;
   blocked: 'STUDENT_INACTIVE' | 'LOAN_OUTSTANDING' | 'CREDIT_TOO_LOW' | null; loan: LoanDetail | null;
 };
 export type LoanPreview = {
-  rate: number; penalty_rate: number; interest: number; interest_centi: number;
-  schedule: { seq: number; due_on: string; principal: number; interest_centi: number; interest: number }[];
+  rate: number; penalty_rate: number; principal: number; interest: number; interest_centi: number; total: number; last_due_on: string;
+  schedule: { seq: number; due_on: string; principal: number; interest_centi: number; interest: number; amount: number }[];
 };
 
 // "分 4 期，每周一期", "一次还清，4 周后"; `brief` as the 流水 says it: "分 4 期", "一次还清 4 周".

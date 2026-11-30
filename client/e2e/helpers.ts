@@ -48,7 +48,7 @@ export async function startDuty(page: Page) {
 // 下班: the cash box is counted as it should hold (a face it should be short of counts 0, with a reason), then the
 // summary is kept as a PDF and the duty ends; `skip` goes on without it.
 export async function endDuty(page: Page, skip = false) {
-  await page.getByRole('button', { name: '下班' }).click();
+  await page.getByRole('button', { name: '下班', exact: true }).click();
   const card = page.locator('section[aria-label="点储蓄盒"]');
   await expect(card.locator('.dc-qty').first()).toBeVisible();
   for (const qty of await card.locator('.dc-qty').all()) {

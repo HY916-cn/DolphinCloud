@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { SHIFTS } from '@/lib/attendance';
-import { cashCell, cashTotal, compareCash, diffAmount, diffFaces, isBalanced, type Counts } from '@/lib/cash';
-import { useSettings } from '@/lib/counter';
-import { defaultFloat, dutyCash, dutyCount, dutySummary, staleDuty, useDuty, type Duty } from '@/lib/duty';
+import { addCash, cashCell, cashTotal, compareCash, describeCash, diffAmount, diffFaces, isBalanced, nonEmpty, type Counts } from '@/lib/cash';
+import { newId, useSettings } from '@/lib/counter';
+import {
+  addFloat, defaultFloat, dutyCash, dutyCount, dutySummary, dutyCountOf, pastSummary, staleDuty, summaryName, useDuty, useStaleRefusal, type Duty, type DutyCount,
+} from '@/lib/duty';
 import { AppError, explain } from '@/lib/errors';
-import { formatAmount, formatTime, shiftAt } from '@/lib/format';
+import { dutySpan, formatAmount, formatTime, shiftAt } from '@/lib/format';
 import { useOnline } from '@/lib/online';
 import { call } from '@/lib/rpc';
 import type { Me } from '@/lib/session';
@@ -14,6 +16,7 @@ import { CashCounter, Summary } from './Counter';
 import { OutputSheet } from './Output';
 import { ConfirmSheet } from './Sheet';
 import { DenomsLoading } from './Skeleton';
+import { Toast } from './Toast';
 import { Icon, Notice } from './ui';
 
 // 登记备用金 before 上班: the notes in the cash box, by default what the server gives (default_float: the last 下班's
@@ -51,6 +54,82 @@ function FloatCard({ uid, busy, onCancel, onConfirm }: { uid: string; busy: bool
           onClose={() => setConfirming(false)} onConfirm={async () => { await onConfirm(float); setConfirming(false); }} />
       )}
     </>
+  );
+}
+
+// 补拿备用金 (design system CashCount 柜台：补拿备用金): the notes fetched into the box while on duty, by face value with
+// what the box holds now (`initial`: the notes a payout falls short of), then confirmed once more. The fetch's id is
+// made when the sheet opens, so sent again it is the same fetch. A refusal stays in the sheet; once recorded the box is
+// read again (every ['duty'] query) and `onDone` has the amount.
+export function FloatAddSheet({ initial = {}, onClose, onDone }: { initial?: Counts; onClose: () => void; onDone: (total: number) => void }) {
+  const queryClient = useQueryClient();
+  const stale = useStaleRefusal();
+  const box = useQuery({ queryKey: ['duty', 'box'], queryFn: () => dutyCash(), staleTime: 0 });
+  const [id] = useState(newId);
+  const [counts, setCounts] = useState<Counts>(initial);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
+  const faces = box.data?.denominations ?? [];
+  const inBox = addCash(box.data?.expected.counts ?? {}, {}); // a face short counts 0
+  const total = cashTotal(nonEmpty(counts));
+  const refusal = problem && <div className="dc-sheet-body"><Notice tone="danger" title={problem.title}>{problem.text}</Notice></div>;
+
+  async function add() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await addFloat(id, nonEmpty(counts));
+      await queryClient.invalidateQueries({ queryKey: ['duty'] });
+      onDone(total);
+    } catch (err) {
+      stale(err);
+      setProblem(err instanceof AppError ? explain(err.code, { ...err.detail, float: true }) : explain(''));
+      setBusy(false);
+    }
+  }
+
+  if (confirming) {
+    return (
+      <ConfirmSheet key="confirm" title={`补拿 ${formatAmount(total)} HTB 备用金？`} cancel="返回修改" confirm="确认补拿" busy={busy} hold
+        text={`${describeCash(counts)}。登记后储蓄盒应有 ${formatAmount((box.data?.expected.total ?? 0) + total)} HTB，不能修改。`}
+        onConfirm={add} onClose={() => { setConfirming(false); setProblem(null); }}>
+        {refusal}
+      </ConfirmSheet>
+    );
+  }
+  return (
+    <ConfirmSheet key="edit" title="补拿备用金" text="从备用金里再拿零钱放进储蓄盒，按实际张数登记。登记后这次上班的应有随之增加，不能修改。"
+      confirm={total ? '补拿' : '先填张数'} ready={total > 0 && !!box.data} onConfirm={() => setConfirming(true)} onClose={onClose}>
+      <div className="dc-sheet-body dc-stack">
+        {box.isError ? (
+          <Notice tone="danger" title="暂时无法读取储蓄盒的零钱"
+            actions={<button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => box.refetch()}>重试</button>}>
+            请检查网络后重试。
+          </Notice>
+        ) : !box.data ? <DenomsLoading count={4} label="正在读取储蓄盒的零钱" /> : (
+          <>
+            <CashCounter faces={faces} counts={counts} onChange={setCounts} kind=""
+              sum={(f) => <span className="dc-qty-sum">盒里<b>{inBox[f] ?? 0}</b></span>} />
+            <Summary rows={[['储蓄盒现有', `${formatAmount(cashTotal(inBox))} HTB`]]} total={['这次补拿', total]} />
+          </>
+        )}
+      </div>
+    </ConfirmSheet>
+  );
+}
+
+// 打印下班总结 of an ended duty (design system Attendance 打印以前的总结, CashCount 复核): the summary as printed at its
+// 下班, from duty_txns and duty_cash of that duty and its 轧账 row (`count`, read when it is not given); closes once
+// printed or saved.
+export function PastSummarySheet({ duty, teller, count, onClose }: {
+  duty: { id: string; started_at: string; ended_at: string }; teller: string; count?: DutyCount | null; onClose: () => void;
+}) {
+  return (
+    <OutputSheet title="打印下班总结" name={summaryName(teller, duty.ended_at)}
+      text={`${dutySpan(duty.started_at, duty.ended_at)} 这次上班的全部业务、现金表和补拿的备用金。可以重新打印，内容和下班时相同。`}
+      make={async () => pastSummary(duty, teller, count === undefined ? await dutyCountOf(duty.id) : count)}
+      onClose={onClose} onDone={onClose} />
   );
 }
 
@@ -195,6 +274,8 @@ export function DutyCard({ me, whole, count: counting0 = false }: { me: Me; whol
   const [registering, setRegistering] = useState(false);
   const [counting, setCounting] = useState(counting0); // `count`: 去下班 from 上班中退出 opens 点储蓄盒 at once
   const [problem, setProblem] = useState<{ title: string; text: string } | null>(null);
+  const [fetching, setFetching] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
   const d = duty.data;
   const stale = staleDuty(d);
   const staleText = d && `从 ${formatTime(d.started_at)} 开始，已经跨天。先下班，再重新上班。`;
@@ -274,14 +355,19 @@ export function DutyCard({ me, whole, count: counting0 = false }: { me: Me; whol
             <small className="dc-top-sub">{d ? `现在是${SHIFTS[shiftAt(new Date())]}；下班前先点储蓄盒，打印本次的业务总结` : '13:30 之前为中午班，13:30 起为下午班'}</small>
           </span>
           {d ? (
-            <button className="dc-btn dc-btn-secondary" type="button" disabled={!online || counting} onClick={() => setCounting(true)}>
-              <Icon name="logout" />下班
-            </button>
+            <div className="dc-duty-actions">
+              <button className="dc-btn dc-btn-secondary" type="button" disabled={!online || counting} onClick={() => setFetching(true)}>补拿备用金</button>
+              <button className="dc-btn dc-btn-secondary" type="button" disabled={!online || counting} onClick={() => setCounting(true)}>
+                <Icon name="logout" />下班
+              </button>
+            </div>
           ) : !registering && startButton}
         </div>
       )}
       {!whole && float}
       {!whole && count}
+      {fetching && <FloatAddSheet onClose={() => setFetching(false)} onDone={(total) => { setFetching(false); setToast(`已补拿备用金 ${formatAmount(total)} HTB`); }} />}
+      {toast && <Toast text={toast} onDone={() => setToast(null)} />}
     </section>
   );
 }

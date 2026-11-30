@@ -1,9 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { CounterPage, DutyCard, ListLoading, Notice, SalaryAccount, Stats, today, WeekBar, WeekShifts } from '@/components';
+import { CounterPage, DutyCard, DutyRecords, ListLoading, Notice, SalaryAccount, Stats, today, WeekBar, WeekShifts } from '@/components';
 import { usePayroll, useSalaryRates, useShifts, weekOf } from '@/lib/attendance';
-import { useDuties } from '@/lib/duty';
-import { formatAmount, formatTime, shiftDay } from '@/lib/format';
+import { formatAmount, shiftDay } from '@/lib/format';
 import { earned } from '@/lib/salary';
 import { useMe } from '@/lib/session';
 
@@ -19,7 +18,6 @@ export default function Attendance() {
   const rates = useSalaryRates().data ?? undefined;
   const mine = payroll.data?.find((p) => p.user_id === me.profile.id);
   const shifts = useShifts(monday, sunday, me.profile.id);
-  const duties = useDuties(me.profile.id, monday, sunday);
   const rows = shifts.data ?? [];
   const r = rates?.teller;
   return (
@@ -42,21 +40,7 @@ export default function Attendance() {
           <p className="dc-top-sub">工资：中午班每个 {r?.am ?? '—'} HTB，下午班每个 {r?.pm ?? '—'} HTB。</p>
         </div>
         <div className="dc-stack dc-enter" style={{ '--i': 1 } as React.CSSProperties}>
-          <section aria-label="上下班记录">
-            <p className="dc-list-title">上下班记录</p>
-            {duties.data?.length ? (
-              <ul className="dc-list">
-                {duties.data.map((d) => (
-                  <li key={d.id} className="dc-shift-row">
-                    <span className="dc-shift-main">
-                      <b>{formatTime(d.started_at)} 上班</b>
-                      <small className="dc-top-sub">{d.ended_at ? `${formatTime(d.ended_at).split(' ')[1]} 下班 · 总结 ${d.txns} 笔业务` : '上班中'}</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="dc-top-sub">{duties.isPending ? '正在加载…' : '这一周没有上班记录。'}</p>}
-          </section>
+          <DutyRecords uid={me.profile.id} teller={me.profile.display_name} monday={monday} />
           <SalaryAccount userId={me.profile.id} payroll={mine} />
         </div>
       </div>

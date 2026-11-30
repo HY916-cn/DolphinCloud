@@ -35,10 +35,11 @@ assert.equal(cashHref({ tab: undefined, user: '', day: undefined }), '/admin/cas
 assert.equal(cashHref({ tab: 'done', user: 'u1', day: '2026-11-13' }, 'd1'), '/admin/cash/d1?tab=done&user=u1&day=2026-11-13');
 console.log('cash diff ok');
 
-// 配钞 (design system CounterServicePage「配钞」), the same table the server checks against: the amount, the notes in the
+// 配钞 (design system CounterServicePage「配钞」), the server's box_change table (be40 report「配钞规则与用例表」), row by row: the amount, the notes in the
 // box (duty_cash expected; a face short counts 0), the faces → the notes to pay, how much they make, what is short and
 // the notes to fetch for it. The fewest notes that make it exactly; equally few, the larger faces first.
-const { planPayout, payoutShort, addCash } = await import('./cash.ts');
+const { planPayout, addCash } = await import('./cash.ts');
+const { explain } = await import('./errors.ts');
 const F = [1, 2, 5, 10];
 const payouts = [
   // amount  box                                   faces       counts                         paid  short fetch
@@ -86,12 +87,33 @@ for (let i = 0; i < 300; i++) {
   }
 }
 
-assert.deepEqual(payoutShort(37, planPayout(37, { 1: 1, 10: 4 }, F)), {
+// 柜台 (cash_plan): the box, the notes handed over first (兑换), the amount → the notes, or CHANGE_UNAVAILABLE's detail.
+const B = { 1: 20, 2: 10, 5: 4, 10: 0 };
+const plans = [
+  // box               received     amount  counts / detail
+  [B,                  null,        13,     { 5: 2, 2: 1, 1: 1 }],
+  [B,                  null,        70,     { amount: 70, in_box: 60, paid: 60, short: 10, fetch: { 10: 1 } }],
+  [B,                  { 10: 1 },   3,      { 2: 1, 1: 1 }],
+  [{ 5: 1, 2: 3 },     null,        6,      { 2: 3 }],
+  [{ 5: 1 },           null,        3,      { amount: 3, in_box: 5, paid: 0, short: 3, fetch: { 1: 1, 2: 1 } }],
+  [{ 5: 1 },           { 2: 2 },    4,      { 2: 2 }], // only the notes just handed over make it
+  [{ 5: 1 },           { 10: 1 },   4,      { amount: 4, in_box: 15, paid: 0, short: 4, fetch: { 2: 2 } }],
+];
+for (const [box, received, amount, want] of plans) {
+  const { counts, ...rest } = planPayout(amount, addCash(box, received ?? {}), F);
+  if ('short' in want) assert.deepEqual(rest, want, `cash_plan ${amount} from ${JSON.stringify(box)}`);
+  else assert.deepEqual([counts, rest.short], [want, 0], `cash_plan ${amount} from ${JSON.stringify(box)}`);
+}
+
+// The notice over a payout the box cannot make, the preview's and the server's refusal alike.
+assert.deepEqual(explain('CHANGE_UNAVAILABLE', planPayout(37, { 1: 1, 10: 4 }, F)), {
   title: '储蓄盒里的零钱凑不出 37 HTB',
   text: '现有零钱最多付 31 HTB，还差 6 HTB。请再拿 6 HTB 备用金（5 元 × 1 张、1 元 × 1 张）放进储蓄盒，登记后再办理。',
 });
-assert.equal(payoutShort(37, planPayout(37, { 1: 5, 10: 2 }, F)).text,
+assert.equal(explain('CHANGE_UNAVAILABLE', planPayout(37, { 1: 5, 10: 2 }, F)).text,
   '储蓄盒里只有 25 HTB，还差 12 HTB。请再拿 12 HTB 备用金（10 元 × 1 张、2 元 × 1 张）放进储蓄盒，登记后再办理。');
+assert.equal(explain('CHANGE_UNAVAILABLE', { amount: 70, in_box: 60, paid: 60, short: 10, fetch: { 10: 1 } }).text,
+  '储蓄盒里只有 60 HTB，还差 10 HTB。请再拿 10 HTB 备用金（10 元 × 1 张）放进储蓄盒，登记后再办理。');
 assert.deepEqual(addCash({ 1: 2, 10: -1 }, { 10: 2, 5: 1 }), { 1: 2, 10: 2, 5: 1 });
 console.log('payout ok');
 

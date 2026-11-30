@@ -7,8 +7,11 @@ import { A4, jpegPdf, type PdfPage } from './pdf';
 // for its page continues on the next under its header again. Every page carries the document's title and its number.
 type Cell = string | number | null;
 export type Point = { label: string; value: number };
-// One group of the cash table: notes and their amounts per face value, and the amount in all.
-export type CashGroup = { label: string; counts: Counts; amounts: Counts; total: number; strong?: boolean };
+// One group of the cash table: notes and their amounts per face value, and the amount in all; `note` goes small under
+// the row name (备用金 含补拿 2 次).
+export type CashGroup = { label: string; counts: Counts; amounts: Counts; total: number; strong?: boolean; note?: string };
+// A 补拿备用金 line under the cash table: the time, the notes ("5元 × 1、1元 × 1"), the amount and who fetched them.
+export type CashAdd = { time: string; notes: string; total: number; by: string };
 export type Block =
   | { kind: 'page' }
   | { kind: 'heading'; text: string; sub?: string }
@@ -19,8 +22,9 @@ export type Block =
   | { kind: 'bars'; title: string; data: Point[]; unit: string; color?: string }
   | { kind: 'sign'; labels: string[] }
   // The 下班总结 cash table (design system data.md 现金表): two lines per group, then the teller's count (实点; every
-  // cell — without one) and the line under the table with how it checked; never split across pages.
-  | { kind: 'cash'; title: string; faces: number[]; groups: CashGroup[]; counted: CashGroup | null; check: string };
+  // cell — without one), the 补拿备用金 (`adds`, when there were any) and the lines under the table with how it checked
+  // (and, once reviewed, how the review found it); never split across pages.
+  | { kind: 'cash'; title: string; faces: number[]; groups: CashGroup[]; counted: CashGroup | null; adds?: CashAdd[]; check: string[] };
 
 const SCALE = 2;
 const W = A4.width;
@@ -167,7 +171,8 @@ export async function renderDoc(title: string, sub: string, blocks: Block[]): Pr
       rule(y, v('line-strong'));
       y += 14;
     } else if (b.kind === 'cash') {
-      await room(20 + ROW * (1 + (b.groups.length + 1) * 2) + 36);
+      const adds = b.adds ?? [];
+      await room(20 + ROW * (1 + (b.groups.length + 1) * 2) + (adds.length ? 22 + adds.length * 18 : 0) + 14 + b.check.length * 18);
       text(b.title, X, y + 12, 700, 11, v('ink'));
       y += 20;
       // Row name, 张数 / 金额, one column per face, 合计.
@@ -195,14 +200,30 @@ export async function renderDoc(title: string, sub: string, blocks: Block[]): Pr
         text('张数', X + first + 7, y + 15, weight, 9, v('ink-muted'));
         faces.forEach((f, i) => cell(g.counts[f] ?? 0, true, right(i)));
         y += ROW;
+        if (g.note) text(g.note, X + 7, y + 15, 500, 7, v('ink-muted'), 'left', first - 7);
         text('金额', X + first + 7, y + 15, weight, 9, v('ink-muted'));
         faces.forEach((f, i) => cell(g.amounts[f] ?? 0, false, right(i)));
         cell(g.total, false, right(faces.length), ' HTB');
         y += ROW;
       });
       rule(y, v('line-strong'));
-      text(b.check, X, y + 18, 600, 9, v('ink'), 'left', W - 2 * X);
-      y += 32;
+      if (adds.length) {
+        text('补拿备用金', X, y + 18, 700, 9, v('ink'));
+        y += 22;
+        for (const a of adds) {
+          text(a.time, X + 7, y + 13, 500, 9, v('ink'));
+          text(a.notes, X + first + 7, y + 13, 500, 9, v('ink'), 'left', W - 2 * X - first - sum - 120);
+          figures(`${formatAmount(a.total)} HTB`, right(faces.length) - 110, y + 13, 500, 9, v('ink'));
+          text(`经办 ${a.by}`, right(faces.length), y + 13, 500, 9, v('ink-muted'), 'right', 104);
+          y += 18;
+        }
+      }
+      y += 4;
+      for (const line of b.check) {
+        text(line, X, y + 14, 600, 9, v('ink'), 'left', W - 2 * X);
+        y += 18;
+      }
+      y += 10;
     } else if (b.kind === 'sign') {
       await room(56);
       const w = (W - 2 * X) / b.labels.length;

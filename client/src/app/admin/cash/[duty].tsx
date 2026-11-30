@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
-  CashCounter, CashReason, cashRefusal, CashTable, CashTxns, Desk, Icon, KvLoading, Notice, ReviewTag, SkeletonGroup, Summary,
+  CashCounter, CashReason, cashRefusal, CashTable, CashTxns, Desk, Icon, KvLoading, Notice, PastSummarySheet, ReviewTag, SkeletonGroup, Summary,
   TxnListLoading, useCashReviews, useWide, type CashProblem,
 } from '@/components';
 import { cashCell, cashHref, cashTotal, compareCash, diffAmount, isBalanced, type Counts } from '@/lib/cash';
@@ -48,6 +48,7 @@ function Review({ r, canReview, onDone }: { r: CashReview; canReview: boolean; o
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<CashProblem>(null);
+  const [printing, setPrinting] = useState(false);
   const faces = Object.keys(r.expected).map(Number);
   const counted: Counts = Object.fromEntries(faces.map((f) => [f, counts[f] ?? 0]));
   const editing = !r.teller_count || !same;
@@ -78,6 +79,8 @@ function Review({ r, canReview, onDone }: { r: CashReview; canReview: boolean; o
   const rows: [string, ReactNode][] = [
     ['上班', dutySpan(r.started_at, r.ended_at)],
     ['状态', <ReviewTag key="s" r={r} />],
+    ...(cash.data?.float_adds.length
+      ? [['补拿备用金', cash.data.float_adds.map((a) => `${formatTime(a.created_at).split(' ')[1]} 补拿 ${formatAmount(a.total)} HTB`).join('、')] as [string, ReactNode]] : []),
     ['应有', `${formatAmount(r.expected_total)} HTB`],
     ...(r.teller_total !== null ? [['柜员实点', `${formatAmount(r.teller_total)} HTB`] as [string, ReactNode]] : []),
     ...(r.status === 'done' && r.review_count && r.count_total !== null
@@ -99,6 +102,16 @@ function Review({ r, canReview, onDone }: { r: CashReview; canReview: boolean; o
     <section className="dc-card dc-stack" aria-label="这次上班">
       <h2 className="heading">这次上班</h2>
       <Summary rows={rows} />
+      {r.ended_at && (
+        <div>
+          <button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={() => setPrinting(true)}><Icon name="file-text" />打印总结</button>
+        </div>
+      )}
+      {printing && r.ended_at && (
+        <PastSummarySheet duty={{ id: r.duty_id, started_at: r.started_at, ended_at: r.ended_at }} teller={r.name}
+          count={{ expected: r.expected, teller_count: r.teller_count, teller_note: r.teller_note, review_count: r.review_count, review_note: r.review_note, status: r.status }}
+          onClose={() => setPrinting(false)} />
+      )}
     </section>
   );
   const refusal = problem && <Notice tone="danger" title={problem.title}>{problem.text}</Notice>;

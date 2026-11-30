@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { checkLine, countGroup, type Counts } from './cash';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { checkLine, compareCash, countGroup, diffAmount, diffFaces, isBalanced, type Counts } from './cash';
 import { renderDoc, type CashGroup } from './doc';
 import { AppError } from './errors';
 import { formatAmount, formatTime, shanghai } from './format';
@@ -50,16 +50,18 @@ export function useStaleRefusal() {
   };
 }
 
-// The duties that began in a week, newest first.
-export function useDuties(uid: string, from: string, to: string) {
-  return useQuery({
-    queryKey: ['duty', uid, from, to],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('duty').select('id,user_id,started_at,ended_at,txns').eq('user_id', uid)
-        .gte('started_at', `${from}T00:00:00+08:00`).lt('started_at', `${to}T24:00:00+08:00`).order('started_at', { ascending: false });
-      if (error) throw error;
-      return data as Duty[];
-    },
+// 上下班记录 (design system Attendance): the duties begun from `from` to `to`, newest first, 20 a page (duty_history).
+// Each with its transactions, its 补拿备用金, its 轧账 status (null: begun before there was a 备用金) and its shifts.
+export type DutyEntry = {
+  id: string; user_id: string; name: string; started_at: string; ended_at: string | null; txns: number; status: 'open' | 'pending' | 'done' | 'forced' | null;
+  float_adds: number; shifts: { day: string; shift: 'am' | 'pm' }[];
+};
+export function useDutyHistory(uid: string, from: string, to: string) {
+  return useInfiniteQuery({
+    queryKey: ['duty', 'history', uid, from, to],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => call<DutyEntry[]>('duty_history', { p_from: from, p_to: to, p_before: pageParam, p_limit: 20 }),
+    getNextPageParam: (last) => (last.length === 20 ? last[19].id : undefined),
   });
 }
 
@@ -71,10 +73,10 @@ type Row = {
   status: 'normal' | 'reversed'; created_at: string; student_no: string; name: string | null;
 };
 
-// Every transaction the teller made since 上班, by time: read by the server (duty_txns), as end_duty counts them, since
-// a teller reads only today's 流水 and a duty may run past midnight.
-async function dutyTxns() {
-  const { data, error } = await supabase.rpc('duty_txns');
+// Every transaction the teller made since 上班 (or in the duty `id`), by time: read by the server (duty_txns), as
+// end_duty counts them, since a teller reads only today's 流水 and a duty may run past midnight.
+async function dutyTxns(id?: string) {
+  const { data, error } = await supabase.rpc('duty_txns', id ? { p_duty_id: id } : {});
   if (error) throw error;
   return data as Row[];
 }
@@ -86,10 +88,15 @@ export type CashTxn = {
   txn_no: string; created_at: string; type: keyof typeof KINDS; student_no: string; name: string | null; amount: number;
   payment: 'account' | 'cash' | null; status: 'normal' | 'reversed'; income: Counts | null; payout: Counts | null;
 };
+// 补拿备用金 (add_float): the notes fetched into the box during the duty, already in its float.
+export type FloatAdd = { id: string; created_at: string; notes: Counts; total: number; operator_id: string; operator_name: string };
 export type DutyCash = {
-  denominations: number[]; float: CashPart; income: CashPart; payout: CashPart; expected: CashPart; cash_txns: CashTxn[];
+  denominations: number[]; float: CashPart; income: CashPart; payout: CashPart; expected: CashPart; cash_txns: CashTxn[]; float_adds: FloatAdd[];
 };
 export const dutyCash = (id?: string) => call<DutyCash>('duty_cash', id ? { p_duty_id: id } : {});
+
+// 补拿备用金 to the open duty: `id` made when the sheet opens, so a repeat returns the same fetch.
+export const addFloat = (id: string, notes: Counts) => call<DutyCash & { float_add: FloatAdd }>('add_float', { p_id: id, p_float: notes });
 
 // 轧账 of one duty (PHASE-2.md §7, cash_reviews): what the box should hold, what the teller and the accountant counted,
 // and the difference by the accountant's count when there is one; null counts before any.
@@ -108,17 +115,18 @@ export async function dutyCount() {
   return (await dutyTxns()).length;
 }
 
-// 下班总结: every transaction the teller made since 上班, by time, with the totals, the cash table with the teller's
-// count and how it checked (`mine`; null without one, 强制下班) and lines to sign. Answers the pages and how many
-// transactions they list (end_duty checks the number).
-export async function dutySummary(duty: Duty, teller: string, mine: { counts: Counts; diff: Counts; note: string } | null) {
-  const [rows, cash] = await Promise.all([dutyTxns(), dutyCash()]);
+// 下班总结 (design system data.md): every transaction of the duty by time, with the totals, the cash table with the
+// teller's count and how it checked (`mine`; null without one, 强制下班), the 补拿备用金, how the review found the box
+// (`review`, once reviewed) and lines to sign.
+function summaryPages(teller: string, start: string, end: string, rows: Row[], cash: DutyCash,
+  mine: { counts: Counts; diff: Counts; note: string } | null, review?: string) {
   const live = rows.filter((r) => r.status === 'normal');
   const sum = (type: string) => live.filter((r) => r.type === type).reduce((s, r) => s + r.amount, 0);
   const count = (type: string) => rows.filter((r) => r.type === type).length;
-  const now = new Date().toISOString();
-  const pages = await renderDoc('柜员下班总结', `${teller} · 打印于 ${formatTime(now, new Date(0))}`, [
-    { kind: 'heading', text: `${teller} · ${formatTime(duty.started_at, new Date(0))} 上班 至 ${formatTime(now, new Date(0))} 下班` },
+  const adds = cash.float_adds ?? [];
+  const notes = (c: Counts) => Object.entries(c).filter(([, n]) => n > 0).sort(([a], [b]) => Number(b) - Number(a)).map(([f, n]) => `${f}元 × ${n}`).join('、');
+  return renderDoc('柜员下班总结', `${teller} · 打印于 ${formatTime(new Date().toISOString(), new Date(0))}`, [
+    { kind: 'heading', text: `${teller} · ${formatTime(start, new Date(0))} 上班 至 ${formatTime(end, new Date(0))} 下班` },
     { kind: 'stats', items: [
       ['业务笔数', `${rows.length} 笔`], ['存款', `${formatAmount(sum('deposit'))} HTB · ${count('deposit')} 笔`],
       ['取款', `${formatAmount(sum('withdraw'))} HTB · ${count('withdraw')} 笔`], ['兑换', `${formatAmount(sum('purchase'))} HTB · ${count('purchase')} 笔`],
@@ -128,12 +136,53 @@ export async function dutySummary(duty: Duty, teller: string, mine: { counts: Co
         r.student_no, KINDS[r.type].title + (['purchase', 'loan', 'repay'].includes(r.type) ? (r.payment === 'cash' ? '（现金）' : '（账户）') : ''), r.amount,
         r.status === 'reversed' ? '已冲正' : '正常']) },
     { kind: 'cash', title: '本次上班现金（不含已冲正的业务）', faces: cash.denominations,
-      counted: mine && countGroup('实点', mine.counts), check: checkLine(mine?.diff ?? null, mine?.note), groups: [
-      { label: '备用金', ...cash.float }, { label: '收入', ...cash.income }, { label: '付出', ...cash.payout },
-      { label: '应有', ...cash.expected, strong: true },
-    ] },
+      counted: mine && countGroup('实点', mine.counts), check: [checkLine(mine?.diff ?? null, mine?.note), ...(review ? [review] : [])],
+      adds: adds.map((a) => ({ time: formatTime(a.created_at).split(' ')[1], notes: notes(a.notes), total: a.total, by: a.operator_name })),
+      groups: [
+        { label: '备用金', ...cash.float, ...(adds.length ? { note: `含补拿 ${adds.length} 次` } : {}) }, { label: '收入', ...cash.income },
+        { label: '付出', ...cash.payout }, { label: '应有', ...cash.expected, strong: true },
+      ] },
     { kind: 'text', text: '核对无误后签字，交银行管理员留存。' },
     { kind: 'sign', labels: ['柜员签字', '复核人签字', '日期'] },
   ]);
-  return { pages, count: rows.length };
 }
+
+// 下班总结 at 下班: the open duty so far, with the teller's count. Answers the pages and how many transactions they
+// list (end_duty checks the number).
+export async function dutySummary(duty: Duty, teller: string, mine: { counts: Counts; diff: Counts; note: string } | null) {
+  const [rows, cash] = await Promise.all([dutyTxns(), dutyCash()]);
+  return { pages: await summaryPages(teller, duty.started_at, new Date().toISOString(), rows, cash, mine), count: rows.length };
+}
+
+// The 轧账 row of an ended duty as the summary needs it: what the box should have held at 下班, the teller's count and
+// reason, and the reviewer's.
+export type DutyCount = {
+  expected: Counts | null; teller_count: Counts | null; teller_note: string | null; review_count: Counts | null; review_note: string | null;
+  status: CashStatus;
+};
+export async function dutyCountOf(id: string) {
+  const { data, error } = await supabase.from('cash_counts').select('expected,teller_count,teller_note,review_count,review_note,status')
+    .eq('duty_id', id).maybeSingle();
+  if (error) throw error;
+  return data as DutyCount | null;
+}
+
+// "复核：平账。" or "复核：少 2 HTB（5 元少 1 张）。原因：……", by the count that stood at the review.
+export function reviewLine(expected: Counts, count: Counts, note?: string | null) {
+  const diff = compareCash(expected, count);
+  return `复核：${isBalanced(diff) ? '平账' : `${diffAmount(diff)}（${diffFaces(diff)}）`}。${note?.trim() ? `原因：${note.trim()}。` : ''}`;
+}
+
+// 下班总结 of an ended duty, printed again (design system Attendance 打印以前的总结): as at its 下班, the teller's count
+// as entered then, and once reviewed the review's finding under the table.
+export async function pastSummary(duty: { id: string; started_at: string; ended_at: string }, teller: string, c: DutyCount | null) {
+  const [rows, cash] = await Promise.all([dutyTxns(duty.id), dutyCash(duty.id)]);
+  const expected = c?.expected ?? cash.expected.counts;
+  const mine = c?.teller_count ? { counts: c.teller_count, diff: compareCash(expected, c.teller_count), note: c.teller_note ?? '' } : null;
+  const count = c?.review_count ?? c?.teller_count;
+  const review = c?.status === 'done' && count ? reviewLine(expected, count, c.review_note) : undefined;
+  return summaryPages(teller, duty.started_at, duty.ended_at, rows, cash, mine, review);
+}
+
+// The file a duty's summary prints to: 下班总结-王小林-11月29日 12:30.pdf, by when it ended.
+export const summaryName = (teller: string, end: string) => `下班总结-${teller}-${formatTime(end)}.pdf`;
