@@ -22,27 +22,29 @@
 
 | 段落 | 音乐 |
 | --- | --- |
-| 序曲、开场秀 | 一首轻快的曲子贯穿：节拍一响就开始，越来越满，到操场时突然停下 |
+| 序曲 | 纯器乐、节拍清楚、有流动感，配黑场里的光和海浪 |
+| 开场秀 | 主曲从第一个鼓点硬切进来，越来越满；在第二段副歌爆发前的最后一拍、小雨跑到操场停下的那一帧，直接静音（不淡出），留半拍环境声，接 “Good morning” |
 | 讲话 | 同一风格的轻铺底，讲话时压低 |
 | One more thing | 礼堂里先安静；K 线镜头换成有推进感的节拍，到“理财”时最响 |
 | 结尾 | 开场的曲子再响起来，或换一首同样轻快的 |
 
-可以直接用苹果发布会用过的曲子，都是通用的流行或电子乐。候选：
+候选：
 
-| 用在 | 曲目 | 苹果在哪里用过 | 试听 |
+| 用在 | 曲目 | 说明 | 试听 |
 | --- | --- | --- | --- |
-| 序曲、开场秀 | Louis The Child、Foster the People《Every Color》 | 2021年4月 Spring Loaded 发布会 | [B 站](https://search.bilibili.com/all?keyword=Louis%20The%20Child%20Every%20Color)、[YouTube](https://www.youtube.com/results?search_query=Louis+The+Child+Every+Color) |
-| 序曲、开场秀（备选） | Lorne Balfe《Mission: Accomplished》 | 2018年9月发布会开场片 | [B 站](https://search.bilibili.com/all?keyword=Lorne%20Balfe%20Mission%20Accomplished)、[YouTube](https://www.youtube.com/results?search_query=Lorne+Balfe+Mission+Accomplished) |
-| 段间交接 | Genesis Owusu《On the Move!》 | 2021年10月 Unleashed，主讲人交给下一位讲者那段 | [B 站](https://search.bilibili.com/all?keyword=Genesis%20Owusu%20On%20the%20Move)、[YouTube](https://www.youtube.com/results?search_query=Genesis+Owusu+On+the+Move) |
-| K 线镜头 | The Chemical Brothers《The Darkness That You Fear》 | 2021年4月 Spring Loaded 开场，航拍 Apple Park | [B 站](https://search.bilibili.com/all?keyword=Chemical%20Brothers%20The%20Darkness%20That%20You%20Fear)、[YouTube](https://www.youtube.com/results?search_query=Chemical+Brothers+The+Darkness+That+You+Fear) |
-| K 线镜头（备选） | Rezz、Deathpact《Chemical Bond》 | 2021年10月 Unleashed，介绍新 MacBook Pro | [B 站](https://search.bilibili.com/all?keyword=Rezz%20Deathpact%20Chemical%20Bond)、[YouTube](https://www.youtube.com/results?search_query=Rezz+Deathpact+Chemical+Bond) |
-| 结尾 | Tones and I《Fly Away》 | 2020年11月 One More Thing 发布会的开场和结尾 | [B 站](https://search.bilibili.com/all?keyword=Tones%20and%20I%20Fly%20Away)、[YouTube](https://www.youtube.com/results?search_query=Tones+and+I+Fly+Away) |
+| 序曲 | Tycho《Awake》前 35 秒 | 纯器乐，节拍清楚、有流动感 | [B 站](https://search.bilibili.com/all?keyword=Tycho%20Awake)、[YouTube](https://www.youtube.com/results?search_query=Tycho+Awake) |
+| 开场秀 | Louis The Child、Foster the People《Every Color》 | 约 120 BPM，轻快明亮；苹果 2021年4月 Spring Loaded 用过 | [B 站](https://search.bilibili.com/all?keyword=Louis%20The%20Child%20Every%20Color)、[YouTube](https://www.youtube.com/results?search_query=Louis+The+Child+Every+Color) |
+| 开场秀（备选） | Jungle《Keep Moving》 | 约 115 BPM，复古放克，律动强，适合走路、奔跑的卡点 | [B 站](https://search.bilibili.com/all?keyword=Jungle%20Keep%20Moving)、[YouTube](https://www.youtube.com/results?search_query=Jungle+Keep+Moving) |
+| 段间交接 | Genesis Owusu《On the Move!》 | 苹果 2021年10月 Unleashed 交接讲者时用过 | [B 站](https://search.bilibili.com/all?keyword=Genesis%20Owusu%20On%20the%20Move)、[YouTube](https://www.youtube.com/results?search_query=Genesis+Owusu+On+the+Move) |
+| K 线镜头 | The Chemical Brothers《The Darkness That You Fear》 | 苹果 2021年4月 Spring Loaded 开场用过 | [B 站](https://search.bilibili.com/all?keyword=Chemical%20Brothers%20The%20Darkness%20That%20You%20Fear)、[YouTube](https://www.youtube.com/results?search_query=Chemical+Brothers+The+Darkness+That+You+Fear) |
+| K 线镜头（备选） | Rezz、Deathpact《Chemical Bond》 | 苹果 2021年10月 Unleashed 用过 | [B 站](https://search.bilibili.com/all?keyword=Rezz%20Deathpact%20Chemical%20Bond)、[YouTube](https://www.youtube.com/results?search_query=Rezz+Deathpact+Chemical+Bond) |
+| 结尾 | Tones and I《Fly Away》 | 苹果 2020年11月 One More Thing 发布会用过 | [B 站](https://search.bilibili.com/all?keyword=Tones%20and%20I%20Fly%20Away)、[YouTube](https://www.youtube.com/results?search_query=Tones+and+I+Fly+Away) |
 
 ---
 
 ## 一 · 序曲（0:00–0:35）
 
-黑场，节拍响起 → 一道海豚蓝的光随节拍变成三层海浪 → 海浪涨满画面变白 → 大字：**每一笔，都算数。**
+黑场，节拍响起 → 一道海豚蓝的光随节拍变成三层海浪 → 海浪涨满画面变白 → 大字：**每一笔，都算数。** → 一记干脆的低频重拍（或 0.3～0.5 秒静音）切断序曲，主曲的鼓点硬切进来，接开场秀第一个镜头。
 
 ## 二 · 开场秀（0:35–3:00）
 
