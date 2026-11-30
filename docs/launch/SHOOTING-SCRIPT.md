@@ -30,9 +30,8 @@
 
 | 用在 | 曲目 | 苹果在哪里用过 | 试听 |
 | --- | --- | --- | --- |
-| 序曲、开场秀 | Odesza《Loyal》 | 2018年9月发布会的“108 秒回顾” | [B 站](https://search.bilibili.com/all?keyword=Odesza%20Loyal)、[YouTube](https://www.youtube.com/results?search_query=Odesza+Loyal) |
+| 序曲、开场秀 | Louis The Child、Foster the People《Every Color》 | 2021年4月 Spring Loaded 发布会 | [B 站](https://search.bilibili.com/all?keyword=Louis%20The%20Child%20Every%20Color)、[YouTube](https://www.youtube.com/results?search_query=Louis+The+Child+Every+Color) |
 | 序曲、开场秀（备选） | Lorne Balfe《Mission: Accomplished》 | 2018年9月发布会开场片 | [B 站](https://search.bilibili.com/all?keyword=Lorne%20Balfe%20Mission%20Accomplished)、[YouTube](https://www.youtube.com/results?search_query=Lorne+Balfe+Mission+Accomplished) |
-| 序曲、开场秀（备选） | Louis The Child、Foster the People《Every Color》 | 2021年4月 Spring Loaded 发布会 | [B 站](https://search.bilibili.com/all?keyword=Louis%20The%20Child%20Every%20Color)、[YouTube](https://www.youtube.com/results?search_query=Louis+The+Child+Every+Color) |
 | 段间交接 | Genesis Owusu《On the Move!》 | 2021年10月 Unleashed，主讲人交给下一位讲者那段 | [B 站](https://search.bilibili.com/all?keyword=Genesis%20Owusu%20On%20the%20Move)、[YouTube](https://www.youtube.com/results?search_query=Genesis+Owusu+On+the+Move) |
 | K 线镜头 | The Chemical Brothers《The Darkness That You Fear》 | 2021年4月 Spring Loaded 开场，航拍 Apple Park | [B 站](https://search.bilibili.com/all?keyword=Chemical%20Brothers%20The%20Darkness%20That%20You%20Fear)、[YouTube](https://www.youtube.com/results?search_query=Chemical+Brothers+The+Darkness+That+You+Fear) |
 | K 线镜头（备选） | Rezz、Deathpact《Chemical Bond》 | 2021年10月 Unleashed，介绍新 MacBook Pro | [B 站](https://search.bilibili.com/all?keyword=Rezz%20Deathpact%20Chemical%20Bond)、[YouTube](https://www.youtube.com/results?search_query=Rezz+Deathpact+Chemical+Bond) |
