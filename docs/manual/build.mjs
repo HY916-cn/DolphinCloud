@@ -1,4 +1,4 @@
-// Builds the two manuals in docs/manual: family.html → 海豚云学生与家长手册.pdf, staff.html → 海豚云工作人员手册.pdf.
+// Builds the two manuals in docs/manual: family.html → 海豚云学生与家长手册.pdf, teller.html → 海豚云柜员手册.pdf.
 // Screens come from the design system's page previews; icons from design-system/project/assets/Icons.
 // Run: node docs/manual/build.mjs   (needs `npm --prefix client install` and Playwright's Chromium)
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
@@ -12,20 +12,28 @@ const theme = `${root}client/src/theme`;
 
 // name → clip in preview CSS px (omit for the whole card)
 const shots = {
-  Cover: null,
   LoginPage: { x: 0, y: 0, width: 1440, height: 620 },
   StudentHomePage: { x: 0, y: 0, width: 1440, height: 620 },
   TxnHistoryPage: { x: 0, y: 0, width: 1440, height: 620 },
   RankingPage: { x: 0, y: 0, width: 1440, height: 620 },
+  SettingsPage: { x: 0, y: 0, width: 1440, height: 620 },
+  StudentInterestPage: { x: 0, y: 0, width: 1440, height: 620 },
   StudentBookPage: null,
+  StudentCredit: { file: 'StudentCreditPage', x: 470, y: 30, width: 960, height: 1010 },
+  LoanMine: { file: 'Loan', x: 450, y: 40, width: 380, height: 1100 },
+  TermMine: { file: 'TermDeposit', x: 440, y: 30, width: 390, height: 720 },
+  WealthMine: { file: 'Invest', x: 850, y: 1890, width: 390, height: 1010 },
   CounterServicePage: { x: 0, y: 0, width: 1440, height: 620 },
-  CreditGauge: { x: 0, y: 0, width: 960, height: 440 },
-  Loan: { x: 0, y: 0, width: 830, height: 1100 },
+  Payout: { file: 'QtyStepper', x: 20, y: 745, width: 450, height: 292 },
+  DutyStart: { file: 'Attendance', x: 20, y: 680, width: 650, height: 965 },
+  FloatAdd: { file: 'Attendance', x: 20, y: 3045, width: 400, height: 805 },
+  DutyHistory: { file: 'Attendance', x: 20, y: 2600, width: 530, height: 410 },
+  TermCounter: { file: 'TermDeposit', x: 0, y: 0, width: 420, height: 1820 },
+  Invest: { x: 40, y: 20, width: 1000, height: 755 },
+  LoanNew: { file: 'Loan', x: 0, y: 0, width: 420, height: 2360 },
+  LoanRepay: { file: 'Loan', x: 60, y: 2390, width: 960, height: 1225 },
   CashCount: { x: 0, y: 0, width: 1240, height: 1380 },
-  CashReview: { file: 'CashCount', x: 120, y: 1930, width: 1020, height: 780 },
-  RateBoard: { x: 0, y: 0, width: 1950, height: 1110 },
-  BigClock: { x: 0, y: 0, width: 1960, height: 1110 },
-  FileTransfer: { x: 0, y: 0, width: 2060, height: 900 },
+  PrintSummary: { file: 'OutputSheet', x: 20, y: 300, width: 400, height: 500 },
 };
 
 const browser = await chromium.launch();
@@ -34,7 +42,8 @@ for (const [name, spec] of Object.entries(shots)) {
   const file = `${ds}/components/${spec?.file ?? name}/preview.html`;
   const first = readFileSync(file, 'utf8').split('\n')[0];
   const width = +(first.match(/width=(\d+)/)?.[1] ?? 960);
-  const height = +(first.match(/height=(\d+)/)?.[1] ?? 600);
+  // a clip may reach below the card's declared height; grow the viewport to cover it
+  const height = Math.max(+(first.match(/height=(\d+)/)?.[1] ?? 600), spec ? spec.y + spec.height : 0);
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
   await page.goto(`file://${file}`);
   for (const css of [`${root}client/node_modules/@fontsource-variable/nunito-sans/index.css`,
@@ -56,7 +65,7 @@ for (const f of readdirSync(`${ds}/assets/Icons`).filter((f) => f.endsWith('.svg
     .replace(/stroke="#[0-9a-f]+"/gi, 'stroke="currentColor"')
     .replace('<svg ', '<svg class="dc-icon" aria-hidden="true" ');
 
-const books = { 'family.html': '海豚云学生与家长手册.pdf', 'staff.html': '海豚云工作人员手册.pdf' };
+const books = { 'family.html': '海豚云学生与家长手册.pdf', 'teller.html': '海豚云柜员手册.pdf' };
 let failed = false;
 for (const [html, pdf] of Object.entries(books)) {
   const page = await browser.newPage();

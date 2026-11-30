@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>海豚云柜员手册</title>
+<link rel="stylesheet" href="../../client/node_modules/@fontsource-variable/nunito-sans/index.css">
+<link rel="stylesheet" href="../../client/node_modules/@fontsource-variable/noto-sans-sc/index.css">
+<link rel="stylesheet" href="../../client/src/theme/tokens.css">
+<link rel="stylesheet" href="../../client/src/theme/bundle.css">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<!-- 封面 -->
+<section class="page cover">
+  <div class="words">
+    <div class="brand"><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" alt="">明德实验学校 · 海豚银行</div>
+    <h1>海豚云</h1>
+    <p class="sub">柜员手册</p>
+    <p class="meta">从上班到下班，每一项柜台业务的操作步骤<br>2026年11月</p>
+    <div class="who">
+      <span class="dc-tag"><i data-icon="teller"></i>柜员</span>
+    </div>
+  </div>
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 794 520" preserveAspectRatio="xMidYMax slice">
+      <rect x="150" y="70" width="230" height="270" rx="28" fill="#1f5ff5"/>
+      <rect x="420" y="150" width="200" height="230" rx="28" fill="#2abfd4"/>
+      <rect x="640" y="60" width="200" height="320" rx="28" fill="#a9bdf0"/>
+      <circle cx="520" cy="90" r="50" fill="#ffc233"/>
+      <path d="M0 360 C 130 330 260 330 397 360 S 660 390 794 356 V520 H0Z" fill="#c9d6f8"/>
+      <path d="M0 410 C 120 386 250 392 380 414 S 640 438 794 408 V520 H0Z" fill="#a9bdf0"/>
+      <path d="M0 458 C 140 440 270 444 400 462 S 660 480 794 456 V520 H0Z" fill="#1f5ff5"/>
+    </svg>
+  </div>
+</section>
+
+<!-- 目录 -->
+<section class="page">
+  <div class="body">
+    <h2 class="title">目录</h2>
+    <nav class="toc compact">
+      <a data-ref="t-role"><span class="n"></span><span class="t">柜员的岗位<small>职责、六条规矩、一次上班的全过程</small></span><span class="p"></span></a>
+      <a data-ref="t-login"><span class="n"></span><span class="t">账号与页面<small>登录、切换账号、四个页面</small></span><span class="p"></span></a>
+      <a data-ref="t-start"><span class="n"></span><span class="t">上班<small>登记备用金、班次、补拿备用金</small></span><span class="p"></span></a>
+      <a data-ref="t-find"><span class="n"></span><span class="t">找学生与办理单<small>搜索、核对本人、学生卡片、结束办理</small></span><span class="p"></span></a>
+      <a data-ref="t-cash"><span class="n"></span><span class="t">存款、取款与兑换<small>按面额录入、配钞、限额、找零</small></span><span class="p"></span></a>
+      <a data-ref="t-term"><span class="n"></span><span class="t">定期与理财<small>开定期、提前支取、买入、杠杆、卖出</small></span><span class="p"></span></a>
+      <a data-ref="t-loan"><span class="n"></span><span class="t">贷款与还款<small>放款、还款计划、还款、逾期</small></span><span class="p"></span></a>
+      <a data-ref="t-fix"><span class="n"></span><span class="t">查询、冲正与离线登记<small>办错了怎么办、断网了怎么办</small></span><span class="p"></span></a>
+      <a data-ref="t-end"><span class="n"></span><span class="t">下班与复核<small>点储蓄盒、核对、打印总结、复核</small></span><span class="p"></span></a>
+      <a data-ref="t-att"><span class="n"></span><span class="t">考勤与工资<small>班次、工资账户、上下班记录</small></span><span class="p"></span></a>
+      <a data-ref="t-msg"><span class="n"></span><span class="t">常见提示与处理<small>系统提示的意思和下一步</small></span><span class="p"></span></a>
+      <a data-ref="t-card"><span class="n"></span><span class="t">柜台速查卡<small>每班检查清单、对学生说的话</small></span><span class="p"></span></a>
+    </nav>
+    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">怎样读这本手册</p><p class="dc-notice-text">第一次当班前，按顺序读完第 1～5 章和第 9 章，跟着老柜员办几笔存取款。定期、理财、贷款在第 6、7 章，办之前再读一遍。截图里的姓名和金额都是示例；限额、利率以系统显示为准。</p></div></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 1 章 岗位 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-role">
+      <span class="no"></span>
+      <h1>柜员的岗位</h1>
+      <p>柜员是同学们见到的海豚银行。你负责在柜台为同学办理存款、取款、兑换、定期、理财、贷款与还款，管好自己的储蓄盒，下班时让现金和账一一对上。</p>
+      <span class="ib lg"><i data-icon="teller"></i></span>
+      <div class="waves"></div>
+    </header>
+    <h2 class="heading"><span class="ib"><i data-icon="check"></i></span>六条规矩</h2>
+    <div class="tips">
+      <div><span class="ib"><i data-icon="clock"></i></span><div><h3>先上班，再办理</h3><p>点「上班」并登记备用金后才能办理业务。上一次没下班的，先下班再重新上班。</p></div></div>
+      <div><span class="ib"><i data-icon="person"></i></span><div><h3>先核对本人，再办理</h3><p>找到学生后，当面核对姓名、班级和学号，确认是本人才开始。不替别人代办。</p></div></div>
+      <div><span class="ib"><i data-icon="check"></i></span><div><h3>每笔都念一遍</h3><p>每笔业务点主按钮后会弹出确认。把弹层里的金额、内容念给同学听，同学认可再确认。</p></div></div>
+      <div><span class="ib"><i data-icon="teller"></i></span><div><h3>钱和屏幕一致</h3><p>收钱按实际张数录入；付钱按屏幕上的配钞拿，当面点清。储蓄盒只放这次上班的钱。</p></div></div>
+      <div><span class="ib"><i data-icon="lock"></i></span><div><h3>不为自己办理</h3><p>不能为本人或本人的工资账户办理任何业务，系统会拦下；请其他柜员办理。</p></div></div>
+      <div><span class="ib"><i data-icon="retry"></i></span><div><h3>办错当场冲正</h3><p>不涂改、不补差。本人当天办理的业务，在上班时冲正并写明原因；其他情况交给银行管理员。</p></div></div>
+    </div>
+    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">对同学说话</p><p class="dc-notice-text">用规范的业务名称：存款、取款、兑换、定期、理财、贷款、还款。说清数字和下一步，例如「余额 85 HTB，还差 15 HTB，可以少取一点」。</p></div></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="calendar"></i></span>一次上班的全过程</h2>
+    <div class="flow">
+      <div><h3>1 上班</h3><p>清点储蓄盒，登记备用金。</p></div><i>›</i>
+      <div><h3>2 找学生</h3><p>搜姓名、拼音、班级或学号，核对本人。</p></div><i>›</i>
+      <div><h3>3 办理</h3><p>一位学生连续办几笔，核对办理单后结束办理。</p></div><i>›</i>
+      <div><h3>4 下班</h3><p>点储蓄盒，核对，打印总结签字。</p></div><i>›</i>
+      <div><h3>5 复核</h3><p>储蓄盒交财务，财务再点一遍。</p></div>
+    </div>
+    <h2 class="heading"><span class="ib"><i data-icon="apps"></i></span>柜台能办的业务</h2>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>业务</th><th>钱怎么走</th><th>要点</th></tr></thead>
+      <tbody>
+        <tr><td>存款</td><td>收现金 → 活期增加</td><td>按面额录入张数，系统算总额</td></tr>
+        <tr><td>取款</td><td>活期减少 → 付现金</td><td>有单笔和单日上限，按配钞付钱</td></tr>
+        <tr><td>兑换</td><td>活期或现金 → 文创</td><td>现金支付时找零按配钞</td></tr>
+        <tr><td>定期</td><td>活期 ⇄ 定期</td><td>不动现金；有未还清贷款不能开</td></tr>
+        <tr><td>理财</td><td>活期 ⇄ 理财</td><td>不动现金；买入第二天起才能卖</td></tr>
+        <tr><td>贷款</td><td>放款到活期或付现金；还款从活期或收现金</td><td>额度和利率由信用分决定</td></tr>
+        <tr><td>查询</td><td>不动钱</td><td>查这位学生的交易记录和各项合计</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="balance"></i></span>为什么要这样做</h2>
+    <ul class="dots">
+      <li><b>余额只由流水推出</b>：任何人都不能直接改余额。每笔业务生成一条流水，记着交易号、经办人和时间。</li>
+      <li><b>流水只增不删</b>：办错的业务用冲正生成一笔反向流水抵消，原记录保留并标「已冲正」。</li>
+      <li><b>一个柜员一个储蓄盒</b>：系统按你这次上班收、付的每一笔现金算出储蓄盒每种面额应有几张，下班时你点一遍，财务再点一遍。</li>
+      <li><b>重复提交只记一次</b>：网络慢时不要反复点按钮。同一笔业务重复提交，系统只记一次账。</li>
+    </ul>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 2 章 账号与页面 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-login">
+      <span class="no"></span>
+      <h1>账号与页面</h1>
+      <p>柜员账号是工作账号，和你的学生账号分开。两个账号可以保存在同一台设备上，一键切换。</p>
+      <span class="ib lg"><i data-icon="person"></i></span>
+      <div class="waves"></div>
+    </header>
+    <ol class="steps">
+      <li><b>拿到账号通知单</b><span class="dc-text">银行管理员创建账号后打印通知单，上面有账号和初始密码。</span></li>
+      <li><b>登录</b><span class="dc-text">登录页身份选「工作人员」，输入账号和初始密码，点「登录」。</span></li>
+      <li><b>设置新密码</b><span class="dc-text">第一次登录后设置新密码：至少 8 位，字母和数字混合，不能和初始密码相同。忘记密码请银行管理员重置。</span></li>
+      <li><b>保存登录</b><span class="dc-text">柜台的设备只给柜员用时，可以勾选「在此设备保存登录」；公用电脑不要勾选。</span></li>
+    </ol>
+    <h2 class="heading"><span class="ib"><i data-icon="me"></i></span>切换账号</h2>
+    <p class="dc-text">在「我的」→「切换账号」里点名字就能切换到同一台设备上保存的其他账号，例如你的学生账号；点「登录其他账号」添加新的。还在上班时点「退出账号」或「切换账号」，系统会提醒这次上班还没下班：可以先去下班，也可以仍要退出，这次上班不会结束，回来后接着办理。</p>
+    <h2 class="heading"><span class="ib"><i data-icon="apps"></i></span>四个页面</h2>
+    <div class="tbl"><table class="dc-table">
+      <tbody>
+        <tr><td>办理</td><td>找学生、办理业务、看办理单。没上班时这里只有「上班」卡片。</td></tr>
+        <tr><td>今日业务</td><td>今天你办理的全部业务和今日合计；按姓名、学号或交易号查找，在这里冲正。</td></tr>
+        <tr><td>考勤</td><td>上班、下班、补拿备用金；本周班次和工资；上下班记录与重印下班总结；工资账户。</td></tr>
+        <tr><td>我的</td><td>账号信息、切换账号、退出账号。</td></tr>
+      </tbody>
+    </table></div>
+    <p class="dc-caption">手机上导航在底部，平板和电脑上在左侧。手机上页面的主按钮固定在屏幕底部的操作栏里。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 3 章 上班 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-start">
+      <span class="no"></span>
+      <h1>上班</h1>
+      <p>上班就是告诉系统：从现在起，我在柜台办理业务，储蓄盒里有这些零钱。上下班都需要联网。</p>
+      <span class="ib lg"><i data-icon="clock"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="side wide">
+      <figure class="tall h660"><img data-shot="DutyStart" alt="上班与登记备用金"><figcaption>上班卡片、跨天未下班的提醒和「登记备用金」。</figcaption></figure>
+      <div>
+        <ol class="steps">
+          <li><b>拿到储蓄盒</b><span class="dc-text">按面额数一遍盒里的零钱。</span></li>
+          <li><b>点「上班」</b><span class="dc-text">在「办理」或「考勤」页。弹出「登记备用金」。</span></li>
+          <li><b>录入张数</b><span class="dc-text">默认是上次下班时点出的张数，复核改过的按复核的数。每种面额按实际张数用 − / + 修改或直接输入，没有就填 0，看一眼「备用金合计」。</span></li>
+          <li><b>点「确认上班」</b><span class="dc-text">卡片变成「已上班 · 11月16日 07:45 起」，可以开始办理。</span></li>
+        </ol>
+        <div class="dc-notice"><i data-icon="warning"></i><div><p class="dc-notice-title">上次上班还没下班</p><p class="dc-notice-text">如果卡片写「从 11月9日 07:45 开始，已经跨天」，说明上次忘了下班。点「下班」完成那一次的点钞和总结，再重新上班。跨天的上班不能办理业务。</p></div></div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="calendar"></i></span>班次</h2>
+    <p class="dc-text">参与考勤的柜员，上班时系统自动记下所在班次：13:30 之前为<b>中午班</b>，13:30 起为<b>下午班</b>。一个班次里上下班几次都只算一次，记下后待银行管理员审查，通过后计入工资（第 10 章）。还没参与考勤的柜员照常上下班，只是班次不计工资。</p>
+    <div class="side">
+      <figure class="tall h560"><img data-shot="FloatAdd" alt="补拿备用金"><figcaption>补拿备用金：张数按建议填好。</figcaption></figure>
+      <div>
+        <h2 class="heading"><span class="ib"><i data-icon="plus"></i></span>补拿备用金</h2>
+        <p class="dc-text">取款、现金兑换找零、现金放款时，系统只用储蓄盒里现有的零钱配钞。零钱凑不出要付的金额时，屏幕提示「储蓄盒里的零钱凑不出 37 HTB」，写明现有零钱最多能付多少、还差多少、建议补拿哪些面额，主按钮暂时不能点。</p>
+        <ol class="steps">
+          <li><b>去拿零钱</b><span class="dc-text">从备用金里取出建议的面额，放进储蓄盒。</span></li>
+          <li><b>点「补拿备用金」</b><span class="dc-text">在提示里或「考勤」页。按实际拿的张数登记，看「这次补拿」的合计。</span></li>
+          <li><b>点「补拿」并确认</b><span class="dc-text">这次上班的应有随之增加，回到业务继续办理。</span></li>
+        </ol>
+        <div class="dc-notice"><i data-icon="warning"></i><div><p class="dc-notice-title">登记后不能修改</p><p class="dc-notice-text">补拿只能在今天开始、还没下班的上班里登记，每次单独记一行，下班总结里逐次列出。按实际放进盒里的张数登记。</p></div></div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 4 章 找学生 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-find">
+      <span class="no"></span>
+      <h1>找学生与办理单</h1>
+      <p>一次接待一位学生：找到他，核对是本人，连续办完他要办的业务，核对办理单，结束办理，再接待下一位。</p>
+      <span class="ib lg"><i data-icon="query"></i></span>
+      <div class="waves"></div>
+    </header>
+    <ol class="steps">
+      <li><b>搜索</b><span class="dc-text">在「办理」页的搜索框输入姓名、拼音首字母、班级或学号都可以，例如「张小明」「zxm」「四年级1班」「20260001」。「今天办理过的学生」列在下面，点一下就能再次办理。</span></li>
+      <li><b>核对本人</b><span class="dc-text">请同学说出姓名、班级和学号，与搜索结果对照。同名的同学看班级和学号。</span></li>
+      <li><b>打开学生卡片</b><span class="dc-text">点这位学生，页面上方出现学生卡片和业务栏：存款、取款、兑换、贷款、定期、理财、查询。</span></li>
+    </ol>
+    <figure><img data-shot="CounterServicePage" alt="办理页"><figcaption>办理页：上方是学生卡片，中间是业务栏和当前业务，右边（手机上在下面）是办理单，最下面是主按钮。</figcaption></figure>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="person"></i></span>学生卡片</h2>
+    <div class="tbl"><table class="dc-table">
+      <tbody>
+        <tr><td>姓名、班级、学号</td><td>核对本人用。</td></tr>
+        <tr><td>当前余额</td><td>活期余额，取款、兑换、开定期、买理财、从账户还款都从这里扣。</td></tr>
+        <tr><td>今日还可取</td><td>按单笔、单日取款上限和今天已取的金额算出的可取金额。</td></tr>
+        <tr><td>信用分</td><td>小号仪表盘。400 分以上才能贷款和加杠杆。</td></tr>
+        <tr><td>贷款逾期</td><td>红色标签。提醒同学还款；有逾期时不能办新贷款、定期和理财。</td></tr>
+        <tr><td>已冻结 / 已毕业</td><td>账户不可办理，只能查询。请同学联系银行管理员。</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="file-text"></i></span>办理单</h2>
+    <p class="dc-text">办理单列出这次为这位学生办的每一笔：业务、交易号、金额、面额，最后一行是「办理后余额」。正在填写还没确认的业务也会预先列出，标「正在办理」。</p>
+    <ul class="dots">
+      <li>办完一笔，业务栏还在，可以接着办下一笔，例如先存款、再兑换。</li>
+      <li>某一笔办错了，在办理单里点那一笔的「冲正」（第 8 章）。</li>
+      <li>全部办完，和同学一起核对办理单，点「结束办理（已办 N 笔）」并确认，回到查找学生。</li>
+      <li>要中途换人，点学生卡片上的「换一位」。</li>
+    </ul>
+    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">确认弹层</p><p class="dc-notice-text">每笔业务、结束办理、上班、下班、补拿备用金都会先弹出确认，写明对象、金额和办理后的余额。服务器拒绝时弹层不关，原因写在弹层里，按提示修改后再确认（第 11 章）。</p></div></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 5 章 存取兑换 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-cash">
+      <span class="no"></span>
+      <h1>存款、取款与兑换</h1>
+      <p>这三项业务都动现金，计入下班总结的现金表。收钱时按实际张数录入，付钱时按屏幕的配钞拿。</p>
+      <span class="ib lg dc-kind-save"><i data-icon="deposit"></i></span>
+      <div class="waves"></div>
+    </header>
+    <h2 class="heading"><span class="ib dc-kind-save"><i data-icon="deposit"></i></span>存款</h2>
+    <ol class="steps">
+      <li><b>收钱，按面额录入张数</b><span class="dc-text">当面按面额分开数，在「存款」的面额卡上点 + 或直接输入张数，每张卡写着小计，底部写「合计存入」和「存入后余额」。</span></li>
+      <li><b>点「确认存款」</b><span class="dc-text">弹层写「请核对面额，确认后存入活期」。念出金额，同学认可后确认。</span></li>
+      <li><b>收进储蓄盒</b><span class="dc-text">结果显示「存款成功，存入 25 HTB，当前余额 123 HTB」。</span></li>
+    </ol>
+    <h2 class="heading"><span class="ib dc-kind-withdraw"><i data-icon="withdraw"></i></span>取款</h2>
+    <div class="side">
+      <figure class="tall h470"><img data-shot="Payout" alt="取款配钞"><figcaption>配钞：每种面额写着盒里有几张、要付几张。</figcaption></figure>
+      <div>
+        <ol class="steps">
+          <li><b>输入取款金额</b><span class="dc-text">不超过当前余额和「今日还可取」。超出时下面直接写原因，按钮不能点。</span></li>
+          <li><b>看配钞</b><span class="dc-text">金额下面显示配钞方案：在储蓄盒现有张数之内凑出正好的金额，张数最少，大面额优先。</span></li>
+          <li><b>点「确认取款」</b><span class="dc-text">弹层写「请核对金额，确认后按下面的配钞付给学生」。</span></li>
+          <li><b>按配钞付钱</b><span class="dc-text">从储蓄盒拿出对应张数，当面点清交给同学。</span></li>
+        </ol>
+        <p class="dc-caption">上限默认每笔 200 HTB、每天 500 HTB，由银行管理员设定。凑不出时按第 3 章补拿备用金。</p>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib dc-kind-exchange"><i data-icon="exchange"></i></span>兑换文创</h2>
+    <ol class="steps">
+      <li><b>选商品和数量</b><span class="dc-text">在「兑换」里列出上架的商品、价格和可兑数量，库存为 0 的置灰、写「已售罄」。用 − / + 调整数量，可以一次选几种。</span></li>
+      <li><b>选付款方式</b><span class="dc-text"><b>账户支付</b>：从活期扣，余额不足时写「余额不足，还差 N HTB」。<b>现金支付</b>：按面额录入收到的张数，系统算出找零并给出找零的配钞；收款不够时写「收款不足，还差 N HTB」。</span></li>
+      <li><b>点「确认兑换」</b><span class="dc-text">弹层写「请核对商品和付款方式，确认后把商品交给学生」。</span></li>
+      <li><b>交付商品</b><span class="dc-text">扣款、扣库存、记账同时完成。现金支付的，收钱放进储蓄盒，再按配钞找零。</span></li>
+    </ol>
+    <div class="dc-notice"><i data-icon="warning"></i><div><p class="dc-notice-title">两位柜员同时兑换最后一件</p><p class="dc-notice-text">只有先确认的那一笔成功，后到的提示「已售罄」，请同学重新选择商品。商品被下架时提示「商品已下架」。</p></div></div>
+    <h2 class="heading"><span class="ib"><i data-icon="teller"></i></span>现金进出总结</h2>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>储蓄盒</th><th>来自哪些业务</th></tr></thead>
+      <tbody>
+        <tr><td>收入</td><td>存款收到的、现金兑换收到的、现金还款收到的</td></tr>
+        <tr><td>付出</td><td>取款付出的、现金兑换找零、现金放款付出的</td></tr>
+        <tr><td>不动现金</td><td>账户支付的兑换、定期、理财、存入账户的放款、从账户扣的还款</td></tr>
+      </tbody>
+    </table></div>
+    <p class="dc-text">下班时储蓄盒每种面额应有 = 备用金（含补拿）+ 收入 − 付出，已冲正的业务和它的冲正都不计入。所以收钱时录入的张数必须和实际收到的一样：少录一张 5 元，下班时盒里就会多出一张。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 6 章 定期与理财 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-term">
+      <span class="no"></span>
+      <h1>定期与理财</h1>
+      <p>定期和理财只是同学自己的钱在活期和定期、理财之间转，不动储蓄盒的现金。有未还清贷款（含逾期）的同学不能开定期，也不能买理财。</p>
+      <span class="ib lg dc-kind-save"><i data-icon="savings"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="side">
+      <figure class="tall h760"><img data-shot="TermCounter" alt="柜台定期"><figcaption>「定期」：存期卡片、金额、定期列表。</figcaption></figure>
+      <div>
+        <h2 class="heading"><span class="ib dc-kind-save"><i data-icon="savings"></i></span>开定期</h2>
+        <ol class="steps">
+          <li><b>选存期</b><span class="dc-text">五张卡片：2、4、12、24、48 周，每张写到期日和周利率。到期日可以在假期或下学期。</span></li>
+          <li><b>填金额</b><span class="dc-text">1 HTB 起，不超过活期余额。下面写「到期拿回 112.48 HTB · 3.12%/周」。</span></li>
+          <li><b>点「开定期」</b><span class="dc-text">弹层「给张小明开定期 100 HTB？」列出存期、到期日、周利率（到期前不变）、到期拿回、活期余额变化。念给同学听，点「确认开定期」。</span></li>
+        </ol>
+        <p class="dc-text">到期当天结束时，本金和利息自动转回活期，不自动续存，柜员不用操作。一位同学可以同时有几笔定期。</p>
+        <h2 class="heading"><span class="ib dc-kind-save"><i data-icon="savings"></i></span>提前支取</h2>
+        <p class="dc-text">在定期列表里找到「存期中」的那一笔，点「提前支取」。先告诉同学：不付定期利息，只按活期利率算存入这些天的利息，当天支取没有利息。同学同意后确认，结果写「已提前支取，利息 0.37 HTB」。过了到期日的不能提前支取。</p>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib dc-kind-reward"><i data-icon="invest"></i></span>买理财</h2>
+    <figure><img data-shot="Invest" alt="柜台理财"><figcaption>「理财」：六个品种卡片写当前净值和那天的涨跌（红涨绿跌）；下面是金额、倍数和这位同学的理财列表。</figcaption></figure>
+    <ol class="steps">
+      <li><b>先提醒风险</b><span class="dc-text">理财可能亏损，卖出时拿回的钱可能少于本金。买入第二天起才能卖出。</span></li>
+      <li><b>选品种、填金额</b><span class="dc-text">国债、黄金、沪深 300、创业板指、恒生指数、纳斯达克 100。金额 1 HTB 起，不超过活期余额。品种写「行情待登记」时照常可买，按最近的净值成交。</span></li>
+      <li><b>选倍数</b><span class="dc-text">默认 1 倍，一般不用改。同学要求加杠杆时见下页。</span></li>
+      <li><b>点「买入理财」</b><span class="dc-text">弹层列出品种、买入净值、可以卖出的日期、活期余额变化和风险提示，点「确认买入」。</span></li>
+    </ol>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib dc-kind-reward"><i data-icon="invest"></i></span>杠杆</h2>
+    <p class="dc-text">倍数 1～10。2 倍以上相当于向银行借来（倍数 − 1）× 本金一起买，活期只扣本金。条件：信用分 400 分以上、没有未还清的贷款；不满足时倍数固定 1 倍，屏幕写明原因。</p>
+    <div class="dc-notice"><i data-icon="warning"></i><div><p class="dc-notice-title">加杠杆前必须讲清楚</p><p class="dc-notice-text">确认弹层会写明借来的金额、锁定的周利率、一天的利息、平仓净值和跌多少平仓。请逐项念给同学：涨跌放大几倍；借来的部分每天计利息，从现值里扣；跌掉 1 ÷ 倍数（10 倍跌 10%、2 倍跌 50%）本金就亏完，系统自动平仓，本金全部损失，不会欠钱。同学明白后再确认。</p></div></div>
+    <h2 class="heading"><span class="ib dc-kind-reward"><i data-icon="invest"></i></span>卖出</h2>
+    <ol class="steps">
+      <li><b>找到那一笔</b><span class="dc-text">理财列表写品种、本金、现值、盈亏和状态。今天买的写「明天可卖」，没有卖出按钮。</span></li>
+      <li><b>点「卖出」</b><span class="dc-text">弹层「卖出这笔黄金？」写按当前净值的现值和盈亏，并提醒卖出后不再随净值涨跌。</span></li>
+      <li><b>确认</b><span class="dc-text">现值的整数部分转回活期，不满 1 HTB 的零头留作待入账利息，下周一结息时一起存进余额。</span></li>
+    </ol>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>状态</th><th>柜台能做什么</th></tr></thead>
+      <tbody>
+        <tr><td>持有中</td><td>买入次日起可以卖出</td></tr>
+        <tr><td>明天可卖</td><td>今天买入的；办错了可以在办理单或今日业务里冲正买入</td></tr>
+        <tr><td>已卖出 / 已到期</td><td>钱已转回活期，柜台不能冲正卖出</td></tr>
+        <tr><td>已平仓</td><td>加杠杆亏完后系统自动结束，不能卖出，也不能冲正它的买入</td></tr>
+      </tbody>
+    </table></div>
+    <p class="dc-caption">账户冻结或毕业时不显示品种卡，持有的理财照常涨跌但不能卖出，告诉同学联系银行管理员。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 7 章 贷款 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-loan">
+      <span class="no"></span>
+      <h1>贷款与还款</h1>
+      <p>柜台当场放款，不需要审批；额度和利率由海豚信用分算出。一位同学同一时间只有一笔未结清的贷款。</p>
+      <span class="ib lg dc-kind-withdraw"><i data-icon="loan"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="side">
+      <figure class="tall h860"><img data-shot="LoanNew" alt="新贷款"><figcaption>「贷款」：信用仪表盘、额度和利率，金额、用途、期数、还款计划、放款方式。</figcaption></figure>
+      <div>
+        <h2 class="heading"><span class="ib dc-kind-withdraw"><i data-icon="loan"></i></span>放款</h2>
+        <ol class="steps">
+          <li><b>看额度</b><span class="dc-text">顶部写信用分、单笔额度、本周贷款利率和最长期限。不能贷款时只有一句提示，例如「信用分 400 分以上才能贷款，现在是 350 分。」</span></li>
+          <li><b>填金额和用途</b><span class="dc-text">金额 1 HTB 起，不超过额度。用途必填，最多 30 字，如「买文具」。</span></li>
+          <li><b>选还款方式和期数</b><span class="dc-text">「分期还」每周一期，或「一次还清」；2、4、12、24、48 周。还款计划立即列出每期应还日、本金、估算利息和合计。</span></li>
+          <li><b>和同学一起看计划</b><span class="dc-text">念出每周要还多少、利息一共约多少、最后一期哪天。</span></li>
+          <li><b>选放款方式</b><span class="dc-text">「存入账户」或「付现金」。付现金时下面显示配钞，凑不出时先补拿备用金。</span></li>
+          <li><b>点「放款」</b><span class="dc-text">弹层「给张小明放款 130 HTB？」再列一遍计划表和罚息利率。同学认可后点「确认放款」；付现金的按配钞付钱。</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib dc-kind-withdraw"><i data-icon="loan"></i></span>还款</h2>
+    <figure class="tall h860"><img data-shot="LoanRepay" alt="还款"><figcaption>有未结清的贷款时，「贷款」里显示这笔贷款、还款计划和还款表单。逾期时标红，并写还差多少和罚息利率。</figcaption></figure>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <ol class="steps">
+      <li><b>告诉同学两个数</b><span class="dc-text">表单下写「本期应还 33 HTB · 全部结清 100 HTB」。还款金额默认是本期应还，可以多还，不能超过全部结清。</span></li>
+      <li><b>选付款方式</b><span class="dc-text">「从账户扣」不能超过活期余额；「交现金」按面额录入收到的张数。</span></li>
+      <li><b>点「确认还款」</b><span class="dc-text">弹层「张小明还款 33 HTB？」。确认后办理单写「还款 · 利息 1，本金 32」。</span></li>
+    </ol>
+    <h2 class="heading"><span class="ib dc-kind-withdraw"><i data-icon="loan"></i></span>要给同学讲清的规则</h2>
+    <div class="tbl"><table class="dc-table">
+      <tbody>
+        <tr><td>等额本金</td><td>每期本金相同，除不尽的从最后一期往前每期多 1 HTB。</td></tr>
+        <tr><td>按天计息</td><td>利息按剩余本金每天计算，每次还款先付利息再还本金；提前还就少付利息。</td></tr>
+        <tr><td>利息取整</td><td>利息向下取整到 1 HTB 收，零头留到下次；结清时不足 1 HTB 的零头按 1 HTB 收。还清本金的那一笔要同时付清利息，按「全部结清」的金额还。</td></tr>
+        <tr><td>自动扣款</td><td>每期应还日当天结束时，没还清的从活期自动扣；余额不够就扣光，剩下的算逾期。</td></tr>
+        <tr><td>逾期</td><td>逾期本金按罚息（贷款利率 × 1.5）计息，当天扣 50 分，每满一周再扣 30 分，还清前不能再贷款，每晚先从活期自动扣。</td></tr>
+        <tr><td>加分</td><td>按时还清一期 +5；放款满 7 天后提前全部还清 +10。</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="help"></i></span>不能办的情况</h2>
+    <ul class="dots">
+      <li>信用分低于 400 分、金额超过额度、已有未结清的贷款：屏幕直接提示，告诉同学原因。</li>
+      <li>账户冻结或毕业：照常显示贷款和计划，不显示还款表单，每期应还日结束时从活期自动扣。</li>
+      <li>为本人或本人的工资账户办理：系统拒绝，请其他柜员办理。</li>
+      <li>断网时贷款、定期、理财都不能办理。</li>
+    </ul>
+    <p class="dc-caption">贷款号以 DK 开头，如 DK2611120001，同学咨询时报贷款号最清楚。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 8 章 查询、冲正与离线 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-fix">
+      <span class="no"></span>
+      <h1>查询、冲正与离线登记</h1>
+      <p>查询帮同学弄清楚钱去哪了；冲正更正你办错的业务；离线登记让断网时仍能收存款。</p>
+      <span class="ib lg"><i data-icon="retry"></i></span>
+      <div class="waves"></div>
+    </header>
+    <h2 class="heading"><span class="ib"><i data-icon="query"></i></span>查询</h2>
+    <p class="dc-text">在业务栏点「查询」：上面是账户累计（累计存入、累计取出、累计账户兑换、定期合计、理财本金与现值、贷款剩余、信用分），下面是这位同学的交易记录，可以按类型、商品和日期筛选，搜索交易号或商品，点「加载更多」看更早的。同学对余额有疑问时，和他一起逐笔看。</p>
+    <h2 class="heading"><span class="ib"><i data-icon="retry"></i></span>冲正</h2>
+    <ol class="steps">
+      <li><b>找到那一笔</b><span class="dc-text">正在办理的，在办理单里；已经结束办理的，在「今日业务」里按姓名、学号或交易号查找。</span></li>
+      <li><b>点「冲正」</b><span class="dc-text">弹层「冲正这笔业务？」写明学生、业务和金额。</span></li>
+      <li><b>选原因</b><span class="dc-text">学号录错、金额录错、业务选错，或其他（写明原因）。</span></li>
+      <li><b>点「确认冲正」</b><span class="dc-text">余额、库存、现金恢复，原记录标「（已冲正）」。冲正涉及现金的，当面把钱收回或退回。</span></li>
+    </ol>
+    <div class="dc-notice"><i data-icon="warning"></i><div><p class="dc-notice-title">只能冲正本人今天办理的业务，而且要在上班中</p><p class="dc-notice-text">冲正的现金算在你办理冲正的这一次上班。学号录错的，先冲正，再为正确的同学重新办理。</p></div></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="retry"></i></span>哪些能冲正</h2>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>业务</th><th>柜员能否冲正（本人当天）</th></tr></thead>
+      <tbody>
+        <tr><td>存款、取款、兑换</td><td>能。兑换冲正后库存加回。</td></tr>
+        <tr><td>放款</td><td>贷款还没有任何还款、没有逾期时能；存入账户的要求活期余额够收回。冲正后贷款作废。</td></tr>
+        <tr><td>还款</td><td>只能冲正这笔贷款最近的一笔还款。</td></tr>
+        <tr><td>开定期</td><td>定期还没到期、没提前支取时能，本金回到活期。</td></tr>
+        <tr><td>提前支取、定期到期</td><td>不能，联系银行管理员。</td></tr>
+        <tr><td>买理财</td><td>买入当天、还在持有中时能；已平仓的不能。</td></tr>
+        <tr><td>卖出理财</td><td>不能，联系银行管理员。</td></tr>
+        <tr><td>利息、工资、自动扣款</td><td>不能。</td></tr>
+      </tbody>
+    </table></div>
+    <p class="dc-caption">昨天以前的业务、别人办理的业务、不能冲正的业务，记下交易号，请银行管理员处理。</p>
+    <h2 class="heading"><span class="ib"><i data-icon="upload"></i></span>断网时：离线登记存款</h2>
+    <p class="dc-text">网络断开时页面顶部提示「网络已断开，现在只能登记存款，联网后上传。请同时填写纸质凭条。」只有存款可以办理，搜索学生用这台设备上已下载的名册，所以每次上班联网时先打开一次「办理」页。</p>
+    <ol class="steps">
+      <li><b>找学生、录面额</b><span class="dc-text">和平时一样，学生卡片上不显示余额。</span></li>
+      <li><b>点「登记存款」</b><span class="dc-text">这笔登记在本机，办理单里标「待上传」。</span></li>
+      <li><b>填纸质凭条</b><span class="dc-text">写学生、面额张数、金额、时间，请同学签字，凭条留存。</span></li>
+      <li><b>联网后上传</b><span class="dc-text">恢复网络后点「上传」。入账后余额更新；上传失败的写明原因，先和银行管理员核对再处理。</span></li>
+    </ol>
+    <p class="dc-caption">离线存款的现金在补传时所在的那次上班里清点。未上传的登记不要在这台设备上退出账号或清除浏览器数据。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 9 章 下班 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-end">
+      <span class="no"></span>
+      <h1>下班与复核</h1>
+      <p>下班分四步：点储蓄盒 → 核对 → 打印总结 → 确认下班。之后把储蓄盒交给财务复核。</p>
+      <span class="ib lg"><i data-icon="logout"></i></span>
+      <div class="waves"></div>
+    </header>
+    <figure><img data-shot="CashCount" alt="下班点钞、核对不平、平账"><figcaption>从左到右：点储蓄盒、核对不平（写明原因）、平账。</figcaption></figure>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <ol class="steps">
+      <li><b>点「下班」，点储蓄盒</b><span class="dc-text">按面额数一遍储蓄盒，在每张面额卡上录入实际张数。卡片右上角写着这种面额「应有」几张；应有 = 备用金 + 收入 − 付出，不含已冲正的业务。</span></li>
+      <li><b>点「核对」</b><span class="dc-text">每种面额都相等时显示「平账」。有差额时显示每种面额「多 N 张」「少 N 张」和本次上班的逐笔现金业务，对照着再点一遍、逐笔回想。</span></li>
+      <li><b>仍不平就写原因</b><span class="dc-text">在「原因」里写清楚，最多 100 字，例如「找零多给了 1 张 5 元」。不平账会记一条风险提醒，复核时财务会再点一遍。</span></li>
+      <li><b>打印总结并签字</b><span class="dc-text">点「打印总结」，打印本次上班的全部业务和现金表，实点一行已按你录入的数填好。核对后签字留存。</span></li>
+      <li><b>确认下班</b><span class="dc-text">点「已签字，确认下班」。不打印时点「直接下班」，再确认一次。下班后不能再办理业务，要办理时重新上班。</span></li>
+    </ol>
+    <div class="side">
+      <figure class="tall h360"><img data-shot="PrintSummary" alt="打印下班总结"><figcaption>打印下班总结：打印或下载 PDF。</figcaption></figure>
+      <div>
+        <h2 class="heading"><span class="ib"><i data-icon="file-sheet"></i></span>下班总结的现金表</h2>
+        <div class="tbl"><table class="dc-table center">
+          <thead><tr><th></th><th>1元</th><th>2元</th><th>5元</th><th>10元</th><th>合计</th></tr></thead>
+          <tbody>
+            <tr><td>备用金</td><td>20</td><td>10</td><td>4</td><td>2</td><td>80</td></tr>
+            <tr><td>收入</td><td>12</td><td>5</td><td>3</td><td>4</td><td>77</td></tr>
+            <tr><td>付出</td><td>2</td><td>1</td><td>2</td><td>3</td><td>44</td></tr>
+            <tr><td>应有</td><td>30</td><td>14</td><td>5</td><td>3</td><td>113</td></tr>
+            <tr><td>实点</td><td>30</td><td>14</td><td>5</td><td>3</td><td>113</td></tr>
+          </tbody>
+        </table></div>
+        <p class="dc-caption">表中是张数，合计是 HTB。某种面额应有为负，写「少 N 张」：备用金里这种面额不够，用了别的面额找零。补拿的备用金在表下逐次列出。</p>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="accountant"></i></span>复核</h2>
+    <p class="dc-text">下班后把储蓄盒和签字的总结交给财务。财务、行长或银行管理员在后台「轧账」页打开你的这次上班，收到储蓄盒后再点一遍：和你点的一致就「复核通过」；不一致就录入复核时点出的张数、写明原因后复核通过，以复核的数为准。下一次上班的备用金默认就是复核的数。</p>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>状态</th><th>意思</th></tr></thead>
+      <tbody>
+        <tr><td>待下班</td><td>正在上班</td></tr>
+        <tr><td>待复核</td><td>你已下班并录入实点，等财务复核；下班后第二天仍未复核的标红</td></tr>
+        <tr><td>已轧账</td><td>已复核：平账，或不平但写明了原因</td></tr>
+        <tr><td>强制下班</td><td>行长或银行管理员因风险提醒结束了你的上班；没有柜员实点，复核时直接点数</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="warning"></i></span>不平账的常见原因</h2>
+    <div class="grid2">
+      <div class="dc-card tight"><h3>收钱时张数录错</h3><p class="dc-text">在逐笔现金业务里找面额相同的存款、现金兑换、现金还款，回想收到的张数。</p></div>
+      <div class="dc-card tight"><h3>付钱没按配钞拿</h3><p class="dc-text">用了别的面额找零，某种面额多、另一种少，但合计相同。</p></div>
+      <div class="dc-card tight"><h3>补拿没有登记</h3><p class="dc-text">从备用金拿了零钱放进盒里却没登记，盒里会多出来。</p></div>
+      <div class="dc-card tight"><h3>冲正时现金没收回</h3><p class="dc-text">冲正取款后要把钱收回，冲正存款后要把钱退回。</p></div>
+    </div>
+    <p class="dc-caption">找到原因如实写，不要用自己的钱补差额。冲正在另一次上班里办的，现金算在办冲正的那一次，复核页在原来那次旁注明「其中 N 笔已于 HH:MM 冲正」。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 10 章 考勤与工资 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-att">
+      <span class="no"></span>
+      <h1>考勤与工资</h1>
+      <p>柜员的工资发到你本人的学生账户。上下班自动记班次，银行管理员审查后按周发放。</p>
+      <span class="ib lg dc-kind-reward"><i data-icon="calendar"></i></span>
+      <div class="waves"></div>
+    </header>
+    <ol class="steps">
+      <li><b>绑定工资账户</b><span class="dc-text">在「考勤」页的「工资账户」输入你的学号和学生账户的密码绑定。也可以请银行管理员绑定。</span></li>
+      <li><b>开启参与考勤</b><span class="dc-text">绑定后请银行管理员开启。开启前上下班照常，只是不记班次。</span></li>
+      <li><b>上下班记班次</b><span class="dc-text">上班时自动记下中午班或下午班，状态「待审」，银行管理员审查后变为「有效」或「未通过」。</span></li>
+      <li><b>领工资</b><span class="dc-text">全部班次审查完后，银行管理员发放工资，存进你的学生账户，明细里写日期和班次数量，如「10月27日至11月1日，中午班 3 个、下午班 2 个」。</span></li>
+    </ol>
+    <p class="dc-text">「考勤」页按周显示每天的中午班、下午班和状态，上面一行写这周的有效、待审、工资和已发。用「上一周」「下一周」翻看。漏记的班次请行长或银行管理员在考勤表里补签。</p>
+    <div class="side wide">
+      <figure class="tall h250"><img data-shot="DutyHistory" alt="上下班记录"><figcaption>上下班记录。</figcaption></figure>
+      <div>
+        <h2 class="heading"><span class="ib"><i data-icon="file-text"></i></span>重印下班总结</h2>
+        <p class="dc-text">「上下班记录」从新到旧列出每次上班：上下班时间、业务笔数、补拿次数和轧账状态。点一行打开那次的下班总结，可以再看、再打印；已轧账的另写复核结果。</p>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 11 章 常见提示 -->
+<section class="page">
+  <div class="body dense">
+    <header class="opener" id="t-msg">
+      <span class="no"></span>
+      <h1>常见提示与处理</h1>
+      <p>提示的标题说结果，下面一句说下一步。照着做，解决不了再找银行管理员。</p>
+      <span class="ib lg"><i data-icon="warning"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>提示</th><th>原因与处理</th></tr></thead>
+      <tbody>
+        <tr><td>余额不足</td><td>取款、兑换、开定期、买理财、从账户还款超过活期。告诉同学可用余额和还差多少，减少金额或改用现金。</td></tr>
+        <tr><td>超过单笔取款限额</td><td>分次取，或少取一点。</td></tr>
+        <tr><td>超过今日取款限额</td><td>告诉同学今日还可取多少，其余明天再取。</td></tr>
+        <tr><td>零钱不够</td><td>储蓄盒凑不出这个金额。按建议补拿备用金并登记后再办理。</td></tr>
+        <tr><td>收款不足</td><td>现金兑换收的钱少于应付，再收一些或改用账户支付。</td></tr>
+        <tr><td>已售罄 / 商品已下架</td><td>请同学重新选择商品。</td></tr>
+        <tr><td>不能为自己办理</td><td>是你本人或你的工资账户，请其他柜员办理。</td></tr>
+        <tr><td>账户不可办理</td><td>账户已冻结、已毕业或已注销，请同学联系银行管理员。</td></tr>
+        <tr><td>还没上班 / 上次上班还没下班</td><td>先上班；跨天未下班的先下班再上班。</td></tr>
+        <tr><td>信用分不够</td><td>400 分以上才能贷款、加杠杆。告诉同学信用页里怎样加分。</td></tr>
+        <tr><td>超过贷款额度</td><td>减少金额，最多是屏幕上写的额度。</td></tr>
+        <tr><td>还有未结清的贷款</td><td>先还清这笔贷款，才能办新贷款、定期或理财。</td></tr>
+        <tr><td>还款金额不对</td><td>还清本金的那笔要付清利息，按「全部结清」的金额还；不能超过全部结清。</td></tr>
+        <tr><td>还不能卖出</td><td>理财今天买入，明天起才能卖。</td></tr>
+        <tr><td>不能冲正这笔业务</td><td>不是你今天办理的，或这类业务柜员不能冲正（第 8 章）。记下交易号，联系银行管理员。</td></tr>
+        <tr><td>密码输错次数过多</td><td>等 15 分钟再试，或请银行管理员重置密码。</td></tr>
+        <tr><td>网络已断开</td><td>只能登记存款，同时填纸质凭条，联网后上传。</td></tr>
+        <tr><td>暂时无法读取……</td><td>网络不稳。检查网络后点「重试」或刷新页面；不要反复点确认按钮。</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 12 章 速查卡 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="t-card">
+      <span class="no"></span>
+      <h1>柜台速查卡</h1>
+      <p>可以剪下来贴在柜台上。</p>
+      <span class="ib lg"><i data-icon="check"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="grid2">
+      <div class="dc-card tight">
+        <h3>上班前</h3>
+        <ul class="check">
+          <li>设备联网，打开「办理」页，名册已下载</li>
+          <li>储蓄盒按面额点清</li>
+          <li>点「上班」，按实际张数登记备用金</li>
+          <li>纸质凭条和笔放在手边</li>
+        </ul>
+      </div>
+      <div class="dc-card tight">
+        <h3>每位同学</h3>
+        <ul class="check">
+          <li>核对姓名、班级、学号</li>
+          <li>收钱当面点清，按张数录入</li>
+          <li>确认弹层念给同学听</li>
+          <li>付钱按配钞，当面点清</li>
+          <li>核对办理单，点「结束办理」</li>
+        </ul>
+      </div>
+      <div class="dc-card tight">
+        <h3>下班时</h3>
+        <ul class="check">
+          <li>按面额点储蓄盒，录入实点</li>
+          <li>核对；不平先查逐笔现金业务</li>
+          <li>仍不平如实写原因</li>
+          <li>打印总结、签字、确认下班</li>
+          <li>储蓄盒和总结交给财务</li>
+        </ul>
+      </div>
+      <div class="dc-card tight">
+        <h3>遇到问题</h3>
+        <ul class="check">
+          <li>办错了：本人当天在上班中冲正</li>
+          <li>断网了：只登记存款，填凭条</li>
+          <li>零钱不够：补拿备用金并登记</li>
+          <li>其他问题：记下交易号，找银行管理员</li>
+        </ul>
+      </div>
+    </div>
+    <h2 class="heading"><span class="ib"><i data-icon="help"></i></span>对同学说的话</h2>
+    <div class="tbl"><table class="dc-table">
+      <tbody>
+        <tr><td>开始</td><td>「请说一下你的姓名、班级和学号。」</td></tr>
+        <tr><td>确认</td><td>「为你存款 25 HTB，存入后余额 123 HTB，对吗？」</td></tr>
+        <tr><td>余额不足</td><td>「可用余额 85 HTB，还差 15 HTB，可以少取一点。」</td></tr>
+        <tr><td>理财</td><td>「理财可能亏损，卖出时拿回的钱可能少于本金，明天起才能卖。」</td></tr>
+        <tr><td>贷款</td><td>「每周一还 33 HTB，利息一共约 20 HTB，最后一期 12月10日。」</td></tr>
+        <tr><td>结束</td><td>「办理单上一共 2 笔，办理后余额 120 HTB，请核对。」</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 封底 -->
+<section class="page cover back">
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 794 520" preserveAspectRatio="xMidYMin slice">
+      <path d="M0 0 H794 V300 C 660 330 520 330 397 300 S 130 270 0 300Z" fill="#e2e9fc"/>
+      <path d="M0 0 H794 V250 C 640 276 520 270 380 246 S 120 226 0 248Z" fill="#c9d6f8"/>
+      <path d="M0 0 H794 V200 C 660 220 530 218 400 198 S 140 180 0 196Z" fill="#1f5ff5"/>
+    </svg>
+  </div>
+  <div class="words">
+    <div class="brand"><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" alt="">海豚云</div>
+    <p class="meta">明德实验学校海豚银行业务平台<br>业务与账号问题请联系银行管理员；网络与设备问题请联系信息技术老师。</p>
+  </div>
+</section>
+</body>
+</html>
