@@ -28,7 +28,7 @@
 | 段间交接 | Jungle《Keep Moving》 | 每次 3～5 秒，取鼓点和贝斯最抓耳的一段，配讲者交棒和字卡 |
 | 八 · 还有更多 | 《Keep Moving》伴奏段 | 垫在功能墙和大数字下面；开发者关屏幕走到门口回头时切断 |
 | 九 · 礼堂 | 无音乐 | 只留脚步声和 “One more thing.” |
-| 九 · K 线镜头 | Rezz、Deathpact《Chemical Bond》 | 取推进感最强的一段，随镜头拉远渐强，亮出“理财”时最响并收住 |
+| 九 · K 线镜头 | Kiasmos《Looped》 | 取极简电子和弦乐层层推进的一段：贴近微动的 K 线时克制进入，随镜头拉远渐强，亮出“理财”时最响并稳稳收住 |
 | 九 · 理财讲解到彩蛋揭晓 | 《Awake》平稳段，节奏略紧 | 讲 10 倍杠杆和同学 C 比“10”时短暂留白；彩蛋揭晓对焦时加一声轻转场音 |
 | 十 · 结尾 | 《Keep Moving》 | 推开侧门、露出操场时切入完整副歌；踩鼓点剪讲者回顾；小雨领走玩偶时收尾，接一声“叮” |
 | 片尾彩蛋 | 无音乐 | 同学 C 哼《Every Color》的旋律，见下文 |
@@ -40,7 +40,7 @@
 | Tycho《Awake》 | [B 站](https://search.bilibili.com/all?keyword=Tycho%20Awake)、[YouTube](https://www.youtube.com/results?search_query=Tycho+Awake) |
 | Louis The Child、Foster the People《Every Color》 | [B 站](https://search.bilibili.com/all?keyword=Louis%20The%20Child%20Every%20Color)、[YouTube](https://www.youtube.com/results?search_query=Louis+The+Child+Every+Color) |
 | Jungle《Keep Moving》 | [B 站](https://search.bilibili.com/all?keyword=Jungle%20Keep%20Moving)、[YouTube](https://www.youtube.com/results?search_query=Jungle+Keep+Moving) |
-| Rezz、Deathpact《Chemical Bond》 | [B 站](https://search.bilibili.com/all?keyword=Rezz%20Deathpact%20Chemical%20Bond)、[YouTube](https://www.youtube.com/results?search_query=Rezz+Deathpact+Chemical+Bond) |
+| Kiasmos《Looped》 | [B 站](https://search.bilibili.com/all?keyword=Kiasmos%20Looped)、[YouTube](https://www.youtube.com/results?search_query=Kiasmos+Looped) |
 
 音效：低频重拍（序曲结束）、“叮”（小雨领玩偶和同学 C 查到已平仓用同一个音色）、秒针声（片尾彩蛋）、轻转场声（字卡弹出、录屏放大、彩蛋揭晓对焦）。
 
