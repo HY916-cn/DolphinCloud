@@ -26,10 +26,10 @@
 
 | 用在 | 曲目 | 苹果在哪里用过 |
 | --- | --- | --- |
-| 序曲、开场秀 | A. G. Cook《Start Up》 | 2021年10月 Unleashed 开场，用苹果设备的声音做成 |
-| 序曲、开场秀（备选） | Lorne Balfe《Mission: Accomplished》 | 2018年9月发布会开场片 |
-| K 线镜头 | The Chemical Brothers《The Darkness You Fear》 | 2021年9月发布会开场片 |
-| 结尾 | Tones and I《Fly Away》 | 2020年11月 One More Thing 发布会的开场和结尾 |
+| 序曲、开场秀 | A. G. Cook《Start Up》（[B 站](https://search.bilibili.com/all?keyword=Apple%20Start%20Up%20A.G.%20Cook)、[YouTube](https://www.youtube.com/results?search_query=Apple+Start+Up+A.+G.+Cook)） | 2021年10月 Unleashed 开场，用苹果设备的声音做成 |
+| 序曲、开场秀（备选） | Lorne Balfe《Mission: Accomplished》（[B 站](https://search.bilibili.com/all?keyword=Lorne%20Balfe%20Mission%20Accomplished)、[YouTube](https://www.youtube.com/results?search_query=Lorne+Balfe+Mission+Accomplished)） | 2018年9月发布会开场片 |
+| K 线镜头 | The Chemical Brothers《The Darkness That You Fear》（[B 站](https://search.bilibili.com/all?keyword=Chemical%20Brothers%20The%20Darkness%20That%20You%20Fear)、[各平台](https://TheChemicalBrothers.lnk.to/TheDarknessThatYouFearPR)） | 2021年9月发布会开场片 |
+| 结尾 | Tones and I《Fly Away》（[B 站](https://search.bilibili.com/all?keyword=Tones%20and%20I%20Fly%20Away)、[YouTube 官方 MV](https://www.youtube.com/watch?v=R0vu5QfsD5E)） | 2020年11月 One More Thing 发布会的开场和结尾 |
 
 ---
 
