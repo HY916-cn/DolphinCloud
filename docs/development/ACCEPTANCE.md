@@ -2,6 +2,19 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-11-30 · 正式服务器升级到 f5a9790
+
+带上 11-28 以后的功能：文件传输的文字、不写原因切换信用分、利率看板轮播、理财杠杆与亏完平仓、柜台配钞与补拿备用金、贷款期限 2 / 4 / 12 / 24 / 48 周与还款方案、考勤里以前的下班总结、二次确认与打印排版，以及对应的手机适配。8 个迁移（`20261221000000`～`20261226000000`）。步骤同 PHASE-1.md §9.5；11月30日（周一）18:02 开始。
+
+| 步骤 | 结果 |
+| --- | --- |
+| 升级前 | `dolphin check` 通过；账户 64 个、流水 88 笔、账号 88 个、考勤 17 条、理财 7 笔、迁移 98 个 |
+| 备份 | `dolphin-20261130-180219.tar.gz.age`（加密）；旧镜像另存为 `dolphin-cloud:prod-7f3b6db` |
+| 升级 | `git -C src pull`（`7f3b6db` → `f5a9790`）、`docker compose build`、`docker compose up -d`；容器 healthy，迁移从 98 个到 106 个，与仓库一致；启动日志没有 `not properly shut down` |
+| 升级后 | `dolphin check` 通过；上述数字与升级前相同；`add_float`、`cash_plan`、`duty_history`、`create_transfer`、`buy_wealth` 已存在；`https://dc.90016.top` 的 `/`、`/login`、`/counter`、`/admin`、`/board`、`/transfer` 返回 200 |
+
+回滚：`docker tag dolphin-cloud:prod-7f3b6db dolphin-cloud:local`，再按 §9.5 用新镜像里的 `dolphin` 恢复上面的备份。
+
 ## 2026-11-28 · 正式服务器升级到 7f3b6db
 
 带上 11-26 审查的全部修复（下一节）：恢复脚本、7 个迁移（`20261220000000`～`20261220000600`）和对应的前端。步骤同 PHASE-1.md §9.5；11月28日（周六）17:19 开始，不营业。
