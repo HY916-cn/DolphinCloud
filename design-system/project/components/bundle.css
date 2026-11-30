@@ -1287,6 +1287,10 @@ a.dc-stat:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dc-duty:has(> .dc-duty-actions) { flex-wrap: wrap; }
 .dc-duty:has(> .dc-duty-actions) > .dc-duty-main { flex: 1 1 18em; }
 .dc-duty > .dc-duty-actions { margin-left: auto; }
+@container app (max-width: 599px) {
+  .dc-duty > .dc-duty-actions { flex: 1 1 100%; flex-wrap: nowrap; }
+  .dc-duty-actions > .dc-btn { flex: 1 1 0; min-width: 0; padding: 0 var(--space-2); }
+}
 .dc-weekbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dc-week th small, .dc-week td small { display: block; font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
 .dc-week th.is-today { color: var(--dolphin-deep); }
