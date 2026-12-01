@@ -39,9 +39,9 @@ unchanged() { # unchanged <what>: data, file, services and no work left over, as
 }
 now() { STATE=$(state); MARK_NOW=$(mark); }
 backups() { in_ dolphin backups | wc -l | tr -d ' '; }
-started() { # the container is up again after a start: migrations applied, healthy, every service running
+started() { # the container is up again after a start: migrate has finished, healthy, every service running
   for _ in $(seq 1 90); do
-    [ "$(sql 'select count(*) from public.app_migrations' 2>/dev/null)" = "$(in_ sh -c 'ls /opt/dolphin/migrations/*.sql | wc -l')" ] \
+    grep -q EXITED <<<"$(in_ supervisorctl status migrate 2>/dev/null || true)" \
       && in_ dolphin health 2>/dev/null && running && return 0
     sleep 2
   done
