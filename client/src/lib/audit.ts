@@ -225,7 +225,7 @@ export const ACTIONS: Record<string, string> = {
   'login.ok': '登录成功', 'login.failed': '密码错误', 'login.locked': '登录被锁定', 'staff.import': '工作人员导入',
   'txn.reverse': '冲正', 'txn.manual': '补录流水', 'txn.correct': '编辑流水',
   'credit.adjust': '调整信用分', 'credit.switch': '信用分开关', 'interest.switch': '活期计息开关',
-  'loan.terminate': '终止贷款', 'wealth.record': '登记理财行情', 'wealth.fetch_failed': '理财取数失败',
+  'loan.terminate': '终止贷款', 'wealth.record': '登记理财行情', 'wealth.correct': '更正理财行情', 'wealth.fetch_failed': '理财取数失败',
   'salary.pay': '发放工资', 'salary.bind': '绑定工资账户', 'payroll.wrong_password': '绑定工资账户密码错误',
   'term.close': '学期结转', 'backup.create': '创建备份', 'backup.restore': '恢复备份', 'check.mismatch': '余额自检不一致',
   'job.failed': '定时任务失败', 'transfer.delete': '提前删除文件传输', 'transfer.cleanup': '清理文件传输',
@@ -257,6 +257,11 @@ const ACTION_FIELDS: Record<string, Fields> = {
   'interest.switch': { enabled: '开启' },
   'loan.terminate': { loan_no: '贷款编号', reason: '原因', txn: '流水号' },
   'wealth.record': {
+    product: ['品种', words(PRODUCTS)], day: '日期', close: '收盘', prev_close: '前一天收盘', change: ['涨跌', rate],
+    source: ['来源', words({ tencent: '腾讯财经', sina: '新浪财经', eastmoney: '东方财富', manual: '手动录入' })], note: '说明',
+    params: null, created_by: null, created_at: null,
+  },
+  'wealth.correct': {
     product: ['品种', words(PRODUCTS)], day: '日期', close: '收盘', prev_close: '前一天收盘', change: ['涨跌', rate],
     source: ['来源', words({ tencent: '腾讯财经', sina: '新浪财经', eastmoney: '东方财富', manual: '手动录入' })], note: '说明',
     params: null, created_by: null, created_at: null,
@@ -402,7 +407,7 @@ export function subject(e: Entry, names: Names) {
   if (e.action === 'check.mismatch') return `${Array.isArray(e.after) ? e.after.length : 0} 处不一致`;
   if (e.action === 'job.failed') return [r.job === 'weekly' ? '每周任务' : r.job === 'daily' ? '每日任务' : '', typeof r.day === 'string' ? monthDay(r.day) : '']
     .filter(Boolean).join(' · ');
-  if (e.action === 'wealth.record' || t?.table === 'wealth_holdings')
+  if (e.action === 'wealth.record' || e.action === 'wealth.correct' || t?.table === 'wealth_holdings')
     return [PRODUCTS[String(r.product)], typeof r.day === 'string' && monthDay(r.day), r.student_no].filter(Boolean).join(' · ');
   if (e.action === 'salary.pay') return typeof r.from === 'string' && typeof r.to === 'string' ? `${monthDay(r.from)} 至 ${monthDay(r.to)}` : '';
   if (e.action === 'salary.bind') return [names.get(profileOf(e) ?? ''), r.name, r.student_no].filter(Boolean).join(' · ');
