@@ -2,6 +2,54 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-01 · 备份、恢复与发布的加固（审查 2026-12-01 #3～#10、#23）
+
+修复 [2026-12-01 审查](../audit/audit-2026-12-01.md) 的 Should #3～#10 与 Nice #23：恢复中途被打断后的收尾、备份失败的清理、备份与恢复互斥、秘密文件原子写入、启动时补做备份、`jobs fetch` 读不出品种时报错、CI 发布测过的同一个镜像并钉住基础镜像，以及恢复其他版本的备份时的检测。没有新迁移。
+
+### 本次运行
+
+| 检查 | 结果 |
+| --- | --- |
+| `db-test.sh dolphin-cloud:be46` | 61 个文件全部通过 |
+| `smoke-test.sh dolphin-cloud:be46` | 通过，含新增的「`jobs fetch` 读不出品种时失败并写日志」 |
+| `restore-test.sh dolphin-cloud:be46` | 13 项通过（新增：秘密文件缺键、启动补做备份、备份中途失败、读不出的 `db.dump`、恢复与备份并发、恢复中途停容器、其他版本的备份）；`pg_restore` 失败的一项改用替身 `pg_restore` |
+| `upgrade-test.sh 85d540a`、`rollback-test.sh 85d540a` | 通过；升级测试改为从日志确认升级前的备份来自 `dolphin-migrate` |
+| `E2E_SHARDS=3 e2e-test.sh dolphin-cloud:be46` | 250 条全部通过（83 + 80 + 87） |
+
+### 完成的事项
+
+| 事项 | 内容 | 证据 |
+| --- | --- | --- |
+| #3 恢复中途被打断 | 换图片前写的 `phase` 文件即标记；入口脚本发现 `/data/storage/.restore.*` 时先只启动 Postgres，执行 `dolphin recover`：库还没替换就把图片放回原处，删除 `dolphin_restore`、`dolphin_old`，再照常启动。`dolphin restore` 遇到上次留下的工作目录时先停下服务再放回图片 | `restore-test.sh` 第 5、6 步 |
+| #4 备份失败的清理 | `backup` 用 `trap` 删除这次的临时目录和 `.part`，开始前删除之前被杀的备份留下的 `.part`；空归档算失败；`dolphin status` 只认完整、非空的归档，没有时写 `none` | 第 1b 步：替身 `age` 写出一半后失败，不留 `.part` 与 `/tmp` 目录，`status` 仍是上一个备份 |
+| #5 备份与恢复互斥 | `restore` 取 `/data/run/restore.lock`（另一个恢复直接拒绝）和 `/data/run/data.lock`（等正在进行的备份最多 10 分钟）；`backup` 取 `data.lock`，最多等 1 小时；恢复自己的安全备份在锁内进行 | 第 4 步：恢复停在 `pg_restore` 时，第二个恢复被拒绝，备份一直等待、不写任何文件 |
+| #6 秘密文件 | 先算出四个键，写 `env.tmp`（`umask 077`）再 `mv`；每次启动检查四个键都不为空，缺哪个报哪个并退出 | 第 0 步：只有 `POSTGRES_PASSWORD` 的 `env` 让容器报 `has no JWT_SECRET` 并退出；正常启动后 `env` 为 600、不留 `env.tmp` |
+| #7 补做备份 | `dolphin-backup-schedule` 启动后等迁移完成（新命令 `dolphin ready`），一天内没有完整备份就立即备份一次 | 新卷启动即有一个备份；把备份改成两天前再重启调度，补做一个；一天内有备份时不补做 |
+| #8 `jobs fetch` | 品种列表单独查询，psql 失败或列表为空时报错、写 `wealth.fetch_failed`（`symbol` 为空），退出码 1 | `smoke-test.sh`：`products` 为 `1` 和 `[]` 时都失败并写日志 |
+| #9 CI 与基础镜像 | 新的 `build` 任务只构建一次，`docker save` 为工作流产物并记下 sha256；`image`、`e2e` 以及每周的 `perf`、`upgrade`、`rollback` 都校验后载入它；`image` 推送 `ci-<sha>` 时记下 digest，`publish` 按这个 digest 打 `main`、`sha-<sha>`。Dockerfile 的六个基础镜像钉成「标签@sha256」，更新办法写在 Dockerfile 开头与 PHASE-1.md §9.1 | 推送后的 CI：`publish` 按 `image` 记下的 digest 打标签 |
+| #10 其他版本的备份 | 解包后用 `pg_restore --data-only` 读出备份的 `app_migrations`，与镜像的迁移文件比对，不同就在备份和停服务之前拒绝：较早的版本提示用那个版本的镜像恢复再启动本镜像（与升级相同），较新的提示用那个版本的镜像；备份新带 `version` 文件，消息里写出备份时的镜像版本。不在恢复里自动迁移，回滚流程不受影响。`dolphin health` 在 `dolphin-migrate` 结束后核对迁移记录与迁移文件，`dolphin status` 新增 `migrations` 一行 | 第 7 步：镜像多一个迁移、库多一个迁移两种情况都拒绝且不变，`health` 失败并写出 `missing`/`unknown`；回滚测试照常通过 |
+| #23 文档 | PHASE-1.md §9.5 新增「恢复其他版本的备份」；§9.2～§9.4、§10 与 README 同步 | 本提交 |
+
+### 已确认的取舍
+
+- 恢复其他版本的备份一律拒绝，不提供「恢复后自动迁移」的选项：较早版本的备份按回滚的办法在旧镜像里恢复，再启动新镜像迁移，走的都是已有测试覆盖的路径。
+- `backup` 等恢复最多 1 小时、`restore` 等备份最多 10 分钟；第二个恢复不排队，直接拒绝。
+- apt 安装的包随 Postgres 基础镜像的 Debian 源，不单独钉版本；基础镜像的 digest 需要人工定期更新（建议每月一次）。
+- CI 的端到端测试要等镜像构建完再开始，总时长比各自构建时多几分钟。
+- `e2e-test.sh` 起容器前放一个当天的占位备份，调度器启动时不补做备份，避免 `backup.create` 在快照之后写进日志。
+
+### 正式服务器升级时注意
+
+- 不需要手动操作。新镜像第一次启动时自动建立 `/data/run/data.lock`、`/data/run/restore.lock`；之后的备份多一个 `version` 文件，旧镜像的 `restore` 照常能恢复。
+- 正式服务器用 `docker compose build` 从源码构建，第一次构建会按钉住的 digest 拉取基础镜像。
+- 只要求 `/data/secrets/env` 四个键齐全；正式服务器的文件是首次启动时完整写入的，不受影响。
+- 升级后 `dolphin status` 多一行 `migrations: as this image's`；`dolphin health` 在迁移不一致时会失败，升级、回滚的步骤不变。
+
+### 上线前仍需完成的事项
+
+- 在正式服务器上做一次「恢复中途停容器 → 重新启动」的演练，确认日志出现 `a restore was stopped midway`、图片与库一致。
+- 考虑用 Dependabot 等工具提醒更新 Dockerfile 里的 digest（需要新增 `.github/dependabot.yml`）。
+
 ## 2026-12-01 · 审查修复：账务与定时任务
 
 修复 `docs/audit/audit-2026-12-01.md` 的 Must #1、#2，Should #11、#12、#13、#19，Nice #22。迁移 `20261228000000_wealth_jobs.sql`、`20261228000100_wealth_correct_closed_day.sql`、`20261228000200_cash_payout_limit.sql`，pgTAP `63_ledger_audit_fixes.sql`、`64_wealth_lock_order.sql`。

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Operations CLI: dolphin create-admin <login> | reset-admin | backup | backups | restore <file> | check | jobs [run|fetch|clean] | status | health
+# Operations CLI: dolphin create-admin <login> | reset-admin | backup | backups | restore <file> | check | jobs [run|fetch|clean] | status | health | ready
 # With BACKUP_RECIPIENT (an age public key) backups are encrypted to it (.tar.gz.age); restoring one reads the
 # matching private key from stdin: docker exec -i dolphincloud dolphin restore <file> < backup-key.txt
 set -euo pipefail
@@ -18,59 +18,91 @@ select app_private.log_system(:'action', jsonb_build_object('file', :'file'));
 SQL
 }
 
+# Backups and restores take turns: a backup waits for a running restore (or backup), so it never packs one database
+# with another's files; a second restore is refused at once. restore's own backup of the current data runs inside its
+# lock (DOLPHIN_LOCKED). The lock files are readable by all, so backup-schedule (dolphin) and docker exec (root) share them.
+lockfile() { [ -e "$1" ] || (umask 022 && : >> "$1"); echo "$1"; }
+
+# A backup is only ever a whole archive: one that fails or is killed leaves no .part, nor its work directory.
 backup() {
-  local name tmp
   umask 077
-  name="dolphin-$(date +%Y%m%d-%H%M%S).tar.gz${BACKUP_RECIPIENT:+.age}"
-  tmp=$(mktemp -d)
+  if [ -z "${DOLPHIN_LOCKED:-}" ]; then
+    exec 9<"$(lockfile /data/run/data.lock)"
+    flock -w 3600 9 || { echo "dolphin backup: a restore has been running for an hour; no backup made" >&2; exit 1; }
+  fi
+  rm -f "$BACKUPS"/dolphin-*.part # a killed backup's: none runs but this one
+  BACKUP_NAME="dolphin-$(date +%Y%m%d-%H%M%S).tar.gz${BACKUP_RECIPIENT:+.age}"
+  BACKUP_TMP=$(mktemp -d)
+  trap 'rm -rf "$BACKUP_TMP" "$BACKUPS/$BACKUP_NAME.part"' EXIT
+  # version: the image that made it, which restore names when the backup's migrations are not this image's.
+  echo "${DOLPHIN_VERSION:-unknown}" > "$BACKUP_TMP/version"
   # 文件传输 keeps files for 7 days only: neither they nor their records are backed up, nor is Storage's JWT secret.
-  pg_dump -h /var/run/postgresql -U postgres -d postgres -Fc -f "$tmp/db.dump" \
+  pg_dump -h /var/run/postgresql -U postgres -d postgres -Fc -f "$BACKUP_TMP/db.dump" \
     --exclude-table-data='public.transfer*' --exclude-table-data=app_private.jwt_secret
   if [ -n "${BACKUP_RECIPIENT:-}" ]; then
-    tar -cz --exclude=storage/files/dolphin/transfers --exclude='storage/.restore.*' -C "$tmp" db.dump -C /data storage | age -r "$BACKUP_RECIPIENT" -o "$BACKUPS/$name.part"
+    tar -cz --exclude=storage/files/dolphin/transfers --exclude='storage/.restore.*' -C "$BACKUP_TMP" db.dump version -C /data storage | age -r "$BACKUP_RECIPIENT" -o "$BACKUPS/$BACKUP_NAME.part"
   else
-    echo "BACKUP_RECIPIENT is not set: $name is not encrypted" >&2
-    tar -czf "$BACKUPS/$name.part" --exclude=storage/files/dolphin/transfers --exclude='storage/.restore.*' -C "$tmp" db.dump -C /data storage
+    echo "BACKUP_RECIPIENT is not set: $BACKUP_NAME is not encrypted" >&2
+    tar -czf "$BACKUPS/$BACKUP_NAME.part" --exclude=storage/files/dolphin/transfers --exclude='storage/.restore.*' -C "$BACKUP_TMP" db.dump version -C /data storage
   fi
-  mv "$BACKUPS/$name.part" "$BACKUPS/$name"
-  rm -rf "$tmp"
+  [ -s "$BACKUPS/$BACKUP_NAME.part" ] || { echo "dolphin backup: the archive is empty" >&2; exit 1; }
+  mv "$BACKUPS/$BACKUP_NAME.part" "$BACKUPS/$BACKUP_NAME"
   find "$BACKUPS" -name 'dolphin-*.tar.gz*' ! -name '*.part' -mtime +"$BACKUP_RETENTION_DAYS" -delete
-  audit backup.create "$name"
-  echo "$BACKUPS/$name"
+  audit backup.create "$BACKUP_NAME"
+  echo "$BACKUPS/$BACKUP_NAME"
+}
+
+# The newest whole backup (an archive, not empty, no .part), or nothing.
+latest_backup() {
+  find "$BACKUPS" -maxdepth 1 -type f -size +0 \( -name 'dolphin-*.tar.gz' -o -name 'dolphin-*.tar.gz.age' \) -printf '%T@ %f\n' \
+    | sort -rn | head -1 | cut -d' ' -f2-
 }
 
 # restore <file>: a failure at any step, or the run being killed, leaves a working site with either the current data or
 # the backup's, never a mix of the two or neither:
-# - the archive is unpacked and checked, and the current data backed up, before anything is stopped or replaced;
+# - one restore at a time, and none while a backup runs (it waits up to 10 minutes for that backup to finish);
+# - the archive is unpacked and checked, its migrations compared with this image's, and the current data backed up,
+#   before anything is stopped or replaced. A backup whose migrations are not exactly this image's is refused: restored
+#   here it would run without the migrations it lacks, or with ones this image does not know (see restore_versions);
 # - the backup goes into a new database, dolphin_restore, that replaces postgres in one transaction (two renames); the
 #   old one, dolphin_old, is dropped after that. Whatever came after the backup (a later version's tables, functions,
 #   foreign keys to the backed-up tables, default privileges) neither blocks the restore nor stays behind;
 # - Storage's files are unpacked next to the current ones (on the same file system: /data/storage may be a mount point
-#   of its own) and swapped in by renames before the database; while dolphin_restore has not replaced postgres, the
-#   current files can be put back from the work directory, by the trap or by the next restore after a kill;
+#   of its own) and swapped in by renames before the database; the work directory's phase file marks the swap. While
+#   dolphin_restore has not replaced postgres, the current files can be put back from the work directory: by the trap,
+#   by the entrypoint when the container is started again (`dolphin recover`), or by the next restore, which stops the
+#   services first;
 # - the trap, set before the services are stopped, starts them all again however the run ends.
 SERVICES="auth rest storage caddy backup-schedule dolphin-jobs" # no dolphin-jobs before M7, where a rollback runs this
 restore() {
   local file="$BACKUPS/$(basename "${1:?usage: dolphin restore <file>}")" safety p try
   [ -f "$file" ] || { echo "No such backup: $file" >&2; exit 1; }
-  restore_leftovers
-  WORK=$(mktemp -d /data/storage/.restore.XXXXXX) STOPPED=
+  exec 8<"$(lockfile /data/run/restore.lock)"
+  flock -n 8 || { echo "Another restore is running; nothing was changed." >&2; exit 1; }
+  exec 9<"$(lockfile /data/run/data.lock)"
+  flock -w 600 9 || { echo "A backup has been running for 10 minutes; try again when it has finished. Nothing was changed." >&2; exit 1; }
+  export DOLPHIN_LOCKED=1
+  WORK= STOPPED=
   trap restore_end EXIT
   trap 'exit 1' INT TERM HUP
+  # A restore killed midway: its services may still be stopped; they are, before its files are put back.
+  if compgen -G '/data/storage/.restore.*' >/dev/null; then restore_stop; fi
+  restore_leftovers
+  WORK=$(mktemp -d /data/storage/.restore.XXXXXX)
   case "$file" in
     *.age) age -d -i - "$file" | tar -xz -C "$WORK" ;;
     *) tar -xzf "$file" -C "$WORK" ;;
   esac
   [ -f "$WORK/db.dump" ] && [ -d "$WORK/storage" ] \
     || { echo "Not a dolphin backup (it needs db.dump and storage/): $file. Nothing was changed." >&2; exit 1; }
+  restore_versions "$WORK"
   # backup in a run of its own: in `x=$(f) || ...` bash ignores set -e inside f, so a failed pg_dump would not stop it.
   if ! safety=$(bash "${BASH_SOURCE[0]}" backup | tail -1) || [ ! -s "$safety" ]; then
     echo "Backing up the current data failed (see above), so nothing was restored. Nothing was changed." >&2
     exit 1
   fi
   echo "Backing up current data first: $safety"
-  STOPPED=1
-  for p in $SERVICES; do supervisorctl stop "$p" >/dev/null 2>&1 || true; done # one already FATAL or EXITED is fine
+  restore_stop
   PGOPTIONS='-c client_min_messages=warning' psql_ -qc 'drop database if exists dolphin_restore with (force)' \
     -c 'drop database if exists dolphin_old with (force)' -c 'create database dolphin_restore template template0'
   pg_restore -h /var/run/postgresql -U postgres -d dolphin_restore --single-transaction --exit-on-error "$WORK/db.dump"
@@ -100,6 +132,39 @@ SQL
   echo "Restored $file"
 }
 
+# restore_versions <work directory>: the backup's migrations (its app_migrations) must be exactly this image's. One
+# from an earlier version is restored by that version's image (PHASE-1.md §9.5), after which this image is started
+# again and migrates it as at an upgrade; one from a later version, by that version's image.
+restore_versions() {
+  local theirs ours version missing extra
+  theirs=$(pg_restore --data-only --schema=public --table=app_migrations -f - "$1/db.dump" \
+    | awk -F'\t' '/^COPY public\.app_migrations /{on=1; next} /^\\\.$/{on=0} on{print $1}' | LC_ALL=C sort) \
+    || { echo "The backup's db.dump cannot be read (see above); nothing was changed." >&2; exit 1; }
+  [ -n "$theirs" ] || { echo "The backup's database has no migrations (public.app_migrations); nothing was changed." >&2; exit 1; }
+  ours=$(cd /opt/dolphin/migrations && ls -- *.sql | LC_ALL=C sort)
+  version=$(cat "$1/version" 2>/dev/null || echo "unknown: made before backups recorded it")
+  missing=$(LC_ALL=C comm -13 <(echo "$theirs") <(echo "$ours"))
+  extra=$(LC_ALL=C comm -23 <(echo "$theirs") <(echo "$ours"))
+  if [ -n "$extra" ]; then
+    echo "This backup is from a later version (image $version) than this one ($DOLPHIN_VERSION): this image lacks" \
+      "$(wc -l <<<"$extra" | tr -d ' ') of its migrations, the last $(tail -1 <<<"$extra"). Restore it with that version's" \
+      "image. Nothing was changed." >&2
+    exit 1
+  fi
+  if [ -n "$missing" ]; then
+    echo "This backup is from an earlier version (image $version) than this one ($DOLPHIN_VERSION): it lacks" \
+      "$(wc -l <<<"$missing" | tr -d ' ') of this image's migrations, from $(head -1 <<<"$missing"). Start that version's" \
+      "image on this volume and restore it there (PHASE-1.md §9.5), then start this image again, which backs up and" \
+      "migrates it. Nothing was changed." >&2
+    exit 1
+  fi
+}
+
+restore_stop() {
+  STOPPED=1
+  for p in $SERVICES; do supervisorctl stop "$p" >/dev/null 2>&1 || true; done # one already FATAL or EXITED is fine
+}
+
 # restore_swap <from> <to>: moves the entries of <from> into <to>, leaving out restore's work directories.
 restore_swap() {
   local e
@@ -126,8 +191,9 @@ restore_unswap() {
 
 restore_end() {
   local status=$? p
-  if restore_unswap "$WORK"; then rm -rf "$WORK"
-  else echo "dolphin: Storage's files could not be checked; the next restore puts them right ($WORK)." >&2; fi
+  if [ -z "$WORK" ]; then :
+  elif restore_unswap "$WORK"; then rm -rf "$WORK"
+  else echo "dolphin: Storage's files could not be checked; the next start or restore puts them right ($WORK)." >&2; fi
   if [ -n "$STOPPED" ]; then
     for p in $SERVICES; do supervisorctl start "$p" >/dev/null 2>&1 || true; done
     for p in auth rest storage caddy backup-schedule; do
@@ -146,6 +212,15 @@ restore_leftovers() {
     restore_unswap "$d" || { echo "Cannot tell whether $d holds Storage's current files; is Postgres running?" >&2; exit 1; }
     rm -rf "$d"
   done
+}
+
+# recover: run by dolphin-entrypoint, with Postgres up and no other service, when a restore was stopped midway (the
+# container stopped, killed or out of memory, a power cut): puts the files back as restore_leftovers does and drops the
+# databases that restore left, so the site starts with the data and files of one version.
+recover() {
+  restore_leftovers
+  PGOPTIONS='-c client_min_messages=warning' psql_ -qc 'drop database if exists dolphin_restore with (force)' \
+    -c 'drop database if exists dolphin_old with (force)'
 }
 
 # Storage's JWT secret into app_private.jwt_secret, with which the database signs 文件传输's Storage URLs; dolphin-migrate
@@ -251,8 +326,17 @@ jobs_clean() {
 # values follow. A product none answers for is said, logged as wealth.fetch_failed and tried again at the next fetch;
 # the others go on. Exits 1 when any failed; a trading day still missing is entered by hand.
 jobs_fetch() {
-  local key symbol src url secid body out errors failed=0
+  local key symbol src url secid body out errors products failed=0
   ready
+  # The product list in a run of its own, so a failed psql or an empty list fails the fetch instead of fetching nothing.
+  if ! products=$(psql_ -qAt -c "select p ->> 'key' || '|' || (p ->> 'symbol') from jsonb_array_elements(app_private.setting('wealth_params') -> 'products') p") \
+     || [ -z "$products" ]; then
+    echo "wealth: could not read the products from wealth_params${products:+: $products}" >&2
+    psql_ -qAt >/dev/null 2>&1 <<'SQL' || true
+select app_private.log_system('wealth.fetch_failed', jsonb_build_object('symbol', null, 'error', 'could not read the products from wealth_params'));
+SQL
+    return 1
+  fi
   while IFS='|' read -r key symbol; do
     errors=
     for src in tencent sina eastmoney; do
@@ -278,7 +362,7 @@ select app_private.log_system('wealth.fetch_failed', jsonb_build_object('symbol'
 SQL
     echo "wealth: could not fetch $key ($symbol): $errors" >&2
     failed=1
-  done < <(psql_ -qAt -c "select p ->> 'key' || '|' || (p ->> 'symbol') from jsonb_array_elements(app_private.setting('wealth_params') -> 'products') p")
+  done <<<"$products"
   return $failed
 }
 
@@ -290,13 +374,35 @@ jobs_status() {
     || echo "jobs: unknown (database not ready)"
 }
 
-# The container's HEALTHCHECK: every service answers on its own port, Caddy is running and migrate has not failed.
+# migrations: the image's migrations the database has not applied, and the ones it has that the image does not know
+# (each line "missing <file>" or "unknown <file>"); nothing when they match.
+migrations() {
+  local applied
+  applied=$(psql_ -qAt -c 'select name from public.app_migrations order by name collate "C"') || return 1
+  LC_ALL=C comm -3 <(echo "$applied" | sed '/^$/d') <(cd /opt/dolphin/migrations && ls -- *.sql | LC_ALL=C sort) \
+    | sed 's/^\t/missing /; /^missing /!s/^/unknown /'
+}
+
+# One line for `dolphin status`.
+migrations_status() {
+  local m
+  if ! m=$(migrations 2>/dev/null); then echo "migrations: unknown (database not ready)"
+  elif [ -z "$m" ]; then echo "migrations: as this image's"
+  else echo "migrations: not this image's: $(tr '\n' ' ' <<<"$m")"; fi
+}
+
+# The container's HEALTHCHECK: every service answers on its own port, Caddy is running, migrate has not failed, and once
+# it has finished the database has exactly the image's migrations.
 health() {
+  local diff
   curl -fsS -o /dev/null http://127.0.0.1:9999/health
   curl -fsS -o /dev/null http://127.0.0.1:3000/
   curl -fsS -o /dev/null http://127.0.0.1:5000/status
   supervisorctl status caddy | grep -q RUNNING
   ! supervisorctl status migrate | grep -qE 'FATAL|BACKOFF'
+  supervisorctl status migrate | grep -qE 'RUNNING|STARTING' && return 0
+  diff=$(migrations)
+  [ -z "$diff" ] || { echo "The database's migrations are not this image's:" >&2; head -5 <<<"$diff" >&2; return 1; }
 }
 
 case "${1:-}" in
@@ -308,9 +414,12 @@ case "${1:-}" in
   backup)  backup ;;
   backups) ls -1t "$BACKUPS" | grep -E '^dolphin-.*\.tar\.gz(\.age)?$' || true ;;
   restore) restore "${2:-}" ;;
-  status)  supervisorctl status || true; echo "version: $DOLPHIN_VERSION"; echo "latest backup: $(ls -1t "$BACKUPS" | head -1)"
+  recover) recover ;;
+  ready)   ready ;;
+  status)  supervisorctl status || true; echo "version: $DOLPHIN_VERSION"; echo "latest backup: $(latest_backup | grep . || echo none)"
+           migrations_status
            if [ -n "${BACKUP_RECIPIENT:-}" ]; then echo "backups encrypted to: $BACKUP_RECIPIENT"; else echo "backups encrypted: no (set BACKUP_RECIPIENT)"; fi
            jobs_status ;;
   health)  health ;;
-  *) echo "usage: dolphin create-admin <login> | backup | backups | restore <file> | check | jobs [run|fetch|clean] | status | health" >&2; exit 2 ;;
+  *) echo "usage: dolphin create-admin <login> | backup | backups | restore <file> | check | jobs [run|fetch|clean] | status | health | ready" >&2; exit 2 ;;
 esac

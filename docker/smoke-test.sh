@@ -2,7 +2,8 @@
 # M0 smoke test: run the image with DOLPHIN_DOMAIN=localhost and check, over HTTPS (Caddy's local CA):
 # HTTP → HTTPS redirect, security headers, non-root services, migration checksums, health check, login, lockout,
 # password rule, create-admin, RPC, image upload and public read, 公开页面 (server time, rates, 文件传输 through Storage,
-# client IPs), encrypted backup → change → restore, the scheduled jobs and their catch-up after a restart, container restart.
+# client IPs), encrypted backup → change → restore, the scheduled jobs (a fetch whose product list cannot be read fails)
+# and their catch-up after a restart, container restart.
 # Usage: docker/smoke-test.sh [image]   (default dolphin-cloud:dev). Removes only the container and volume it created.
 set -euo pipefail
 IMAGE=${1:-dolphin-cloud:dev}
@@ -99,6 +100,20 @@ OUT=$(docker exec "$NAME" dolphin jobs run) || fail "dolphin jobs run: $OUT"
 grep -qvE "^(Nothing to catch up|weekly $(sql "select app_private.cn_date(now())") done)\$" <<<"$OUT" && fail "dolphin jobs run caught up more than today's weekly job: $OUT"
 [ "$(docker exec "$NAME" dolphin jobs run)" = "Nothing to catch up" ] || fail "dolphin jobs run when up to date"
 pass "dolphin-jobs runs; dolphin jobs and dolphin status show the jobs up to yesterday"
+
+# A product list that cannot be read (the query fails, or there are no products) fails `dolphin jobs fetch` and is
+# logged, instead of fetching nothing and passing.
+PARAMS=$(sql "select value from public.settings where key = 'wealth_params'")
+LOGGED=$(sql "select count(*) from public.audit_log where action = 'wealth.fetch_failed'")
+for broken in '1' '[]'; do
+  sql "update public.settings set value = jsonb_set(value, '{products}', '$broken') where key = 'wealth_params'"
+  OUT=$(docker exec "$NAME" dolphin jobs fetch 2>&1) && { sql "update public.settings set value = '$PARAMS' where key = 'wealth_params'"; fail "dolphin jobs fetch passed with products $broken: $OUT"; }
+  grep -q 'could not read the products' <<<"$OUT" || fail "dolphin jobs fetch with products $broken: $OUT"
+done
+sql "update public.settings set value = '$PARAMS' where key = 'wealth_params'"
+[ "$(sql "select count(*) from public.audit_log where action = 'wealth.fetch_failed' and after ->> 'error' like 'could not read the products%'")" -ge 2 ] \
+  || fail "the failed fetches are not in audit_log (before: $LOGGED)"
+pass "dolphin jobs fetch fails and logs wealth.fetch_failed when the products cannot be read"
 
 USER_ID=$(sql "select app_private.create_login('admin@staff.dolphin.internal', 'Smoke-pass-1')")
 TOKEN=$(login admin@staff.dolphin.internal Smoke-pass-1)

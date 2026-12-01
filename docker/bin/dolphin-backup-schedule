@@ -1,6 +1,13 @@
 #!/bin/bash
-# Run `dolphin backup` and then `dolphin check` every day at BACKUP_TIME (HH:MM, container time zone).
+# Run `dolphin backup` and then `dolphin check` every day at BACKUP_TIME (HH:MM, container time zone). At start, once the
+# migrations are applied, a backup is made first when the latest whole one is more than a day old (or there is none),
+# so a stop over BACKUP_TIME does not leave a day without one.
 set -euo pipefail
+until dolphin ready >/dev/null 2>&1; do sleep 10; done
+if [ -z "$(find /data/backups -maxdepth 1 -type f -size +0 \( -name 'dolphin-*.tar.gz' -o -name 'dolphin-*.tar.gz.age' \) -mmin -1440)" ]; then
+  echo "dolphin-backup-schedule: no backup within a day; backing up now"
+  dolphin backup || echo "dolphin-backup-schedule: backup failed" >&2
+fi
 while true; do
   now=$(date +%s)
   next=$(date -d "today $BACKUP_TIME" +%s)

@@ -41,7 +41,9 @@ pass "$OLD_REF: migrated, seeded, ledger checked"
 
 stop
 start "$IMAGE" "$(ls "$ROOT"/supabase/migrations/*.sql | wc -l | tr -d ' ')"
-[ -n "$(docker exec "$NAME" dolphin backups)" ] || fail "no backup before the upgrade migrated"
+# backup-schedule also backs up at start when there is none within a day; the one before migrating is dolphin-migrate's.
+[ -n "$(docker exec "$NAME" dolphin backups)" ] && docker logs "$NAME" 2>&1 | grep -q 'image version changed, backing up before migrating' \
+  || fail "no backup before the upgrade migrated"
 docker exec "$NAME" dolphin check || fail "new image: dolphin check"
 ledger > "$WORK/after"
 diff "$WORK/before" "$WORK/after" || fail "balances or stock changed in the upgrade"

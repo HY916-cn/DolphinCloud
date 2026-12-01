@@ -24,6 +24,9 @@ MIGRATIONS=$(ls "$ROOT"/supabase/migrations/*.sql | wc -l | tr -d ' ') # the see
 
 remove() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
 trap remove EXIT
+# backup-schedule backs up at start when there is no backup within a day; its backup.create would land in audit_log
+# after the snapshot, while a spec runs. A stand-in backup from today keeps it from backing up.
+docker run --rm -v "$NAME-data:/data" --entrypoint sh "$IMAGE" -c 'mkdir -p /data/backups && echo e2e > /data/backups/dolphin-e2e.tar.gz'
 docker run -d --name "$NAME" -p 127.0.0.1::443 -v "$NAME-data:/data" -e DOLPHIN_DOMAIN=localhost "$IMAGE" >/dev/null
 PORT=$(docker port "$NAME" 443/tcp | head -1 | sed 's/.*://') # Docker picks a free host port
 for _ in $(seq 1 90); do

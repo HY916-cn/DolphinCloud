@@ -1,35 +1,31 @@
 # syntax=docker/dockerfile:1
-# Component versions follow Supabase's official self-hosted docker-compose.yml.
-# Upgrade them together, then rerun docker/smoke-test.sh.
-ARG POSTGRES_MAJOR=17
-ARG AUTH_VERSION=v2.197.0
-ARG POSTGREST_VERSION=v14.18
-ARG STORAGE_VERSION=v1.81.0
-ARG CADDY_VERSION=2.10
-ARG NODE_VERSION=24
-
-FROM supabase/gotrue:${AUTH_VERSION} AS auth
-FROM postgrest/postgrest:${POSTGREST_VERSION} AS postgrest
-FROM caddy:${CADDY_VERSION} AS caddy
-FROM supabase/storage-api:${STORAGE_VERSION} AS storage-upstream
+# Component versions follow Supabase's official self-hosted docker-compose.yml. Every base image is pinned to the
+# digest of its multi-platform index, so a tag pushed again upstream cannot change what is built. To upgrade one (or
+# take a base image's security updates), change the tag and its digest together, the digest from
+#   docker buildx imagetools inspect <image>:<tag> --format '{{json .Manifest.Digest}}'
+# then rerun docker/smoke-test.sh and the tests of PHASE-1.md §10. The three node stages use the same image.
+FROM supabase/gotrue:v2.197.0@sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b AS auth
+FROM postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf AS postgrest
+FROM caddy:2.10@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb AS caddy
+FROM supabase/storage-api:v1.81.0@sha256:98ffec5d0678803783c30e404c27f4ec65e97efbe014088f2a86b4b8b54b9f54 AS storage-upstream
 
 # The upstream Storage image is Alpine (musl); rebuild its one native module for glibc.
-FROM node:${NODE_VERSION}-bookworm-slim AS storage
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS storage
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 COPY --from=storage-upstream /app /app
 RUN cd /app && npm rebuild fs-xattr
 
-FROM node:${NODE_VERSION}-bookworm-slim AS node
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS node
 
 # The web app (client/), exported as a single-page app.
-FROM node:${NODE_VERSION}-bookworm-slim AS client
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS client
 WORKDIR /client
 COPY client/package.json client/package-lock.json ./
 RUN npm ci
 COPY client/ ./
 RUN npm run build
 
-FROM postgres:${POSTGRES_MAJOR}-bookworm
+FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 ARG DOLPHIN_VERSION=dev
 RUN apt-get update \
  && apt-get install -y --no-install-recommends supervisor curl ca-certificates libcap2-bin age "postgresql-$PG_MAJOR-pgtap" \

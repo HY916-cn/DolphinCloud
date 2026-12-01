@@ -793,11 +793,11 @@ supabase/
   tests/                pgTAP 测试（`helpers/setup.psql` 为公用辅助）
   seed.sql              开发种子数据（银行管理员 `admin`、运维员 `ops01`、柜员 `teller01`、行长 `president01`、财务 `accountant01`、库管 `keeper01`、三名学生、商品与几笔交易；`teller01` 已上班，备用金 1 元 × 50、2 元 × 50、5 元 × 20、10 元 × 20 张；密码均为固定测试密码 `a12345678`）
 docker/
-  Dockerfile            多阶段构建，开头 ARG 锁定组件版本
+  Dockerfile            多阶段构建，每个基础镜像钉在标签加 digest 上
   smoke-test.sh         单容器冒烟测试（M0）
   upgrade-test.sh       从指定的旧提交升级到新镜像：迁移、升级前备份、余额与库存不变、自检
   rollback-test.sh      从指定的旧提交升级到新镜像再按 9.5 回滚：库结构与余额、库存恢复到备份时，旧镜像正常办理
-  restore-test.sh       dolphin restore 的失败与中断：安全备份失败、归档不完整、服务已 FATAL、恢复中途被杀
+  restore-test.sh       备份与恢复的失败与中断：安全备份失败、归档不完整、服务已 FATAL、恢复中途被杀（下次恢复或容器重启放回）、恢复与备份互斥、备份失败不留残留、启动时补做备份、其他版本的备份被拒绝、秘密文件缺键
   db-test.sh            在镜像上运行 supabase/tests 的 pgTAP 测试（M1）
   perf-test.sh          全校规模（2000 名学生、10 万笔流水）的性能与越权修改检查
   sim-test.sh           2000 名学生跑满一学期的定时任务模拟：锚点范围、每天自检、run_daily 用时、定期、理财与贷款收尾（PHASE-2.md §17）
@@ -877,7 +877,9 @@ docker/rollback-test.sh <生产环境当前的提交>
 2. `storage`：把官方 Storage 镜像（Alpine）中的 `/app` 复制到 `node:24-bookworm-slim`，为 glibc 重新编译其中唯一的原生模块 `fs-xattr`。
 3. 最终阶段基于 `postgres:17-bookworm`：复制 Auth、PostgREST、Caddy 二进制，Storage 与 Node 运行时，前端静态文件，迁移文件，`init/`、`bin/`；安装 supervisord。
 
-镜像推送到 GitHub Container Registry（`ghcr.io/hy916-cn/dolphin-cloud`）：CI 在 `main` 每次全部通过后给测过的镜像加上 `main` 与 `sha-<7 位提交号>` 标签（镜像测试通过时先以 `ci-<7 位提交号>` 推送），正式发布时另打语义化版本标签（如 `1.0.0`）。
+每个基础镜像（Auth、PostgREST、Caddy、Storage、Node、Postgres）在 `FROM` 里写成「标签@sha256:digest」，digest 是多平台索引的，上游重推同一标签也不会改变构建结果。升级组件或取基础镜像的安全更新时，标签和 digest 一起改，digest 用 `docker buildx imagetools inspect <镜像>:<标签> --format '{{json .Manifest.Digest}}'` 取，再跑第 10 节的测试；Postgres 与 Node 的 digest 建议每月更新一次。apt 安装的包（supervisor、age、pgTAP 等）随 Postgres 基础镜像的 Debian 源，不单独钉版本。
+
+镜像推送到 GitHub Container Registry（`ghcr.io/hy916-cn/dolphin-cloud`）：CI 只构建一次镜像，所有测试都在这同一个镜像上运行；推送到 `main` 时，镜像测试通过后以 `ci-<7 位提交号>` 推送并记下 digest，全部通过后按这个 digest 加上 `main` 与 `sha-<7 位提交号>` 标签，发布的就是测过的镜像。正式发布时另打语义化版本标签（如 `1.0.0`）。
 
 ### 9.2 启动
 
@@ -887,7 +889,8 @@ docker run -d --name dolphin-cloud --restart unless-stopped --stop-timeout 120 -
 
 入口脚本顺序：
 
-1. 首次启动：初始化数据库，执行 `init/`（创建 `anon`、`authenticated`、`service_role`、`authenticator`、`supabase_auth_admin`、`supabase_storage_admin` 等角色与 `auth`、`storage` schema），生成密钥。
+1. 首次启动：初始化数据库，执行 `init/`（创建 `anon`、`authenticated`、`service_role`、`authenticator`、`supabase_auth_admin`、`supabase_storage_admin` 等角色与 `auth`、`storage` schema），生成密钥。密钥先完整写入 `/data/secrets/env.tmp` 再改名为 `env`，首次启动中途被停不会留下写了一半的文件；每次启动都检查 `env` 里四个键（`POSTGRES_PASSWORD`、`JWT_SECRET`、`ANON_KEY`、`SERVICE_ROLE_KEY`）都不为空，缺哪个就报出哪个并停止启动（已有数据库的密钥不能重新生成，要放回这个数据卷原来的 `env`）。
+1. 上次 `dolphin restore` 中途被停（容器被停或被杀、内存不足、断电）时，`/data/storage` 下会留有恢复的工作目录：入口脚本先只启动 Postgres（只开本地 socket），执行 `dolphin recover`，库还没替换的就把图片放回原处，删除恢复留下的 `dolphin_restore`、`dolphin_old`，再停掉 Postgres 照常启动，日志写 `a restore was stopped midway`。站点因此总是同一个版本的库和图片。
 2. 每次启动：若数据库已有数据且镜像版本变化，先做一次升级前备份；Postgres 就绪后依次启动 Auth、Storage（各自执行内置迁移），执行 `supabase/migrations/` 中未应用的迁移（记录在 `app_migrations` 表，含每个文件的 sha256；已应用的文件内容变了就停止迁移并报错，`dolphin health` 随之失败；同一时间只有一个迁移进程），再启动 PostgREST 与 Caddy。
 3. 生成 `/config.js`，内容为站点地址与 anon key。
 
@@ -913,20 +916,25 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 | --- | --- |
 | `dolphin create-admin <账号>` | 创建银行管理员账号（全系统一个），打印随机初始密码 |
 | `dolphin reset-admin` | 银行管理员忘记密码时，生成并打印新的初始密码，解除停用和登录锁定，下次登录设置新密码 |
-| `dolphin backup` | 立即备份 |
+| `dolphin backup` | 立即备份。与 `dolphin restore` 互斥：恢复进行中时等它结束（最多 1 小时）再备份；失败或被中途终止时不留下 `.part` 和临时目录，下次备份前也会删掉之前被杀的备份留下的 `.part` |
 | `dolphin backups` | 列出备份文件 |
-| `dolphin restore <文件名>` | 恢复指定备份：解包并检查（必须有 `db.dump` 和 `storage/`，否则拒绝）→ 再备份一次当前数据（失败即停止，不动任何数据）→ 停止 API 进程和定时任务 → 把备份恢复到新库 → 把图片换成备份里的 → 在一个事务里把原库改名为 `dolphin_old`、新库改名为 `postgres`，再删除 `dolphin_old` → 启动。替换前任何一步失败，库和图片保持原样；无论成功失败，停掉的服务都重新启动（已经 FATAL 的服务不影响恢复）。备份之后新增的表、函数等不会留下。恢复中途被强行终止（`kill -9`、容器被停）时，`postgres` 库总是完整的；服务可能停着，重新执行 `dolphin restore`：它先把上次换到一半的图片放回原处、删除上次留下的库，再照常恢复。加密备份从标准输入读私钥：`docker exec -i dolphin-cloud dolphin restore <文件名> < backup-key.txt` |
+| `dolphin restore <文件名>` | 恢复指定备份：同一时间只能有一个恢复（另一个在进行时直接拒绝），正在备份时等它结束（最多 10 分钟）→ 解包并检查（必须有 `db.dump` 和 `storage/`，`db.dump` 读不出迁移记录也拒绝）→ 比对备份的迁移（`app_migrations`）与本镜像的迁移文件，不完全相同就拒绝、什么都不动：备份来自较早的版本时提示用那个版本的镜像恢复（见 9.5「恢复其他版本的备份」），来自较新的版本时提示用那个版本的镜像，消息里写出备份时的镜像版本 → 再备份一次当前数据（失败即停止，不动任何数据）→ 停止 API 进程和定时任务 → 把备份恢复到新库 → 把图片换成备份里的 → 在一个事务里把原库改名为 `dolphin_old`、新库改名为 `postgres`，再删除 `dolphin_old` → 启动。替换前任何一步失败，库和图片保持原样；无论成功失败，停掉的服务都重新启动（已经 FATAL 的服务不影响恢复）。备份之后新增的表、函数等不会留下。恢复中途被强行终止（`kill -9`、容器被停）时，`postgres` 库总是完整的；容器重新启动时入口脚本把换到一半的图片放回原处（见 9.2）；只杀了 `dolphin` 进程、容器还在运行时服务可能停着，重新执行 `dolphin restore`：它先停下服务，把上次换到一半的图片放回原处、删除上次留下的库，再照常恢复。加密备份从标准输入读私钥：`docker exec -i dolphin-cloud dolphin restore <文件名> < backup-key.txt` |
 | `dolphin check` | 运行 `app_private.check_balances()` 并输出结果；有不一致时退出码为 1 |
 | `dolphin jobs` | 定时任务（PHASE-2.md §13）每个任务处理到哪天、最后成功时间、最近一次失败，以及当前学期 |
 | `dolphin jobs run` | 立即补跑定时任务到昨天（周任务到今天的周一）；有任务失败时停在那天，退出码为 1 |
-| `dolphin jobs fetch` | 立即取理财六个品种最近 10 个交易日的日线写入 `wealth_days`（PHASE-2.md §10.10），每个品种依次试腾讯、新浪（只有 A 股）、东方财富；每个品种的某一天过了它的收盘后可写入时刻（A 股 15:30、恒生指数 16:40、纳斯达克 100 次日 06:00）才写入，写入后计入净值；某个品种都取不到时写日志 `wealth.fetch_failed`，其他品种照常，有取不到的退出码为 1。`dolphin-jobs` 每天 00:05 补跑前执行它，之后每 30 分钟执行一次 |
+| `dolphin jobs fetch` | 立即取理财六个品种（品种列表读不出或为空时报错、写日志 `wealth.fetch_failed`，退出码为 1）最近 10 个交易日的日线写入 `wealth_days`（PHASE-2.md §10.10），每个品种依次试腾讯、新浪（只有 A 股）、东方财富；每个品种的某一天过了它的收盘后可写入时刻（A 股 15:30、恒生指数 16:40、纳斯达克 100 次日 06:00）才写入，写入后计入净值；某个品种都取不到时写日志 `wealth.fetch_failed`，其他品种照常，有取不到的退出码为 1。`dolphin-jobs` 每天 00:05 补跑前执行它，之后每 30 分钟执行一次 |
 | `dolphin jobs clean` | 文件传输的清理（PHASE-2.md §13）：`app_private.clean_transfers()` 删除到期的取件、2 小时内没传完的发送、不再有取件的 Storage 记录和一天前的输错记录，再删除磁盘上不再有取件、3 小时内没有变动的文件夹；重复执行无影响。`dolphin-jobs` 每天 00:05 补跑之后执行 |
-| `dolphin status` | 各进程状态、版本、最近一次备份时间、备份是否加密、定时任务是否正常 |
-| `dolphin health` | 镜像的 `HEALTHCHECK`：Auth、PostgREST、Storage 各自应答且 Caddy 在运行 |
+| `dolphin status` | 各进程状态、版本、最近一次完整的备份（不算 `.part` 和空文件，没有时写 `none`）、库的迁移是否与本镜像相同（不同时列出 `missing`、`unknown` 的文件）、备份是否加密、定时任务是否正常 |
+| `dolphin health` | 镜像的 `HEALTHCHECK`：Auth、PostgREST、Storage 各自应答，Caddy 在运行，迁移没有失败；`dolphin-migrate` 结束后，库的迁移记录还必须与镜像的迁移文件完全相同（缺少的写 `missing`，镜像没有的写 `unknown`），否则失败 |
+| `dolphin ready` | 迁移全部应用后返回 0，3 分钟内没完成返回 1；`dolphin-backup-schedule` 启动时用它等迁移 |
 
 ### 9.4 备份
 
 - 备份目录权限 700、备份文件 600；备份与恢复都写入 `audit_log`（`backup.create` / `backup.restore`）。
+- 备份与恢复互斥（`/data/run/data.lock`、`/data/run/restore.lock`）：恢复期间的备份等恢复结束，不会把一个库和另一份图片打进同一个归档。
+- 备份失败（`pg_dump`、打包或加密出错、磁盘满）时删除这次的临时目录和 `.part`，只有完整的归档才改成正式文件名；`dolphin status` 和保留期清理都只看完整的归档。
+- 每个备份带一个 `version` 文件，写着做这个备份的镜像版本，恢复其他版本的备份被拒绝时提示用哪个镜像。
+- `dolphin-backup-schedule` 启动（容器启动、恢复之后）且迁移完成后，若最近一天内没有完整的备份，立即补做一次，停机跨过 `BACKUP_TIME` 也不会少一天的备份。
 - 每天 `BACKUP_TIME` 执行：`pg_dump -Fc` 全库 + `/data/storage` 打包为 `/data/backups/dolphin-YYYYMMDD-HHMM.tar.gz`，保留 `BACKUP_RETENTION_DAYS` 天。文件传输只保留 7 天，它的文件（`storage/files/dolphin/transfers`）和 `transfers`、`transfer_files`、`transfer_misses` 的数据不进备份，`app_private.jwt_secret` 的数据也不进；恢复后没有任何取件，已发出的取件码失效。
 - 设置 `BACKUP_RECIPIENT` 后备份用 [age](https://age-encryption.org) 加密为 `.tar.gz.age`，容器里只有公钥，没有私钥的人打不开备份。生成密钥：`docker run --rm --entrypoint age-keygen dolphin-cloud > backup-key.txt`，文件里 `# public key:` 后面就是公钥；`backup-key.txt` 离线保管（密码管理器或加密 U 盘），丢失后加密备份无法恢复。未设置时备份不加密，`dolphin backup`、`dolphin check` 和容器启动日志都会提示。
 - 备份后运行 `dolphin check`；发现不一致时写入 `audit_log`，后台首页对银行管理员显示提示。
@@ -941,6 +949,15 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 4. 回滚：用旧标签启动，再用新镜像里的 `dolphin` 恢复升级前的备份，步骤见下面的「回滚演练」第 5 步。
 
 升级安排在非营业时段进行。
+
+#### 恢复其他版本的备份
+
+`dolphin restore` 只恢复迁移与本镜像完全相同的备份，否则拒绝、什么都不动，消息里写出备份时的镜像版本（2026-12-01 以前的备份没有记，写 `unknown`，按备份日期找当时的版本）：
+
+- **备份来自较早的版本**（比如升级后想回到上周的备份）：在本镜像上直接恢复，站点会缺少本镜像的表和函数。做法是先用那个版本的镜像启动同一个数据卷，在里面恢复（步骤同下面「回滚演练」第 5 步，用本镜像里的 `dolphin`），确认无误后再用本镜像启动：入口脚本发现版本变化，先备份，再由 `dolphin-migrate` 补齐迁移，与一次普通的升级相同。
+- **备份来自较新的版本**：用那个版本的镜像恢复。
+
+`dolphin health` 在迁移结束后核对库的迁移记录与镜像的迁移文件，不同就失败，`dolphin status` 的 `migrations` 一行列出差在哪里。
 
 #### 回滚演练
 
@@ -1045,7 +1062,7 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 | 模拟 | `docker/sim-test.sh`：新容器里 2000 名学生、一个 18 周的学期和之后一周假期，每个上学日随机存取款、开定期与提前支取、六个品种的理财买入与次日起卖出（每个交易日固定的模拟涨跌）、放款与还款、信用分变动，学期中冻结一批账户，按天运行 `run_weekly`、`run_daily`（假期与学期内相同） | 每个周一都有锚点（19 个）且始终在 1%～4%，每天都计活期利息，每天 `check_balances` 无差异，单次 `run_daily` < 30 秒，到期的定期全部转回活期（更长的转入下学期），没有买入当天卖出的理财，每个品种每天都有净值，全部到期的贷款都已结清或逾期在册 |
 | 演练 | `docker/rehearsal-test.sh`：两个新容器按天跑过今天之前的 16 天（同一份数据与业务，跨两个周一和一个学期末），银行管理员的操作经 HTTPS 调用，六个品种的日线由 `dolphin jobs fetch` 从替身行情源取（不联网），净值随之计入；约 1～2 分钟 | 学期结转（PHASE-2 §6.3）：余额、信用分和未结的定期、理财、贷款原样转入下学期，`dolphin check` 一致，上学期按学期可查，只有补录、编辑能改；停机补跑（PHASE-2 §13）：一个容器 `docker stop` 3～6 天后 `docker start`，Postgres 正常关闭，`dolphin-jobs` 自己补跑，行情、净值和其他结果与每天运行的容器逐行相同 |
 
-CI（GitHub Actions，`.github/workflows/ci.yml`）：每次推送和每个 PR 同时运行三项：依赖审计、类型检查、代码检查与单元测试；构建镜像并运行 `docker/db-test.sh`、`docker/smoke-test.sh` 与 `docker/restore-test.sh`；端到端测试分 4 份在 4 台机器上同时运行（各自从 Actions 缓存构建镜像），失败时上传各份的 Playwright 结果。只改 Markdown 或 `docs/` 的推送不运行 CI。推送到 `main` 时，镜像测试通过后先以 `ci-<7 位提交号>` 推送到 GHCR，全部通过后再给同一镜像加上 `main` 与 `sha-<7 位提交号>` 标签（见 9.1）。每周一次（也可手动触发）另跑 `docker/perf-test.sh`、`docker/sim-test.sh`、`docker/rehearsal-test.sh`、`docker/upgrade-test.sh` 和 `docker/rollback-test.sh`，后两者从一周前的 `main` 升级到当前镜像，`rollback-test.sh` 再按 9.5 回滚到一周前的 `main`。
+CI（GitHub Actions，`.github/workflows/ci.yml`）：每次推送和每个 PR 先同时运行依赖审计、类型检查、代码检查与单元测试，和镜像构建；镜像只构建一次，作为工作流产物保存并记下 sha256，之后每个任务载入前先校验。镜像构建好后，`docker/db-test.sh`、`docker/smoke-test.sh` 与 `docker/restore-test.sh` 和分 4 份、在 4 台机器上的端到端测试同时在这个镜像上运行，失败时上传各份的 Playwright 结果。只改 Markdown 或 `docs/` 的推送不运行 CI。推送到 `main` 时，镜像测试通过后以 `ci-<7 位提交号>` 推送到 GHCR 并记下 digest，全部通过后按这个 digest 加上 `main` 与 `sha-<7 位提交号>` 标签（见 9.1）。每周一次（也可手动触发）另在同一个镜像上跑 `docker/perf-test.sh`、`docker/sim-test.sh`、`docker/rehearsal-test.sh`、`docker/upgrade-test.sh` 和 `docker/rollback-test.sh`，后两者从一周前的 `main` 升级到当前镜像，`rollback-test.sh` 再按 9.5 回滚到一周前的 `main`。
 
 依赖审计：`npm audit --omit=dev --json` 的结果交给 `.github/npm-audit.mjs` 判定，有 high 或 critical 级别、且不在脚本 `ALLOWED` 放行名单里的公告即失败；只因依赖了放行公告所在的包而被标记的上游包随之放行。放行名单目前只有 `GHSA-fc5q-39xc-vjpf`（picomatch ReDoS）：没有修复版本，只有 expo/metro 构建工具用到 picomatch，导出的静态站点不包含它；有修复版本后删去这一条。
 

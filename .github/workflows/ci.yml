@@ -1,10 +1,11 @@
-# CI (PHASE-1.md §10): every push and pull request runs the dependency audit, type check, lint and unit tests; builds
-# the image and runs the pgTAP and smoke tests on it; and runs the end-to-end tests in four shards side by side, each on
-# its own build of the image (from the GitHub Actions cache) and its own container. These jobs run in parallel. On a
-# push to main the image job pushes the image it tested as ci-<sha>, and once every job passes, publish tags that same
-# image main and sha-<sha> in GitHub Container Registry. Pushes that change only Markdown or
-# docs/ skip CI. The performance, simulation, rehearsal, upgrade and rollback tests (docker/perf-test.sh, sim-test.sh,
-# rehearsal-test.sh, upgrade-test.sh, rollback-test.sh) run weekly and on manual dispatch.
+# CI (PHASE-1.md §10): every push and pull request runs the dependency audit, type check, lint and unit tests, and builds
+# the image once. Every test then runs on that one build, loaded from the workflow artifact whose sha256 the build job
+# recorded: the image job runs the pgTAP, smoke and restore tests, and the end-to-end tests run in four shards side by
+# side, each in its own container. On a push to main the image job pushes the image it tested as ci-<sha> and records
+# its digest; once every job passes, publish tags that digest main and sha-<sha> in GitHub Container Registry, so the
+# published image is the one every test ran on. Pushes that change only Markdown or docs/ skip CI. The performance,
+# simulation, rehearsal, upgrade and rollback tests (docker/perf-test.sh, sim-test.sh, rehearsal-test.sh,
+# upgrade-test.sh, rollback-test.sh) run weekly and on manual dispatch, on the same build.
 name: CI
 
 on:
@@ -47,11 +48,10 @@ jobs:
       - run: npm test
         working-directory: client
 
-  image:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
+    outputs:
+      sha256: ${{ steps.save.outputs.sha256 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -65,6 +65,33 @@ jobs:
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Save the image
+        id: save
+        run: |
+          docker save dolphin-cloud:dev | gzip -1 > image.tar.gz
+          echo "sha256=$(sha256sum image.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image
+          path: image.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  image:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: image
+      - name: Load the image built once
+        run: echo "${{ needs.build.outputs.sha256 }}  image.tar.gz" | sha256sum -c && docker load < image.tar.gz && rm image.tar.gz
       - name: Database tests (pgTAP)
         run: docker/db-test.sh dolphin-cloud:dev
       - name: Smoke test
@@ -72,29 +99,23 @@ jobs:
       - name: Restore test
         run: docker/restore-test.sh dolphin-cloud:dev
       - name: Push the tested image
+        id: push
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           docker tag dolphin-cloud:dev "ghcr.io/hy916-cn/dolphin-cloud:ci-${GITHUB_SHA::7}"
-          docker push "ghcr.io/hy916-cn/dolphin-cloud:ci-${GITHUB_SHA::7}"
+          digest=$(docker push "ghcr.io/hy916-cn/dolphin-cloud:ci-${GITHUB_SHA::7}" | tee /dev/stderr | sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' | tail -1)
+          [ -n "$digest" ] || { echo "no digest from docker push" >&2; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
   e2e:
+    needs: build
     runs-on: ubuntu-latest
     strategy:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      - name: Build the image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
-        with:
-          context: .
-          file: docker/Dockerfile
-          build-args: DOLPHIN_VERSION=${{ github.sha }}
-          tags: dolphin-cloud:dev
-          load: true
-          cache-from: type=gha
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
@@ -102,6 +123,11 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci && npx playwright install --with-deps chromium webkit
         working-directory: client
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: image
+      - name: Load the image built once
+        run: echo "${{ needs.build.outputs.sha256 }}  image.tar.gz" | sha256sum -c && docker load < image.tar.gz && rm image.tar.gz
       - name: End-to-end tests (Playwright)
         run: docker/e2e-test.sh dolphin-cloud:dev --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -120,29 +146,26 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/hy916-cn/dolphin-cloud
+      DIGEST: ${{ needs.image.outputs.digest }}
     steps:
       - name: Publish the image
         run: |
+          [ -n "$DIGEST" ] || { echo "the image job recorded no digest" >&2; exit 1; }
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker buildx imagetools create -t "$IMAGE:main" -t "$IMAGE:sha-${GITHUB_SHA::7}" "$IMAGE:ci-${GITHUB_SHA::7}"
+          docker buildx imagetools create -t "$IMAGE:main" -t "$IMAGE:sha-${GITHUB_SHA::7}" "$IMAGE@$DIGEST"
+          docker buildx imagetools inspect "$IMAGE:main"
 
   perf:
-    needs: image
+    needs: build
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      # Same build as the image job; its layers come from the GitHub Actions cache that job just wrote.
-      - name: Build the image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          context: .
-          file: docker/Dockerfile
-          build-args: DOLPHIN_VERSION=${{ github.sha }}
-          tags: dolphin-cloud:dev
-          load: true
-          cache-from: type=gha
+          name: image
+      - name: Load the image built once
+        run: echo "${{ needs.build.outputs.sha256 }}  image.tar.gz" | sha256sum -c && docker load < image.tar.gz && rm image.tar.gz
       - name: Performance test (2000 students, 100 000 transactions)
         run: docker/perf-test.sh dolphin-cloud:dev
       - name: Simulation (2000 students, one 18-week term)
@@ -151,45 +174,35 @@ jobs:
         run: docker/rehearsal-test.sh dolphin-cloud:dev
 
   upgrade:
-    needs: image
+    needs: build
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      - name: Build the image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          context: .
-          file: docker/Dockerfile
-          build-args: DOLPHIN_VERSION=${{ github.sha }}
-          tags: dolphin-cloud:dev
-          load: true
-          cache-from: type=gha
+          name: image
+      - name: Load the image built once
+        run: echo "${{ needs.build.outputs.sha256 }}  image.tar.gz" | sha256sum -c && docker load < image.tar.gz && rm image.tar.gz
       # From main as it was a week ago, the image a weekly deploy upgrades from.
       - name: Upgrade test
         run: docker/upgrade-test.sh "$(git rev-list -n 1 --before='7 days ago' HEAD)" dolphin-cloud:dev
 
   rollback:
-    needs: image
+    needs: build
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      - name: Build the image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          context: .
-          file: docker/Dockerfile
-          build-args: DOLPHIN_VERSION=${{ github.sha }}
-          tags: dolphin-cloud:dev
-          load: true
-          cache-from: type=gha
+          name: image
+      - name: Load the image built once
+        run: echo "${{ needs.build.outputs.sha256 }}  image.tar.gz" | sha256sum -c && docker load < image.tar.gz && rm image.tar.gz
       # Upgrade from main as it was a week ago, then roll back to it.
       - name: Rollback test
         run: docker/rollback-test.sh "$(git rev-list -n 1 --before='7 days ago' HEAD)" dolphin-cloud:dev

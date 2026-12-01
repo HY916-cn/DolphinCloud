@@ -39,25 +39,38 @@ jwt() { # jwt <role>: long-lived HS256 API key signed with JWT_SECRET
 
 rand_hex() { node -e 'process.stdout.write(require("crypto").randomBytes(+process.argv[1]).toString("hex"))' "$1"; }
 
+# Written whole to env.tmp and renamed into place, so a first start stopped midway leaves no env, or a whole one.
+SECRET_KEYS="POSTGRES_PASSWORD JWT_SECRET ANON_KEY SERVICE_ROLE_KEY"
 if [ ! -f /data/secrets/env ]; then
   POSTGRES_PASSWORD=$(rand_hex 24)
   JWT_SECRET=$(rand_hex 32)
   export JWT_SECRET
-  umask 077
-  cat > /data/secrets/env <<SECRETS
-POSTGRES_PASSWORD=$POSTGRES_PASSWORD
-JWT_SECRET=$JWT_SECRET
-ANON_KEY=$(jwt anon)
-SERVICE_ROLE_KEY=$(jwt service_role)
-SECRETS
+  ANON_KEY=$(jwt anon)
+  SERVICE_ROLE_KEY=$(jwt service_role)
+  (umask 077 && for k in $SECRET_KEYS; do echo "$k=${!k}"; done > /data/secrets/env.tmp)
+  mv /data/secrets/env.tmp /data/secrets/env
 fi
 set -a; . /data/secrets/env; set +a
+for k in $SECRET_KEYS; do
+  [ -n "${!k:-}" ] || { echo "dolphin-entrypoint: /data/secrets/env has no $k. Put back the env this volume was set up with; it cannot be generated again for a database that exists." >&2; exit 1; }
+done
 
 # The public address is always https://$DOLPHIN_DOMAIN; DOLPHIN_PORT is only the port Caddy listens on in the
 # container, behind whatever forwards 443 to it.
 export SITE_URL="https://$DOLPHIN_DOMAIN"
 export DOLPHIN_PORT="${DOLPHIN_PORT:-443}"
 printf 'window.__DOLPHIN_CONFIG__ = %s;\n' "{\"supabaseUrl\":\"$SITE_URL\",\"anonKey\":\"$ANON_KEY\"}" > /data/run/config.js
+
+# A restore stopped midway (the container stopped or killed, out of memory, a power cut) may have left Storage's files
+# swapped for the backup's while the database is still the current one: with Postgres alone, on its socket only,
+# `dolphin recover` puts them back and drops what the restore left, before any service starts.
+if compgen -G '/data/storage/.restore.*' >/dev/null && [ -s "$PGDATA/PG_VERSION" ]; then
+  echo "dolphin-entrypoint: a restore was stopped midway; putting Storage's files right"
+  gosu postgres pg_ctl -D "$PGDATA" -w -t 600 -o "-c listen_addresses='' -c unix_socket_directories=/var/run/postgresql" start >/dev/null
+  status=0; dolphin recover || status=$?
+  gosu postgres pg_ctl -D "$PGDATA" -w -t 120 -m fast stop >/dev/null
+  [ "$status" = 0 ] || { echo "dolphin-entrypoint: could not put right the restore stopped midway (see above)" >&2; exit 1; }
+fi
 
 # Services other than Postgres run as dolphin; this also hands over data that earlier images wrote as root.
 chown -R dolphin: /data/run /data/storage /data/caddy /data/backups
