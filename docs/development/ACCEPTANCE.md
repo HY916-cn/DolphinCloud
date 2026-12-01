@@ -9,7 +9,7 @@
 | 步骤 | 结果 |
 | --- | --- |
 | 备份 | `dolphin-20261201-174134.tar.gz.age`（加密）；旧镜像另存为 `dolphin-cloud:prod-decbfd6` |
-| 升级 | `git -C src pull`（`0cb46aa` → `7d6dbfa`）、`docker compose build`、`docker compose up -d`；容器用的是新镜像，healthy，迁移仍是 107 个；启动日志没有 `not properly shut down` |
+| 升级 | `git -C src pull`（`decbfd6` → `7d6dbfa`）、`docker compose build`、`docker compose up -d`；容器用的是新镜像，healthy，迁移仍是 107 个；启动日志没有 `not properly shut down` |
 | 升级后 | `dolphin check` 通过；账户 64 个、流水 100 笔、账号 88 个、考勤 19 条、理财 10 笔（比上次升级多的是这半小时里柜台办的业务）；`/`、`/board`、`/login` 返回 200 |
 
 回滚：`docker tag dolphin-cloud:prod-decbfd6 dolphin-cloud:local`，再 `docker compose up -d`；没有迁移，不需要恢复备份。
