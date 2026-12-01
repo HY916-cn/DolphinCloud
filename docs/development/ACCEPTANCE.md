@@ -26,7 +26,7 @@
 | #6 秘密文件 | 先算出四个键，写 `env.tmp`（`umask 077`）再 `mv`；每次启动检查四个键都不为空，缺哪个报哪个并退出 | 第 0 步：只有 `POSTGRES_PASSWORD` 的 `env` 让容器报 `has no JWT_SECRET` 并退出；正常启动后 `env` 为 600、不留 `env.tmp` |
 | #7 补做备份 | `dolphin-backup-schedule` 启动后等迁移完成（新命令 `dolphin ready`），一天内没有完整备份就立即备份一次 | 新卷启动即有一个备份；把备份改成两天前再重启调度，补做一个；一天内有备份时不补做 |
 | #8 `jobs fetch` | 品种列表单独查询，psql 失败或列表为空时报错、写 `wealth.fetch_failed`（`symbol` 为空），退出码 1 | `smoke-test.sh`：`products` 为 `1` 和 `[]` 时都失败并写日志 |
-| #9 CI 与基础镜像 | 新的 `build` 任务只构建一次，`docker save` 为工作流产物并记下 sha256；`image`、`e2e` 以及每周的 `perf`、`upgrade`、`rollback` 都校验后载入它；`image` 推送 `ci-<sha>` 时记下 digest，`publish` 按这个 digest 打 `main`、`sha-<sha>`。Dockerfile 的六个基础镜像钉成「标签@sha256」，更新办法写在 Dockerfile 开头与 PHASE-1.md §9.1 | 推送后的 CI：`publish` 按 `image` 记下的 digest 打标签 |
+| #9 CI 与基础镜像 | 新的 `build` 任务只构建一次，`docker save` 为工作流产物并记下 sha256；`image`、`e2e` 以及每周的 `perf`、`upgrade`、`rollback` 都校验后载入它；`image` 推送 `ci-<sha>` 时记下 digest，`publish` 按这个 digest 打 `main`、`sha-<sha>`。Dockerfile 的六个基础镜像钉成「标签@sha256」，更新办法写在 Dockerfile 开头与 PHASE-1.md §9.1 | CI 46681379207（`39928b2`）全部通过：`image` 推送 `ci-39928b2` 得到 `sha256:d12879cc…`，`publish` 由这个 digest 建出 `main`、`sha-39928b2`（索引 `sha256:aa7b7eb7…`，其中唯一的清单就是 `d12879cc…`） |
 | #10 其他版本的备份 | 解包后用 `pg_restore --data-only` 读出备份的 `app_migrations`，与镜像的迁移文件比对，不同就在备份和停服务之前拒绝：较早的版本提示用那个版本的镜像恢复再启动本镜像（与升级相同），较新的提示用那个版本的镜像；备份新带 `version` 文件，消息里写出备份时的镜像版本。不在恢复里自动迁移，回滚流程不受影响。`dolphin health` 在 `dolphin-migrate` 结束后核对迁移记录与迁移文件，`dolphin status` 新增 `migrations` 一行 | 第 7 步：镜像多一个迁移、库多一个迁移两种情况都拒绝且不变，`health` 失败并写出 `missing`/`unknown`；回滚测试照常通过 |
 | #23 文档 | PHASE-1.md §9.5 新增「恢复其他版本的备份」；§9.2～§9.4、§10 与 README 同步 | 本提交 |
 
@@ -48,6 +48,7 @@
 ### 上线前仍需完成的事项
 
 - 在正式服务器上做一次「恢复中途停容器 → 重新启动」的演练，确认日志出现 `a restore was stopped midway`、图片与库一致。
+- CI 46629780621 曾因 `backup-schedule` 启动备份与紧接着的备份落在同一秒、同名覆盖而失败，已在 `39928b2` 修复（同名时等到下一秒）。
 - 考虑用 Dependabot 等工具提醒更新 Dockerfile 里的 digest（需要新增 `.github/dependabot.yml`）。
 
 ## 2026-12-01 · 审查修复：账务与定时任务
