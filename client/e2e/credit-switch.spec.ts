@@ -86,10 +86,6 @@ test('利率看板 while 信用分 is paused: the 贷款 panel holds one big num
   await expect(loan.locator('.dc-board-hero')).toHaveText('6.27%');
   await expect(loan).toHaveText('贷款本周6.27%');
   await expect(loan.locator('dl')).toHaveCount(0);
-  // The 行情条 has one 贷款 too, between 定期 48 周 and 国债.
-  const ticker = page.locator('.dc-board-ticker-track > span');
-  await expect(ticker).toHaveCount(26);
-  expect((await ticker.allTextContents()).slice(5, 8)).toEqual([expect.stringMatching(/^定期 48 周/), '贷款6.27%', expect.stringMatching(/^国债/)]);
   await expect(page.getByText('信用分暂停，均按 600 分计')).toHaveCount(0);
 });
 

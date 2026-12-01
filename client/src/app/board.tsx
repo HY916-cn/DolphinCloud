@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Fullscreen, Icon } from '@/components';
 import {
-  boardView, clockFace, roll, tickerItems, type Cell, type PublicRates, type Roll,
+  boardView, clockFace, roll, type Cell, type PublicRates, type Roll,
 } from '@/lib/public';
 import { call } from '@/lib/rpc';
 
@@ -24,7 +24,7 @@ const rows = (n: number, current = false) => Array.from({ length: n }, (_, i) =>
 // The person-made events that hold 自动滚动 for 30 s.
 const EVENTS = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const;
 
-// 竖屏或窄窗口 (wide no more than high): one column, no 行情条; follows the window as it turns.
+// 竖屏或窄窗口 (wide no more than high): one column; follows the window as it turns.
 function useStanding() {
   const [standing, setStanding] = useState(() => matchMedia('(max-aspect-ratio: 1 / 1)').matches);
   useEffect(() => {
@@ -74,8 +74,7 @@ function useAutoScroll(board: RefObject<HTMLDivElement | null>, ready: boolean) 
 }
 
 // 利率看板 (/board, design system RateBoard): this week's rates and today's 理财 on a big screen, no sign-in; sideways
-// every rate on one page, 存款, 贷款 and 理财 side by side over a 行情条 that the CSS scrolls; standing up the three in one
-// column that scrolls itself. Read every 60 seconds, the last numbers kept while it cannot connect.
+// every rate on one page, 存款, 贷款 and 理财 side by side; standing up the three in one column that scrolls itself. Read every 60 seconds, the last numbers kept while it cannot connect.
 export default function Board() {
   const rates = useQuery({
     queryKey: ['public-rates'],
@@ -91,8 +90,6 @@ export default function Board() {
   const standing = useStanding();
   useAutoScroll(board, !!d && standing);
   const failed = !d && rates.isError;
-  // The 行情条 holds its items twice, so that moving by one copy joins up.
-  const ticker = d ? tickerItems(d) : [];
 
   return (
     <div className="dc-board" ref={board}>
@@ -129,15 +126,6 @@ export default function Board() {
                     : rows(6)}
                 </dl>
               </section>
-            </div>
-          )}
-          {d && (
-            <div className="dc-board-ticker" aria-hidden>
-              <div className="dc-board-ticker-track">
-                {[0, 1].flatMap((copy) => ticker.map((t, i) => (
-                  <span key={`${copy}-${i}`}>{t.name}<b className={t.trend ? `dc-pl ${t.trend}` : undefined}>{t.text}</b></span>
-                )))}
-              </div>
             </div>
           )}
         </div>

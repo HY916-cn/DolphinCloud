@@ -59,7 +59,6 @@ test('利率看板: the 活期 row reads 0%, with nothing more', async ({ page }
   const row = page.getByRole('region', { name: '存款周利率' }).locator('.dc-board-list > .is-current');
   await expect(row).toHaveText('活期0%');
   await expect(row).toHaveClass('is-current');
-  await expect(page.locator('.dc-board-ticker-track > span').first()).toHaveText('活期0%');
   await expect(page.getByText('暂停计息')).toHaveCount(0);
 });
 

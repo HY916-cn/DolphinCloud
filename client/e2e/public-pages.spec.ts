@@ -13,8 +13,6 @@ const typed = (page: Page) => expect.poll(() => boxes(page).evaluateAll((els) =>
 // The icon of each file row in a list, by its type.
 // A panel of 利率看板 by its name.
 const tile = (page: Page, name: string) => page.getByRole('region', { name });
-// What the 行情条 shows, item by item: the name and the number, run together.
-const tickerText = (page: Page) => page.locator('.dc-board-ticker-track > span').allTextContents();
 const expectIcons = (page: Page, list: string, icons: string[]) => expect.poll(() => page.getByRole('list', { name: list })
   .locator('.dc-list-icon svg').evaluateAll((els) => els.map((e) => e.getAttribute('data-icon')))).toEqual(icons);
 
@@ -44,7 +42,7 @@ test('the login page links to the three pages, all on one 375×667 screen', asyn
   await expect(page).toHaveURL(/\/board$/);
 });
 
-test('利率看板 sideways: every rate on one page, 活期 at the bank admin’s 本周锚点, a 行情条 of them all, no sign-in', async ({ page }) => {
+test('利率看板 sideways: every rate on one page, 活期 at the bank admin’s 本周锚点, no sign-in', async ({ page }) => {
   await signIn(page, '工作人员', 'admin');
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto('/admin/rates');
@@ -75,42 +73,16 @@ test('利率看板 sideways: every rate on one page, 活期 at the bank admin’
   const rows = tile(page, '理财各品种今天的收益率').locator('.dc-board-list > div');
   await expect(rows.locator('dt')).toHaveText(['国债', '黄金', '沪深 300', '创业板指', '恒生指数', '纳斯达克 100'].map((n) => new RegExp(`^${n}`)));
   await expect(rows.locator('dd')).toHaveText(wealth.map((w) => (w.rate === null ? '—' : /^[+−]?\d+(\.\d+)?%$/)));
-  // The 行情条: every rate of the panels in their order, twice over, skipped by screen readers and moving.
-  const ticker = page.locator('.dc-board-ticker');
-  await expect(ticker).toHaveAttribute('aria-hidden', 'true');
-  await expect(ticker.locator('a, button, [tabindex]')).toHaveCount(0);
-  const numbers = (loc: ReturnType<Page['locator']>) => loc.evaluateAll((els) => els.map((e) => e.textContent!));
-  const savingsDd = await numbers(savings.locator('dd'));
-  const loanDd = await numbers(tile(page, '贷款周利率').locator('dd'));
-  const wealthDd = await numbers(rows.locator('dd'));
-  const wealthDt = ['国债', '黄金', '沪深 300', '创业板指', '恒生指数', '纳斯达克 100'];
-  const once = [
-    ...['活期', '定期 2 周', '定期 4 周', '定期 12 周', '定期 24 周', '定期 48 周'].map((n, i) => `${n}${savingsDd[i]}`),
-    ...['600 分', '750 分', '900 分', '1000 分'].map((n, i) => `贷款 ${n}${loanDd[i]}`),
-    ...wealthDt.map((n, i) => `${n}${wealthDd[i]}`),
-  ];
-  expect(await tickerText(page)).toEqual([...once, ...once]);
-  // 理财 numbers red or green in the 行情条 as in the panel; the rest plain.
-  const classes = (loc: ReturnType<Page['locator']>) => loc.evaluateAll((els) => els.map((e) => e.className));
-  const tickerB = page.locator('.dc-board-ticker-track > span > b');
-  expect((await classes(tickerB)).slice(10, 16)).toEqual(await classes(rows.locator('dd')));
-  expect((await classes(tickerB)).slice(0, 10).every((c) => c === '')).toBe(true);
-  const x = () => page.locator('.dc-board-ticker-track').evaluate((t) => new DOMMatrix(getComputedStyle(t).transform).m41);
-  const x0 = await x();
-  await expect.poll(x).toBeLessThan(x0 - 20);
-  // 16:9 fits the screen: nothing to scroll, no panel or 行情条 spilling over, the 行情条 under the panels.
+  // 16:9 fits the screen: nothing to scroll, no panel spilling over.
   for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 1280, height: 1000 }]) {
     await page.setViewportSize(size);
     const fit = await page.evaluate(() => {
       const board = document.querySelector('.dc-board')!;
       const spill = [...document.querySelectorAll('.dc-board-panel, .dc-board-head')]
         .some((p) => p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1);
-      const grid = document.querySelector('.dc-board-grid')!.getBoundingClientRect();
-      const bar = document.querySelector('.dc-board-ticker')!.getBoundingClientRect();
-      const stage = document.querySelector('.dc-board-stage')!.getBoundingClientRect();
-      return { scroll: board.scrollHeight - board.clientHeight, spill, under: bar.top >= grid.bottom, inside: bar.bottom <= stage.bottom + 1 };
+      return { scroll: board.scrollHeight - board.clientHeight, spill };
     });
-    expect(fit, `${size.width}×${size.height}`).toEqual({ scroll: 0, spill: false, under: true, inside: true });
+    expect(fit, `${size.width}×${size.height}`).toEqual({ scroll: 0, spill: false });
   }
 });
 
@@ -119,10 +91,8 @@ test('利率看板 standing up: the three panels in one column that scrolls itse
   await page.goto('/board');
   const board = page.locator('.dc-board');
   await expect(page.getByRole('status')).toHaveText(/^更新于/);
-  await expect(page.locator('.dc-board-ticker')).toBeVisible();
-  // Turned up: the three one under another, no 行情条.
+  // Turned up: the three one under another.
   await page.setViewportSize({ width: 1080, height: 1920 });
-  await expect(page.locator('.dc-board-ticker')).toBeHidden();
   const panels = ['存款周利率', '贷款周利率', '理财各品种今天的收益率'];
   for (const name of panels) await expect(tile(page, name)).toBeVisible();
   const boxes = await Promise.all(panels.map(async (name) => (await tile(page, name).boundingBox())!));
@@ -142,17 +112,11 @@ test('利率看板 standing up: the three panels in one column that scrolls itse
   expect(await top()).toBe(held);
 });
 
-test('利率看板 with 减少动态效果: no 行情条 sideways, no scrolling standing up', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('/board');
-  await expect(page.getByRole('status')).toHaveText(/^更新于/);
-  await expect(tile(page, '理财各品种今天的收益率')).toBeVisible();
-  await expect(page.locator('.dc-board-ticker')).toBeHidden();
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect(page.locator('.dc-board-ticker')).toBeVisible();
+test('利率看板 with 减少动态效果 does not scroll', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1080, height: 1920 });
+  await page.goto('/board');
+  await expect(page.getByRole('status')).toHaveText(/^更新于/);
   await page.waitForTimeout(7_000);
   expect(await page.locator('.dc-board').evaluate((b) => b.scrollTop)).toBe(0);
 });

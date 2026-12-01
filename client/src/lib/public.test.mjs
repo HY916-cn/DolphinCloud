@@ -74,15 +74,6 @@ assert.deepEqual(v.wealth.map((w) => `${w.name}|${w.day}|${shown(w.cell)}`), [
   '纳斯达克 100|11月24日|+2.76% is-up',
 ]);
 
-// 行情条: the panels' rates in one line, % in the number, — bare, 理财 red or green, 0 plain.
-const { tickerItems } = await import('./public.ts');
-const line = (v) => tickerItems(v).map((t) => `${t.name} ${t.text}${t.trend ? ` ${t.trend}` : ''}`);
-assert.deepEqual(line(v), [
-  '活期 2%', '定期 2 周 2.5%', '定期 4 周 2.75%', '定期 12 周 3%', '定期 24 周 3.25%', '定期 48 周 3.5%',
-  '贷款 600 分 6.27%', '贷款 750 分 5.57%', '贷款 900 分 —', '贷款 1000 分 4.4%',
-  '国债 +0.62% is-up', '黄金 −0.67% is-down', '沪深 300 +1.4% is-up', '创业板指 −0.29% is-down', '恒生指数 0%', '纳斯达克 100 +2.76% is-up',
-]);
-
 // Closed: 休市 under the name, the rate as given; a day not today too: both. No net value yet: —.
 v = boardView(rates(products([{ closed: true, rate: 0.32 }, { closed: true, day: '2026-11-24', rate: 0.32 }, { day: null }]), FULL));
 assert.deepEqual(v.wealth.slice(0, 3).map((w) => `${w.day}|${shown(w.cell)}`), ['休市|+0.32% is-up', '11月24日 · 休市|+0.32% is-up', '|—']);
@@ -93,8 +84,6 @@ assert.deepEqual(v.loans.map((l) => `${l.label} ${shown(l.cell)}`), ['600 分 6.
 assert.equal(v.flat, true);
 assert.equal(shown(v.current), '0%');
 assert.equal('paused' in v, false);
-// 信用分 paused: one 贷款 in the 行情条; no net value yet: —.
-assert.deepEqual(line(v).slice(5, 8), ['定期 48 周 3.5%', '贷款 6.27%', '国债 —']);
 
 // 自动滚动: wait 5 s at the top, down at the speed, wait 5 s at the bottom, back up, wait again.
 let r = { phase: 'top', since: 0, pos: 0 };

@@ -129,18 +129,6 @@ export function boardView(r: PublicRates) {
 }
 export type BoardView = ReturnType<typeof boardView>;
 
-// 行情条 (RateBoard): every rate of the three panels in one line, in their order: 活期, 定期, 贷款 by score (one 贷款 while
-// 信用分 is paused), 理财; the % written into the number, none after —; 理财 signed and red or green as in its panel.
-export function tickerItems(v: BoardView) {
-  const loans = v.flat ? v.loans.slice(0, 1).map((l) => ({ name: '贷款', cell: l.cell })) : v.loans.map((l) => ({ name: `贷款 ${l.label}`, cell: l.cell }));
-  return [
-    { name: '活期', cell: v.current },
-    ...v.terms.map((t) => ({ name: t.label, cell: t.cell })),
-    ...loans,
-    ...v.wealth.map((w) => ({ name: w.name, cell: w.cell })),
-  ].map(({ name, cell }) => ({ name, text: `${cell.text}${cell.pct ? '%' : ''}`, trend: cell.trend }));
-}
-
 // 自动滚动 (RateBoard): where the board is in its loop. At the top it waits 5 s, then goes down at `speed` px/s from
 // `pos`; at the bottom it waits 5 s, then goes back up (smoothly, by the browser) and waits at the top again. `max` is
 // how far it can scroll; a board that fits (max ≤ 1) waits at the top; one that grew shorter goes on from its bottom.
