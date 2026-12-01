@@ -21,7 +21,7 @@
 | 事项 | 内容 | 证据 |
 | --- | --- | --- |
 | #3 恢复中途被打断 | 换图片前写的 `phase` 文件即标记；入口脚本发现 `/data/storage/.restore.*` 时先只启动 Postgres，执行 `dolphin recover`：库还没替换就把图片放回原处，删除 `dolphin_restore`、`dolphin_old`，再照常启动。`dolphin restore` 遇到上次留下的工作目录时先停下服务再放回图片 | `restore-test.sh` 第 5、6 步 |
-| #4 备份失败的清理 | `backup` 用 `trap` 删除这次的临时目录和 `.part`，开始前删除之前被杀的备份留下的 `.part`；空归档算失败；`dolphin status` 只认完整、非空的归档，没有时写 `none` | 第 1b 步：替身 `age` 写出一半后失败，不留 `.part` 与 `/tmp` 目录，`status` 仍是上一个备份 |
+| #4 备份失败的清理 | `backup` 用 `trap` 删除这次的临时目录和 `.part`，开始前删除之前被杀的备份留下的 `.part`；空归档算失败；同一秒里已有同名备份时等到下一秒再取名，不覆盖；`dolphin status` 只认完整、非空的归档，没有时写 `none` | 第 1b 步：替身 `age` 写出一半后失败，不留 `.part` 与 `/tmp` 目录，`status` 仍是上一个备份 |
 | #5 备份与恢复互斥 | `restore` 取 `/data/run/restore.lock`（另一个恢复直接拒绝）和 `/data/run/data.lock`（等正在进行的备份最多 10 分钟）；`backup` 取 `data.lock`，最多等 1 小时；恢复自己的安全备份在锁内进行 | 第 4 步：恢复停在 `pg_restore` 时，第二个恢复被拒绝，备份一直等待、不写任何文件 |
 | #6 秘密文件 | 先算出四个键，写 `env.tmp`（`umask 077`）再 `mv`；每次启动检查四个键都不为空，缺哪个报哪个并退出 | 第 0 步：只有 `POSTGRES_PASSWORD` 的 `env` 让容器报 `has no JWT_SECRET` 并退出；正常启动后 `env` 为 600、不留 `env.tmp` |
 | #7 补做备份 | `dolphin-backup-schedule` 启动后等迁移完成（新命令 `dolphin ready`），一天内没有完整备份就立即备份一次 | 新卷启动即有一个备份；把备份改成两天前再重启调度，补做一个；一天内有备份时不补做 |

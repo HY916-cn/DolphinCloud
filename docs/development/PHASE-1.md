@@ -932,7 +932,7 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 
 - 备份目录权限 700、备份文件 600；备份与恢复都写入 `audit_log`（`backup.create` / `backup.restore`）。
 - 备份与恢复互斥（`/data/run/data.lock`、`/data/run/restore.lock`）：恢复期间的备份等恢复结束，不会把一个库和另一份图片打进同一个归档。
-- 备份失败（`pg_dump`、打包或加密出错、磁盘满）时删除这次的临时目录和 `.part`，只有完整的归档才改成正式文件名；`dolphin status` 和保留期清理都只看完整的归档。
+- 备份失败（`pg_dump`、打包或加密出错、磁盘满）时删除这次的临时目录和 `.part`，只有完整的归档才改成正式文件名，同一秒里已有同名备份时等到下一秒，不会覆盖；`dolphin status` 和保留期清理都只看完整的归档。
 - 每个备份带一个 `version` 文件，写着做这个备份的镜像版本，恢复其他版本的备份被拒绝时提示用哪个镜像。
 - `dolphin-backup-schedule` 启动（容器启动、恢复之后）且迁移完成后，若最近一天内没有完整的备份，立即补做一次，停机跨过 `BACKUP_TIME` 也不会少一天的备份。
 - 每天 `BACKUP_TIME` 执行：`pg_dump -Fc` 全库 + `/data/storage` 打包为 `/data/backups/dolphin-YYYYMMDD-HHMM.tar.gz`，保留 `BACKUP_RETENTION_DAYS` 天。文件传输只保留 7 天，它的文件（`storage/files/dolphin/transfers`）和 `transfers`、`transfer_files`、`transfer_misses` 的数据不进备份，`app_private.jwt_secret` 的数据也不进；恢复后没有任何取件，已发出的取件码失效。

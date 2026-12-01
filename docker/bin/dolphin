@@ -31,7 +31,8 @@ backup() {
     flock -w 3600 9 || { echo "dolphin backup: a restore has been running for an hour; no backup made" >&2; exit 1; }
   fi
   rm -f "$BACKUPS"/dolphin-*.part # a killed backup's: none runs but this one
-  BACKUP_NAME="dolphin-$(date +%Y%m%d-%H%M%S).tar.gz${BACKUP_RECIPIENT:+.age}"
+  # Names go by the second: one taken this second (by the backup just before) is never overwritten.
+  while BACKUP_NAME="dolphin-$(date +%Y%m%d-%H%M%S).tar.gz${BACKUP_RECIPIENT:+.age}"; [ -e "$BACKUPS/$BACKUP_NAME" ]; do sleep 1; done
   BACKUP_TMP=$(mktemp -d)
   trap 'rm -rf "$BACKUP_TMP" "$BACKUPS/$BACKUP_NAME.part"' EXIT
   # version: the image that made it, which restore names when the backup's migrations are not this image's.
