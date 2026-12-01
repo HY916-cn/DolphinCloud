@@ -52,14 +52,14 @@
 
 ## 2026-12-01 · 审查修复：账务与定时任务
 
-修复 `docs/audit/audit-2026-12-01.md` 的 Must #1、#2，Should #11、#12、#13、#19，Nice #22。迁移 `20261228000000_wealth_jobs.sql`、`20261228000100_wealth_correct_closed_day.sql`、`20261228000200_cash_payout_limit.sql`，pgTAP `63_ledger_audit_fixes.sql`、`64_wealth_lock_order.sql`。
+修复 `docs/audit/audit-2026-12-01.md` 的 Must #1、#2，Should #11、#12、#13、#19，Nice #22。迁移 `20261228000000_wealth_jobs.sql`、`20261228000100_wealth_correct_closed_day.sql`、`20261228000200_cash_payout_limit.sql`、`20261228000300_wealth_reversal_bigint.sql`，pgTAP `63_ledger_audit_fixes.sql`、`64_wealth_lock_order.sql`、`67_wealth_reversal_bigint.sql`。
 
 | 问题 | 修法 | 证据 |
 | --- | --- | --- |
 | Must #1 补登按休市计入的工作日后次日重复计入 | `correct_wealth_day` 对没有前一收盘价的日子取之前最近的收盘价作前一收盘价，记下这一天的收盘价；这一天有收盘价时下一个交易日按它重算涨跌 | 63：恒生指数漏了 3月4日，补涨跌或补收盘价后净值与一开始就取到正确行情完全相同 |
 | Must #2 找零金额无上限拖垮数据库 | `pay_out` 一笔付出最多 100,000 HTB，超过时在配钞前返回 `INVALID_AMOUNT`（`{"amount","max"}`）；兑换、取款、现金放款都经过它 | 63：找零 999,999 HTB 与直接付出 1,000,000 HTB 都在 1 秒内被拒；100,000 HTB 照常 |
 | Should #11 一次补多天只在最后平仓 | `advance_wealth_navs` 按天推进：每天计入各品种净值后估值、平仓 | 63：一次取到 3 天、中途触 0 又反弹的 10 倍持仓在第一天结束时平仓 |
-| Should #12 现值与利息转 integer 溢出 | `value_centi`、`interest_centi` 改 `bigint`，估值、卖出的盈亏、`check_balances` 的合计用 `bigint`；单笔买入最多 1,000,000 HTB | 63：1,000,000 HTB 10 倍、净值 3.1 时现值 22,000,000 HTB 照常估值、卖出，对账无差异 |
+| Should #12 现值与利息转 integer 溢出 | `value_centi`、`interest_centi` 改 `bigint`，估值、卖出的盈亏、`check_balances` 的合计、冲正卖出时的零头用 `bigint`；单笔买入最多 1,000,000 HTB | 63：1,000,000 HTB 10 倍、净值 3.1 时现值 22,000,000 HTB 照常估值、卖出，对账无差异；67：这笔卖出由银行管理员冲正，理财恢复为原现值，对账无差异 |
 | Should #13 估值与柜台卖出锁序相反 | 估值前按学号锁住所有持有中理财的账户（`app_private.lock_wealth_accounts`），更正行情同样 | 64：柜台锁住账户后估值开始，柜台再锁理财，没有死锁，估值随后平仓；旧代码上同一用例死锁 |
 | Should #19 测试缺口 | 以上各条都有用例；07、28 随返回类型改为 `bigint` | 63、64 在 7d6dbfa 的镜像上失败，在本次镜像上通过 |
 | Nice #22 幂等分支不核对学号 | `buy_wealth` 的 `p_id` 已是另一位学生的理财时返回 `INVALID_INPUT`（`field: id`） | 63 |
@@ -72,7 +72,7 @@
 
 客户端要跟着改：`INVALID_AMOUNT` 带 `max` 时写明上限（兑换：「找零最多 100,000 HTB，请核对收到的现金」；取款、放款：「一次最多付出 100,000 HTB 现金，请分笔办理」；理财买入：「单笔理财最多买入 1,000,000 HTB」）；理财买入金额输入框上限 1,000,000。
 
-上线前仍需完成：冲正一笔现值超过约 21,000,000 HTB 的已卖出理财时，冲正函数里的零头仍按 integer 计算，金额到这个量级前需改为 `bigint`。
+同类路径：平仓与到期转回的理财不能冲正；注销经 `end_wealth` 卖出，盈亏已是 `bigint`；`wealth_close` 的金额与活期余额是 integer（HTB），上限约 21 亿 HTB，远高于上述规模。
 ## 2026-12-01 · 文件传输空间与登录锁定（审查 2026-12-01 #20、#21）
 
 迁移 `20261229000000_transfer_space.sql`、`20261229000100_login_source_lock.sql`，测试 `65_transfer_space_login_source.sql`。
