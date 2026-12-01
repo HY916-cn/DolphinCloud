@@ -76,7 +76,7 @@ select is(tests.anon('select create_transfer(''[{"name":"a","size":1}]'')', '192
   'texts and files count together');
 
 insert into transfers (total, code, ready_at, expires_at)
-select 5368709120 - (select coalesce(sum(total), 0) from transfers where expires_at > now() or code is null and created_at > now() - interval '2 hours'),
+select 5368709120 - app_private.transfer_space(),
   (select lpad(c::text, 4, '0') from generate_series(0, 9999) c where not exists (select 1 from transfers t where t.code = lpad(c::text, 4, '0')) limit 1),
   now(), now() + interval '1 day' returning id as full \gset
 select is(tests.create('[{"name":"a","size":1}]', 'x', '192.0.2.21') ->> 'error', 'STORAGE_FULL', '5 GB taken: a file does not fit');

@@ -214,10 +214,10 @@ insert into transfer_misses (ip, at) select '192.0.2.32', now() - interval '11 m
 select is(tests.anon('select open_transfer(''9x9x'')', '192.0.2.32') ->> 'message', 'TRANSFER_NOT_FOUND', '10 wrong codes over 11 minutes');
 select ok(tests.anon(format('select open_transfer(%L)', :'code'), '192.0.2.32') ? 'files', 'do not lock');
 
--- Space: 5 GB of transfers not expired (and of uploads under way) -------------------------------------------------
+-- Space: 5 GB of transfers not expired (and of files uploaded) ------------------------------------------------------
 
 insert into transfers (total, code, ready_at, expires_at)
-select 5368709120 - (select coalesce(sum(total), 0) from transfers where expires_at > now() or code is null and created_at > now() - interval '2 hours') - 10,
+select 5368709120 - app_private.transfer_space() - 10,
   (select lpad(c::text, 4, '0') from generate_series(0, 9999) c where not exists (select 1 from transfers t where t.code = lpad(c::text, 4, '0')) limit 1),
   now(), now() + interval '1 day' returning id as full \gset
 select is(tests.anon('select create_transfer(''[{"name":"a","size":11}]'')', '192.0.2.40'), '{"error": "STORAGE_FULL", "detail": "{}"}',
@@ -225,8 +225,11 @@ select is(tests.anon('select create_transfer(''[{"name":"a","size":11}]'')', '19
 select tests.anon('select create_transfer(''[{"name":"a","size":10}]'')', '192.0.2.40') as last \gset
 select ok(:'last'::jsonb ? 'id', 'up to 5 GB');
 select is(tests.anon('select create_transfer(''[{"name":"a","size":0}]'')', '192.0.2.40') ? 'id', true, 'an empty file fits still');
+select ok(tests.anon('select create_transfer(''[{"name":"a","size":1}]'')', '192.0.2.40') ? 'id',
+  'a send that has uploaded nothing holds no space');
+insert into storage.objects (bucket_id, name, metadata) values ('transfers', (:'last'::jsonb ->> 'id') || '/1', '{"size":10}');
 select is(tests.anon('select create_transfer(''[{"name":"a","size":1}]'')', '192.0.2.40') ->> 'error', 'STORAGE_FULL',
-  'an upload under way holds its space');
+  'its uploaded files do');
 update transfers set created_at = created_at - interval '2 hours' where id = (:'last'::jsonb ->> 'id')::uuid;
 select ok(tests.anon('select create_transfer(''[{"name":"a","size":1}]'')', '192.0.2.40') ? 'id', 'until its 2 hours are over');
 update transfers set expires_at = now() where id = :'full';

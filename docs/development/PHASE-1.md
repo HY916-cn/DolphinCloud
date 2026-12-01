@@ -12,7 +12,7 @@
 
 | 模块 | 交付内容 |
 | --- | --- |
-| 登录 | 学生用学号 + 密码登录；工作人员用账号 + 密码登录；用初始密码登录后必须设置新密码；连续输错 5 次锁定 15 分钟 |
+| 登录 | 学生用学号 + 密码登录；工作人员用账号 + 密码登录；用初始密码登录后必须设置新密码；同一网络连续输错 5 次，这个账号在该网络锁定 15 分钟 |
 | 开户 | 银行管理员按模板导入名册，批量开户并迁入期初余额；每人一个随机初始密码，打印或下载开户通知单（每人一页）发放 |
 | 学生端 | 余额、最近 10 笔交易、全部明细（按存款、取款、兑换、工资分开，可搜索和按日期筛选）、存款排名（按学部分开排，默认匿名） |
 | 柜台 | 上班后才能办理；办理、今日业务：按姓名、拼音、班级或学号找到学生，在一次办理里连续办理存款、取款、兑换和查询（账户累计与全部交易记录，可筛选），办理单记下每一笔并可就地冲正；下班时打印本次上班的业务总结，签字留存 |
@@ -446,7 +446,7 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 | `set_settings(p_values)` | teacher | 一次保存多项参数（`{key: value}`），逐项按 `set_setting` 校验，全部成功或全部不保存；「参数」页保存用它 |
 | `deposit_ranking(p_division)` | 学生 | 返回该学部前 N 名（按参数脱敏）与本人名次；`p_division` 为空时取本人所在学部 |
 | `app_private.check_balances()` | 定时任务、`dolphin check` | 返回与流水不一致的记录（`kind`：余额、库存、办理后余额衔接 `balance_after`、累计 `total_in` / `total_out` / `total_spent`、兑换明细合计 `txn_items`），并写 `audit_log`；不经 API 开放 |
-| `public.hook_password_verification_attempt(event)` | Auth 登录钩子 | 每次密码校验后调用：同一账号 15 分钟内输错 5 次即锁定 15 分钟（期间密码正确也拒绝，返回 `LOGIN_LOCKED`），登录成败记入 `audit_log`（`login.ok` / `login.failed` / `login.locked`）；只授予 `supabase_auth_admin`；事件里没有 `user_id` 时交给 Auth 自行处理 |
+| `public.hook_password_verification_attempt(event)` | Auth 登录钩子 | 每次密码校验后调用：同一账号从同一 IP（事件的 `metadata.ip_address`）15 分钟内输错 5 次，即在该 IP 锁定 15 分钟（期间从该 IP 密码正确也拒绝，返回 `LOGIN_LOCKED`；其他 IP 照常），登录成败记入 `audit_log`（`login.ok` / `login.failed` / `login.locked`，后两种带 `ip`）；只授予 `supabase_auth_admin`；事件里没有 `user_id` 时交给 Auth 自行处理 |
 | `note_login()` | 已登录的任何账号 | 登录成功后由前端调用：为本人最近 5 分钟内最新的一条 `login.ok` 补上设备号、IP 和 User-Agent；这条已有设备信息或找不到时不改动，返回 `{"noted": true / false}`；重复调用无副作用。只授予 `authenticated` |
 | `app_private.create_admin(p_login_id)` | `dolphin create-admin` | 创建银行管理员账号，显示名为「银行管理员」，返回随机初始密码；已有银行管理员时拒绝；不经 API 开放。运维员和其他工作账号由银行管理员在后台创建 |
 
@@ -479,8 +479,8 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 - 初始密码由 `app_private.new_password(login_kind)` 随机生成，所有账号都是 8 位数字。新账号、`dolphin create-admin` 建的账号、重置后的账号各得一个，`must_change_password` 为 `true`；密码只在开户通知单或操作结果里出现一次，系统不保存明文。
 - `must_change_password` 为 `true` 时，该账号不具备任何角色，也看不到本人的学生账户，只能读到自己的 `profiles`；前端据此直接进入「设置新密码」页。
 - 设置新密码：前端调用 `supabase.auth.updateUser({ password })`。`auth.users` 上的触发器只在 `must_change_password` 为 `true` 时允许修改；新密码与初始密码相同时 Auth 返回 `same_password`。修改后 `must_change_password` 变为 `false`。此后本人无法再改密码（Auth 返回错误），忘记或需要更换时由银行管理员或运维员 `reset_password` 生成新的初始密码。
-- 登录锁定：同一账号 15 分钟内输错 5 次即锁定 15 分钟，由 Auth 的密码校验钩子实现（按账号计算，不按 IP，校内共用出口 IP 不受影响）；重置密码同时解除锁定。按账号锁定意味着知道学号的人可以故意输错把对方锁 15 分钟，`login.locked` 在日志里集中出现时由银行管理员核查；`smoke-test.sh` 经 HTTPS 调 Auth 验证锁定。
-- 新密码至少 8 位，可以全是数字，所有账号相同。这是已接受的风险：8 位数字的组合较少，靠按账号锁定防猜测；Auth 的按 IP 限流（`GOTRUE_RATE_LIMIT_TOKEN_REFRESH`）因全校共用出口 IP 放得很宽。入学教育和首次设置新密码时提醒不要用生日、学号等容易猜的数字。由 Auth 校验（`GOTRUE_PASSWORD_MIN_LENGTH=8`），不符合时返回 `weak_password`；前端在提交前给出同样的提示。
+- 登录锁定：同一账号从同一来源 IP 15 分钟内输错 5 次，即在该 IP 锁定 15 分钟，由 Auth 的密码校验钩子实现（按“账号 + 来源 IP”计数，IP 由 Auth 从 Caddy 设置的 `X-Forwarded-For` 取得）；同一账号从其他 IP 登录不受影响，所以知道学号的人不能把本人挡在门外；本人在该 IP 输对密码只清除该 IP 的计数；重置密码清除所有 IP 的计数和锁定。校内经内网访问时每台设备的 IP 不同；经公网域名、共用学校出口 IP 时，同一出口下的人仍可能互相锁住 15 分钟，这时换一个网络（如手机流量）登录即可，`login.locked` 在日志里集中出现时由银行管理员按记下的 `ip` 核查；`smoke-test.sh` 经 HTTPS 调 Auth 验证锁定。
+- 新密码至少 8 位，可以全是数字，所有账号相同。这是已接受的风险：8 位数字的组合较少，靠按“账号 + 来源 IP”锁定防猜测（每个 IP 每个账号每小时至多约 20 次）；Auth 的按 IP 限流（`GOTRUE_RATE_LIMIT_TOKEN_REFRESH`）因全校共用出口 IP 放得很宽。入学教育和首次设置新密码时提醒不要用生日、学号等容易猜的数字。由 Auth 校验（`GOTRUE_PASSWORD_MIN_LENGTH=8`），不符合时返回 `weak_password`；前端在提交前给出同样的提示。
 
 ### 6.6 读取与 RLS
 
@@ -524,7 +524,7 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 | `void_attendance(p_id, p_note)` | president / teacher | 作废有效的班次（各身份都一样），须写原因：状态改为 `rejected` 并记下作废时间和作废人（`voided_at`、`voided_by`，以此与审查未通过区分），不发工资，这个班次也不能再签到；待审的班次走审查（`INVALID_INPUT`，`field: id`）；已发工资的不能作废（`ATTENDANCE_PAID`），已作废的不能再作废（`ATTENDANCE_REVIEWED`）；本人的、以及行长作废行长的（`SELF_SERVICE_FORBIDDEN`） |
 | `set_salary_rates(p_rates)` | teacher（行长不可） | 设定工资标准：`{"teller":{"am":10,"pm":10},"accountant":{…},"storekeeper":{…},"president":{…}}`，四个身份、两种班次都要给，每项 1～10000 的整数（`INVALID_INPUT`，`field: rates`）；返回同样格式的全表；改动由 `salary_rates` 的审计触发器逐行记录（`salary_rates.update`） |
 | `review_attendance(p_ids, p_status, p_note)` | teacher（行长不可） | 审查待审班次（柜员上班记下的、其他身份本人签到的；「全部确认」一次传一周的全部待审班次）：设为有效（`confirmed`）或未通过（`rejected`）；审查后不能再改（`ATTENDANCE_REVIEWED`） |
-| `bind_salary_account(p_user_id, p_student_no, p_password)` | 柜员、财务、库管、行长（本人）/ teacher / sysadmin（他人） | 绑定工资账户。本人绑定（含行长）须输入该学生账户的登录密码；银行管理员、运维员为他人绑定不需要密码（PHASE-2.md §5.2），行长不能为他人绑定（`FORBIDDEN`）；银行管理员、运维员不能有工资账户（`INVALID_INPUT`，`field: user_id`）。输错计入该学生账号的登录锁定（15 分钟内 5 次锁定 15 分钟），因此不报错而返回 `{"error":"WRONG_PASSWORD"}` 或 `{"error":"LOGIN_LOCKED"}`；一个学生账户只绑定一个工作人员（`ALREADY_EXISTS`）；只能绑定在读（`normal`）的账户（`STUDENT_INACTIVE`） |
+| `bind_salary_account(p_user_id, p_student_no, p_password)` | 柜员、财务、库管、行长（本人）/ teacher / sysadmin（他人） | 绑定工资账户。本人绑定（含行长）须输入该学生账户的登录密码；银行管理员、运维员为他人绑定不需要密码（PHASE-2.md §5.2），行长不能为他人绑定（`FORBIDDEN`）；银行管理员、运维员不能有工资账户（`INVALID_INPUT`，`field: user_id`）。输错计入该学生账号在调用者 IP 下的登录锁定（同一 IP 15 分钟内 5 次锁定 15 分钟，不影响学生从其他 IP 登录），因此不报错而返回 `{"error":"WRONG_PASSWORD"}` 或 `{"error":"LOGIN_LOCKED"}`；一个学生账户只绑定一个工作人员（`ALREADY_EXISTS`）；只能绑定在读（`normal`）的账户（`STUDENT_INACTIVE`） |
 | `unbind_salary_account(p_user_id)` | 各身份（本人）/ teacher / sysadmin（他人） | 解除绑定，行长只能解除本人的；参与考勤期间不能解除（`ATTENDANCE_ON`） |
 | `pay_salaries(p_week)` | teacher（行长不可） | 由银行管理员手动发放。到 `p_week` 所在周日为止还有待审班次时拒绝（`ATTENDANCE_PENDING`，附待审数量）；否则发放这一周（周一至周日）及以前所有有效、未发放的班次：每人一笔 `salary` 流水存入其工资账户（金额 = 每个班次按记下的身份和班次取 `salary_rates` 的金额之和，发放开始时读一次工资标准，`cash_delta` 为 0，原因写日期和两种班次各几个，如「10月27日至11月1日，中午班 3 个、下午班 2 个」），并在班次上记下流水和每班次金额。未绑定工资账户或工资账户已冻结、毕业的人这次跳过，下次发放时补发；已停用的不发放；重复发放不会重复付。返回 `{"from","to","rates","paid","skipped"}`，`rates` 为这次用的工资标准（格式同 `set_salary_rates`） |
 
