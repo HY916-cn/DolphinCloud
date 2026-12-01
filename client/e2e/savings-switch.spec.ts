@@ -53,13 +53,13 @@ test('the student’s 首页, 信用 and 利息 say 暂停计息; a paused day i
   await expect(page.locator('.dc-list .dc-list-item')).toHaveText([/^\d+月\d+日 星期一余额 415 HTB · 暂停计息\+0\.00 HTB$/]);
 });
 
-test('利率看板: the 活期 tile reads 0%, with nothing more', async ({ page }) => {
+test('利率看板: the 活期 row reads 0%, with nothing more', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
-  const tile = page.getByRole('region', { name: '活期周利率' });
-  await expect(tile.locator('.dc-board-hero')).toHaveText('0%');
-  await expect(tile.locator('.dc-board-hero')).not.toHaveClass(/is-paused/);
-  await expect(tile).toHaveText('活期本周0%');
+  const row = page.getByRole('region', { name: '存款周利率' }).locator('.dc-board-list > .is-current');
+  await expect(row).toHaveText('活期0%');
+  await expect(row).toHaveClass('is-current');
+  await expect(page.locator('.dc-board-ticker-track > span').first()).toHaveText('活期0%');
   await expect(page.getByText('暂停计息')).toHaveCount(0);
 });
 
@@ -87,6 +87,7 @@ test('银行管理员 turns 活期 interest back on', async ({ page }) => {
   await expect(card.getByRole('switch')).toBeChecked();
   await expect(page.getByText(paused)).toHaveCount(0);
   await page.goto('/board');
-  await expect(page.getByRole('region', { name: '活期周利率' }).locator('.dc-board-hero')).toHaveText(/^\d+(\.\d+)?%$/);
-  await expect(page.getByRole('region', { name: '活期周利率' }).locator('.dc-board-hero')).not.toHaveText('0%');
+  const current = page.getByRole('region', { name: '存款周利率' }).locator('.dc-board-list > .is-current dd');
+  await expect(current).toHaveText(/^\d+(\.\d+)?%$/);
+  await expect(current).not.toHaveText('0%');
 });

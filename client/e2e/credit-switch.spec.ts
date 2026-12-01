@@ -78,15 +78,18 @@ test('the student and the teller see 信用分 paused at 600', async ({ page, br
   await teller.context().close();
 });
 
-test('利率看板 while 信用分 is paused: the 贷款 page holds one big number at 600', async ({ page }) => {
+test('利率看板 while 信用分 is paused: the 贷款 panel holds one big number at 600', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/board');
-  await page.getByRole('navigation', { name: '页面' }).getByRole('button', { name: '贷款' }).click();
   const loan = page.getByRole('region', { name: '贷款周利率' });
   // 600 分 at the initial anchor (2%): 6.2667%, and nothing else.
   await expect(loan.locator('.dc-board-hero')).toHaveText('6.27%');
   await expect(loan).toHaveText('贷款本周6.27%');
   await expect(loan.locator('dl')).toHaveCount(0);
+  // The 行情条 has one 贷款 too, between 定期 48 周 and 国债.
+  const ticker = page.locator('.dc-board-ticker-track > span');
+  await expect(ticker).toHaveCount(26);
+  expect((await ticker.allTextContents()).slice(5, 8)).toEqual([expect.stringMatching(/^定期 48 周/), '贷款6.27%', expect.stringMatching(/^国债/)]);
   await expect(page.getByText('信用分暂停，均按 600 分计')).toHaveCount(0);
 });
 

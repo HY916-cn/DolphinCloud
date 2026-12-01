@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Fullscreen, Icon } from '@/components';
 import {
-  BOARD_PAGES, boardView, clockFace, roll, SLIDE_STAY, slideHold, slideOn, slidesFrom, slideTo, type Cell, type PublicRates, type Roll, type Slides,
+  boardView, clockFace, roll, tickerItems, type Cell, type PublicRates, type Roll,
 } from '@/lib/public';
 import { call } from '@/lib/rpc';
 
@@ -12,16 +12,19 @@ const When = ({ children }: { children: string }) => <span className="dc-board-w
 // A number with its % in small type; a skeleton before the first read.
 const Num = ({ c }: { c?: Cell }) => (c ? <>{c.text}{c.pct && <small>%</small>}</> : <Bone />);
 // One row of a list: the name, then the number, red or green when signed.
-function Row({ name, c }: { name: ReactNode; c?: Cell }) {
-  return <div><dt>{name}</dt><dd className={c?.trend ? `dc-pl ${c.trend}` : undefined}><Num c={c} /></dd></div>;
+function Row({ name, c, current }: { name: ReactNode; c?: Cell; current?: boolean }) {
+  return (
+    <div className={current ? 'is-current' : undefined}>
+      <dt>{name}</dt><dd className={c?.trend ? `dc-pl ${c.trend}` : undefined}><Num c={c} /></dd>
+    </div>
+  );
 }
-const rows = (n: number) => Array.from({ length: n }, (_, i) => <Row key={i} name={<Bone />} />);
-// 理财 before the first read: the six products.
-const WEALTH_ROWS = 6;
-// The person-made events that hold 轮播 and 自动滚动 for 30 s.
+// Before the first read: as many rows as there will be, 活期 first among 存款.
+const rows = (n: number, current = false) => Array.from({ length: n }, (_, i) => <Row key={i} name={<Bone />} current={current && !i} />);
+// The person-made events that hold 自动滚动 for 30 s.
 const EVENTS = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const;
 
-// 竖屏或窄窗口 (wide no more than high): one column, no 轮播; follows the window as it turns.
+// 竖屏或窄窗口 (wide no more than high): one column, no 行情条; follows the window as it turns.
 function useStanding() {
   const [standing, setStanding] = useState(() => matchMedia('(max-aspect-ratio: 1 / 1)').matches);
   useEffect(() => {
@@ -32,29 +35,6 @@ function useStanding() {
     return () => q.removeEventListener('change', on);
   }, []);
   return standing;
-}
-
-// 轮播 (RateBoard): the page showing, turned every 10 s while `going` (sideways, after the first read); a person
-// touching, clicking, wheeling or typing holds it 30 s. Reading the rates again changes neither the page nor the timing.
-// 减少动态效果 only takes the fade out, in the CSS.
-function useSlides(going: boolean) {
-  // Before the first read it stays on 存款.
-  const [slides, setSlides] = useState<Slides>(() => slidesFrom(Date.now()));
-  useEffect(() => {
-    if (!going) return;
-    // Starts (or, turned sideways again, goes on) from the page showing, which stays its 10 s.
-    const start = () => setSlides((s) => ({ page: s.page, at: Date.now() + SLIDE_STAY }));
-    start();
-    const hold = () => setSlides((s) => slideHold(s, Date.now()));
-    EVENTS.forEach((e) => addEventListener(e, hold, { capture: true, passive: true }));
-    return () => EVENTS.forEach((e) => removeEventListener(e, hold, { capture: true }));
-  }, [going]);
-  useEffect(() => {
-    if (!going) return;
-    const t = setTimeout(() => setSlides((s) => slideOn(s, Date.now())), Math.max(0, slides.at - Date.now()));
-    return () => clearTimeout(t);
-  }, [going, slides]);
-  return [slides.page, (page: number) => setSlides(slideTo(page, Date.now()))] as const;
 }
 
 // 自动滚动 (RateBoard): when the board is taller than the screen, scroll `board` down and back up in a loop, at 6 --u a
@@ -94,8 +74,8 @@ function useAutoScroll(board: RefObject<HTMLDivElement | null>, ready: boolean) 
 }
 
 // 利率看板 (/board, design system RateBoard): this week's rates and today's 理财 on a big screen, no sign-in; sideways
-// three pages in turn (存款, 贷款, 理财), standing up all of them in one column that scrolls itself. Read every 60
-// seconds, the last numbers kept while it cannot connect.
+// every rate on one page, 存款, 贷款 and 理财 side by side over a 行情条 that the CSS scrolls; standing up the three in one
+// column that scrolls itself. Read every 60 seconds, the last numbers kept while it cannot connect.
 export default function Board() {
   const rates = useQuery({
     queryKey: ['public-rates'],
@@ -110,16 +90,9 @@ export default function Board() {
   const board = useRef<HTMLDivElement>(null);
   const standing = useStanding();
   useAutoScroll(board, !!d && standing);
-  const [page, show] = useSlides(!!d && !standing);
   const failed = !d && rates.isError;
-  // Sideways each page is a slide of the 轮播, the ones not showing kept from reading and focus; standing up all show.
-  const slide = (i: number, extra = '') => ({
-    className: `dc-board-slide ${extra} ${standing || i === page ? 'is-active' : ''}`,
-    ...(!standing && {
-      role: 'group', 'aria-roledescription': '页', 'aria-label': `${BOARD_PAGES[i]}，第 ${i + 1} 页，共 ${BOARD_PAGES.length} 页`,
-      ...(i !== page && { inert: true, 'aria-hidden': true }),
-    }),
-  });
+  // The 行情条 holds its items twice, so that moving by one copy joins up.
+  const ticker = d ? tickerItems(d) : [];
 
   return (
     <div className="dc-board" ref={board}>
@@ -128,46 +101,43 @@ export default function Board() {
           <header className="dc-board-head">
             <img src="/logo.png" alt="海豚云标志" />
             <h1 className="dc-board-title">海豚银行 · 利率<span className="dc-board-when">实时</span></h1>
-            {!failed && (
-              <nav className="dc-board-pager" aria-label="页面">
-                {BOARD_PAGES.map((name, i) => (
-                  <button key={name} type="button" aria-current={i === page ? 'true' : undefined} onClick={() => show(i)}>{name}</button>
-                ))}
-              </nav>
-            )}
             <span className={`dc-board-status ${rates.isError ? 'is-danger' : ''}`} role="status">
               {rates.isError && <Icon name="warning" />}{status}
             </span>
             <Fullscreen />
           </header>
-          {failed ? <div className="dc-board-slides"><p className="dc-board-wait">暂时连不上，正在重试</p></div> : (
-            <div className="dc-board-slides" aria-busy={!d} {...(!standing && { 'aria-roledescription': '轮播', 'aria-label': '利率' })}>
-              <section {...slide(0, 'is-savings')}>
-                <section className="dc-board-panel is-current" aria-label="活期周利率">
-                  <h2>活期<When>本周</When></h2>
-                  <p className="dc-board-hero"><Num c={d?.current} /></p>
-                </section>
-                <section className="dc-board-panel is-term" aria-label="定期周利率">
-                  <h2>定期<When>本周</When></h2>
-                  <dl className="dc-board-list">{d ? d.terms.map((t) => <Row key={t.label} name={t.label} c={t.cell} />) : rows(5)}</dl>
-                </section>
+          {failed ? <p className="dc-board-wait">暂时连不上，正在重试</p> : (
+            <div className="dc-board-grid" aria-busy={!d}>
+              <section className="dc-board-panel is-savings" aria-label="存款周利率">
+                <h2>存款<When>本周</When></h2>
+                <dl className="dc-board-list">
+                  {d ? <>
+                    <Row name="活期" c={d.current} current />
+                    {d.terms.map((t) => <Row key={t.label} name={t.label} c={t.cell} />)}
+                  </> : rows(6, true)}
+                </dl>
               </section>
-              <section {...slide(1)}>
-                <section className="dc-board-panel is-loan" aria-label="贷款周利率">
-                  <h2>贷款<When>本周</When></h2>
-                  {d?.flat ? <p className="dc-board-hero"><Num c={d.loans[0]?.cell} /></p>
-                    : <dl className="dc-board-list is-grid">{d ? d.loans.map((l) => <Row key={l.label} name={l.label} c={l.cell} />) : rows(4)}</dl>}
-                </section>
+              <section className="dc-board-panel is-loan" aria-label="贷款周利率">
+                <h2>贷款<When>本周</When></h2>
+                {d?.flat ? <p className="dc-board-hero"><Num c={d.loans[0]?.cell} /></p>
+                  : <dl className="dc-board-list">{d ? d.loans.map((l) => <Row key={l.label} name={l.label} c={l.cell} />) : rows(4)}</dl>}
               </section>
-              <section {...slide(2)}>
-                <section className="dc-board-panel is-wealth" aria-label="理财各品种今天的收益率">
-                  <h2>理财<When>今天</When></h2>
-                  <dl className="dc-board-list is-cols">
-                    {d ? d.wealth.map((w) => <Row key={w.key} name={<>{w.name}{w.day && <small className="dc-board-day">{w.day}</small>}</>} c={w.cell} />)
-                      : rows(WEALTH_ROWS)}
-                  </dl>
-                </section>
+              <section className="dc-board-panel is-wealth" aria-label="理财各品种今天的收益率">
+                <h2>理财<When>今天</When></h2>
+                <dl className="dc-board-list">
+                  {d ? d.wealth.map((w) => <Row key={w.key} name={<>{w.name}{w.day && <small className="dc-board-day">{w.day}</small>}</>} c={w.cell} />)
+                    : rows(6)}
+                </dl>
               </section>
+            </div>
+          )}
+          {d && (
+            <div className="dc-board-ticker" aria-hidden>
+              <div className="dc-board-ticker-track">
+                {[0, 1].flatMap((copy) => ticker.map((t, i) => (
+                  <span key={`${copy}-${i}`}>{t.name}<b className={t.trend ? `dc-pl ${t.trend}` : undefined}>{t.text}</b></span>
+                )))}
+              </div>
             </div>
           )}
         </div>

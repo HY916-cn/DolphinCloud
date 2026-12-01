@@ -68,10 +68,19 @@ let v = boardView(rates(products([{ rate: 0.6214 }, { rate: -0.6666 }, { rate: 1
 assert.equal(shown(v.current), '2%');
 assert.equal(v.flat, false);
 assert.deepEqual(v.loans.map((l) => `${l.label} ${shown(l.cell)}`), ['600 分 6.27%', '750 分 5.57%', '900 分 —', '1000 分 4.4%']);
-assert.deepEqual(v.terms.map((t) => `${t.label} ${shown(t.cell)}`), ['2 周 2.5%', '4 周 2.75%', '12 周 3%', '24 周 3.25%', '48 周 3.5%']);
+assert.deepEqual(v.terms.map((t) => `${t.label} ${shown(t.cell)}`), ['定期 2 周 2.5%', '定期 4 周 2.75%', '定期 12 周 3%', '定期 24 周 3.25%', '定期 48 周 3.5%']);
 assert.deepEqual(v.wealth.map((w) => `${w.name}|${w.day}|${shown(w.cell)}`), [
   '国债||+0.62% is-up', '黄金||−0.67% is-down', '沪深 300||+1.4% is-up', '创业板指||−0.29% is-down', '恒生指数||0%',
   '纳斯达克 100|11月24日|+2.76% is-up',
+]);
+
+// 行情条: the panels' rates in one line, % in the number, — bare, 理财 red or green, 0 plain.
+const { tickerItems } = await import('./public.ts');
+const line = (v) => tickerItems(v).map((t) => `${t.name} ${t.text}${t.trend ? ` ${t.trend}` : ''}`);
+assert.deepEqual(line(v), [
+  '活期 2%', '定期 2 周 2.5%', '定期 4 周 2.75%', '定期 12 周 3%', '定期 24 周 3.25%', '定期 48 周 3.5%',
+  '贷款 600 分 6.27%', '贷款 750 分 5.57%', '贷款 900 分 —', '贷款 1000 分 4.4%',
+  '国债 +0.62% is-up', '黄金 −0.67% is-down', '沪深 300 +1.4% is-up', '创业板指 −0.29% is-down', '恒生指数 0%', '纳斯达克 100 +2.76% is-up',
 ]);
 
 // Closed: 休市 under the name, the rate as given; a day not today too: both. No net value yet: —.
@@ -84,28 +93,8 @@ assert.deepEqual(v.loans.map((l) => `${l.label} ${shown(l.cell)}`), ['600 分 6.
 assert.equal(v.flat, true);
 assert.equal(shown(v.current), '0%');
 assert.equal('paused' in v, false);
-
-// 轮播: 10 s a page, round and round; a chosen page shows at once and stays 30 s; a touch holds the page 30 s from then,
-// a later touch again, an earlier one never shortens the wait.
-{
-  const { BOARD_PAGES, SLIDE_STAY, SLIDE_HOLD, slidesFrom, slideOn, slideTo, slideHold } = await import('./public.ts');
-  assert.deepEqual([...BOARD_PAGES], ['存款', '贷款', '理财']);
-  let s = slidesFrom(0);
-  assert.deepEqual(s, { page: 0, at: SLIDE_STAY });
-  assert.equal(slideOn(s, SLIDE_STAY - 1), s);
-  const pages = [];
-  for (let t = SLIDE_STAY; t <= SLIDE_STAY * 4; t += SLIDE_STAY) { s = slideOn(s, t); pages.push(s.page); }
-  assert.deepEqual(pages, [1, 2, 0, 1]);
-  s = slideTo(2, 41_000);
-  assert.deepEqual(s, { page: 2, at: 41_000 + SLIDE_HOLD });
-  assert.equal(slideOn(s, 41_000 + SLIDE_HOLD - 1).page, 2);
-  s = slideOn(s, 41_000 + SLIDE_HOLD);
-  assert.deepEqual(s, { page: 0, at: 41_000 + SLIDE_HOLD + SLIDE_STAY });
-  s = slideHold(slidesFrom(0), 9_000);
-  assert.deepEqual(s, { page: 0, at: 39_000 });
-  assert.deepEqual(slideHold(s, 20_000), { page: 0, at: 50_000 });
-  assert.deepEqual(slideHold(slideTo(1, 0), 1_000), { page: 1, at: 31_000 });
-}
+// 信用分 paused: one 贷款 in the 行情条; no net value yet: —.
+assert.deepEqual(line(v).slice(5, 8), ['定期 48 周 3.5%', '贷款 6.27%', '国债 —']);
 
 // 自动滚动: wait 5 s at the top, down at the speed, wait 5 s at the bottom, back up, wait again.
 let r = { phase: 'top', since: 0, pos: 0 };

@@ -120,7 +120,7 @@ export function boardView(r: PublicRates) {
     current: cell(r.current),
     flat: !r.credit_enabled,
     loans: r.scores.map((s) => ({ label: `${s.score} 分`, cell: cell(s.loan) })),
-    terms: Object.entries(r.term).sort((a, b) => Number(a[0]) - Number(b[0])).map(([weeks, rate]) => ({ label: `${weeks} 周`, cell: cell(rate) })),
+    terms: Object.entries(r.term).sort((a, b) => Number(a[0]) - Number(b[0])).map(([weeks, rate]) => ({ label: `定期 ${weeks} 周`, cell: cell(rate) })),
     wealth: r.wealth.map((w) => ({
       key: w.key, name: w.name, cell: cell(w.rate, true),
       day: [w.day && w.day !== r.today && monthDay(w.day), w.closed && '休市'].filter(Boolean).join(' · '),
@@ -129,19 +129,17 @@ export function boardView(r: PublicRates) {
 }
 export type BoardView = ReturnType<typeof boardView>;
 
-// 轮播 (RateBoard): the three pages of the board standing sideways. `page` is the one showing and `at` when it gives way
-// to the next: each page stays 10 s, 存款 → 贷款 → 理财 → 存款. Choosing a page shows it at once and holds it 30 s;
-// anyone touching, clicking, wheeling or typing holds the page for 30 s from then (and again on each touch). After a
-// hold it goes on from that page.
-export const BOARD_PAGES = ['存款', '贷款', '理财'] as const;
-export const SLIDE_STAY = 10_000;
-export const SLIDE_HOLD = 30_000;
-export type Slides = { page: number; at: number };
-export const slidesFrom = (now: number): Slides => ({ page: 0, at: now + SLIDE_STAY });
-export const slideOn = (s: Slides, now: number): Slides =>
-  now < s.at ? s : { page: (s.page + 1) % BOARD_PAGES.length, at: now + SLIDE_STAY };
-export const slideTo = (page: number, now: number): Slides => ({ page, at: now + SLIDE_HOLD });
-export const slideHold = (s: Slides, now: number): Slides => ({ page: s.page, at: Math.max(s.at, now + SLIDE_HOLD) });
+// 行情条 (RateBoard): every rate of the three panels in one line, in their order: 活期, 定期, 贷款 by score (one 贷款 while
+// 信用分 is paused), 理财; the % written into the number, none after —; 理财 signed and red or green as in its panel.
+export function tickerItems(v: BoardView) {
+  const loans = v.flat ? v.loans.slice(0, 1).map((l) => ({ name: '贷款', cell: l.cell })) : v.loans.map((l) => ({ name: `贷款 ${l.label}`, cell: l.cell }));
+  return [
+    { name: '活期', cell: v.current },
+    ...v.terms.map((t) => ({ name: t.label, cell: t.cell })),
+    ...loans,
+    ...v.wealth.map((w) => ({ name: w.name, cell: w.cell })),
+  ].map(({ name, cell }) => ({ name, text: `${cell.text}${cell.pct ? '%' : ''}`, trend: cell.trend }));
+}
 
 // 自动滚动 (RateBoard): where the board is in its loop. At the top it waits 5 s, then goes down at `speed` px/s from
 // `pos`; at the bottom it waits 5 s, then goes back up (smoothly, by the browser) and waits at the top again. `max` is
