@@ -2,6 +2,18 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-01 · 正式服务器升级到 decbfd6
+
+带上一页三栏的利率看板（`afb10b6`）和 PHASE-2 的看板说明（`decbfd6`），没有新迁移。步骤同 PHASE-1.md §9.5；12月1日（周二）17:11 开始。
+
+| 步骤 | 结果 |
+| --- | --- |
+| 备份 | `dolphin-20261201-171135.tar.gz.age`（加密）；旧镜像另存为 `dolphin-cloud:prod-85d540a` |
+| 升级 | `git -C src pull`（`85d540a` → `decbfd6`）、`docker compose build`、`docker compose up -d`；容器用的是新镜像，healthy，迁移仍是 107 个；启动日志没有 `not properly shut down` |
+| 升级后 | `dolphin check` 通过；账户 64 个、流水 96 笔、账号 88 个、考勤 18 条、理财 9 笔，与升级前相同；`/`、`/board`、`/login` 返回 200 |
+
+回滚：`docker tag dolphin-cloud:prod-85d540a dolphin-cloud:local`，再 `docker compose up -d`；没有迁移，不需要恢复备份。
+
 ## 2026-12-01 · 正式服务器升级到 85d540a 并更正纳斯达克行情
 
 带上理财取数校验与行情更正（M30，迁移 `20261227000000`）。步骤同 PHASE-1.md §9.5；12月1日（周二）13:26 开始。
