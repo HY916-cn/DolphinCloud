@@ -15,7 +15,7 @@ select is((select count(*)::int from audit_log where action = 'check.mismatch'),
 update accounts set balance = balance + 5 where student_no = 's1';
 update products set stock = 3 where id = :'prod';
 select results_eq($$select kind, key, recorded, expected from app_private.check_balances() order by kind$$,
-  format($$values ('account', 's1', 115, 110::bigint), ('product', %L, 3, 4::bigint)$$, :'prod'),
+  format($$values ('account', 's1', 115::bigint, 110::bigint), ('product', %L, 3, 4::bigint)$$, :'prod'),
   'tampered balance and stock are reported with recorded and expected values');
 select is((select jsonb_array_length(after) from audit_log where action = 'check.mismatch' order by id desc limit 1), 2,
   'mismatches are written to the audit log');
@@ -38,7 +38,7 @@ set local session_replication_role = origin;
 update accounts set total_out = 7 where student_no = 's1';
 update accounts set total_in = 51, total_spent = 0 where student_no = 's2';
 select results_eq($$select kind, key, recorded, expected from app_private.check_balances() order by kind, key$$,
-  format($$values ('balance_after', %L, 111, 110::bigint), ('total_in', 's2', 51, 50::bigint), ('total_out', 's1', 7, 0::bigint),
+  format($$values ('balance_after', %L, 111::bigint, 110::bigint), ('total_in', 's2', 51, 50::bigint), ('total_out', 's1', 7, 0::bigint),
     ('total_spent', 's2', 0, 5::bigint), ('txn_items', %L, 5, 4::bigint)$$, :'dep', :'buy'),
   'a broken balance_after chain, wrong totals and purchase items that do not add up are reported');
 

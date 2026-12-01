@@ -205,7 +205,7 @@ insert into wealth_days (product, day, change, source, params)
 select 'csi300', d::date, case d::date when '2025-03-06' then 1 when '2025-03-07' then -3 else 0 end, 'tencent', '{}'
 from generate_series('2025-03-06'::date, '2025-03-20', interval '1 day') d where extract(isodow from d) <= 5;
 select is(app_private.value_wealth('2025-03-19'), 42, 'fourteen days each');
-select is(array(select value_centi from wealth_holdings where student_no = 'tier' order by id), array[10407, 10051, 9276],
+select is(array(select value_centi from wealth_holdings where student_no = 'tier' order by id), array[10407, 10051, 9276]::bigint[],
   'more won, more lost: 稳健 ×1.025512 ×0.95, 平衡 ×1.045512 ×0.90, 进取 ×1.085512 ×0.80 (each at its lower bound on 7 March), then 12 days at 0.5512%');
 select is(app_private.mature_wealth('2025-03-19'), 3, 'all mature');
 select is(count(*)::int, 0, 'the ledger checks out') from app_private.check_balances();
