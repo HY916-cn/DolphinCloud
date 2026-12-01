@@ -16,6 +16,8 @@
 | `upgrade-test.sh 85d540a`、`rollback-test.sh 85d540a` | 通过；升级测试改为从日志确认升级前的备份来自 `dolphin-migrate` |
 | `E2E_SHARDS=3 e2e-test.sh dolphin-cloud:be46` | 250 条全部通过（83 + 80 + 87） |
 
+CI 46629780621 的恢复测试曾失败：`backup-schedule` 启动时的备份与紧接着的一次备份落在同一秒，同名覆盖；`39928b2` 改为同名时等到下一秒，并在 `restore-test.sh` 加了这一项。
+
 ### 完成的事项
 
 | 事项 | 内容 | 证据 |
@@ -48,7 +50,6 @@
 ### 上线前仍需完成的事项
 
 - 在正式服务器上做一次「恢复中途停容器 → 重新启动」的演练，确认日志出现 `a restore was stopped midway`、图片与库一致。
-- CI 46629780621 曾因 `backup-schedule` 启动备份与紧接着的备份落在同一秒、同名覆盖而失败，已在 `39928b2` 修复（同名时等到下一秒）。
 - 考虑用 Dependabot 等工具提醒更新 Dockerfile 里的 digest（需要新增 `.github/dependabot.yml`）。
 
 ## 2026-12-01 · 审查修复：账务与定时任务
