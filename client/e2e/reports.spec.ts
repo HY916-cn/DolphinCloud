@@ -34,8 +34,9 @@ test('报表: today in figures, charts and tables, the balance check, and the PD
   await page.getByRole('tab', { name: '商品' }).click();
   await expect(report.getByRole('table', { name: '商品兑换' })).toContainText('海浪中性笔');
 
-  // The month draws a chart per day, on a rounded scale.
-  await page.getByRole('button', { name: '本月' }).click();
+  // The month draws a chart per day, on a rounded scale; on the 1st 本月 is a single day, so 上月 instead.
+  const firstOfMonth = sql(`select extract(day from app_private.cn_date(now())) = 1`).trim() === 't';
+  await page.getByRole('button', { name: firstOfMonth ? '上月' : '本月' }).click();
   await page.getByRole('tab', { name: '营业' }).click();
   await expect(report.getByRole('img', { name: /^存款：/ })).toBeVisible();
   await expect(report.locator('.dc-chart', { hasText: '存款' }).locator('.dc-chart-grid small').first()).toHaveText(/^\d+$/);
