@@ -1426,10 +1426,10 @@ span.dc-week-btn { cursor: default; }
 .dc-pb-fields .dc-gauge.is-sm { vertical-align: top; }
 
 /* 公开页面：利率看板（/board）。整屏是一个尺寸容器，16:9 的舞台随它等比缩放；字号以 --u（舞台宽度的 1%）计。
-   横屏一页放下全部利率：存款、贷款、理财三栏，底下一条行情滚动条；竖屏三块排成一列，自动滚动 */
+   横屏一页放下全部利率：存款、贷款、理财三栏；竖屏三块排成一列，自动滚动 */
 .dc-board { box-sizing: border-box; display: grid; place-items: center; height: 100vh; height: 100dvh; overflow-y: auto; background: var(--surface); color: var(--ink); container: board / size; }
 .dc-board-stage { container-type: inline-size; box-sizing: border-box; width: min(100cqw, calc(100cqh * 16 / 9)); aspect-ratio: 16 / 9; --u: 1cqw; }
-.dc-board-body { box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: calc(1.6 * var(--u)); height: 100%; padding: calc(2 * var(--u)) calc(2.4 * var(--u)); }
+.dc-board-body { box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: calc(1.6 * var(--u)); height: 100%; padding: calc(2 * var(--u)) calc(2.4 * var(--u)); }
 .dc-board-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(1.2 * var(--u)) calc(1.6 * var(--u)); }
 .dc-board-head img { width: calc(3.6 * var(--u)); height: calc(3.6 * var(--u)); }
 .dc-board-title { display: flex; flex: 1; align-items: center; gap: calc(1 * var(--u)); min-width: 0; margin: 0; font: 800 calc(2.4 * var(--u))/1.2 var(--font-sans); letter-spacing: 0.02em; }
@@ -1450,7 +1450,7 @@ span.dc-week-btn { cursor: default; }
 .dc-board-list { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: calc(0.4 * var(--u)); margin: 0; font-variant-numeric: tabular-nums; }
 .dc-board-list div { display: flex; align-items: center; justify-content: space-between; gap: calc(1.2 * var(--u)); }
 .dc-board-list dt { white-space: nowrap; font: 700 calc(2.4 * var(--u))/1.15 var(--font-sans); color: var(--ink-muted); }
-.dc-board-list dd { margin: 0; white-space: nowrap; font: 800 calc(4 * var(--u))/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
+.dc-board-list dd { margin: 0; white-space: nowrap; font: 800 calc(4.4 * var(--u))/1.1 var(--font-sans); font-variant-numeric: tabular-nums; }
 .dc-board-list dd small { margin-left: 0.08em; font-size: 0.5em; color: var(--ink-muted); }
 .dc-board-list dt, .dc-board-list dd { min-width: 0; }
 /* 存款的第一行活期：cloud-100 底，名称用正文色 */
@@ -1458,28 +1458,18 @@ span.dc-week-btn { cursor: default; }
 .dc-board-list div.is-current dt { color: var(--ink); }
 /* 理财名称下面的小字：日期、休市 */
 .dc-board-list dt small.dc-board-day { display: block; margin: calc(0.2 * var(--u)) 0 0; font: 700 calc(1.5 * var(--u))/1.2 var(--font-sans); }
-.dc-board-wait { display: grid; place-items: center; grid-row: 2 / 4; margin: 0; font: 700 calc(3 * var(--u))/1.3 var(--font-sans); color: var(--ink-muted); }
-
-/* 行情滚动条：全部利率排成一行，从右向左匀速循环；内容放两份，移动一份的宽度后接上。读屏跳过（上面三栏已有） */
-.dc-board-ticker { overflow: hidden; padding: calc(0.8 * var(--u)) 0; background: var(--surface-raised); border: 2px solid var(--line); border-radius: var(--radius-pill); mask-image: linear-gradient(90deg, transparent, #000 calc(3 * var(--u)), #000 calc(100% - 3 * var(--u)), transparent); }
-.dc-board-ticker-track { display: flex; width: max-content; animation: dc-ticker 60s linear infinite; }
-.dc-board-ticker:hover .dc-board-ticker-track { animation-play-state: paused; }
-.dc-board-ticker-track span { flex: none; padding: 0 calc(2 * var(--u)); border-left: 2px solid var(--line); white-space: nowrap; font: 700 calc(1.9 * var(--u))/1.3 var(--font-sans); color: var(--ink-muted); }
-.dc-board-ticker-track b { margin-left: 0.4em; font-weight: 800; font-size: 1.15em; font-variant-numeric: tabular-nums; color: var(--ink); }
-@keyframes dc-ticker { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .dc-board-ticker { display: none; } }
+.dc-board-wait { display: grid; place-items: center; margin: 0; font: 700 calc(3 * var(--u))/1.3 var(--font-sans); color: var(--ink-muted); }
 
 /* 占位条：比真实内容略短，块窄时跟着缩短 */
 .dc-board .dc-skeleton { width: 2.2em; max-width: 100%; height: 0.9em; }
 .dc-board-list dt .dc-skeleton { width: 2em; }
 .dc-board-list div.is-current .dc-skeleton { background: var(--surface-raised); }
 
-/* 竖屏或很窄的窗口：三块排成一列，没有滚动条，字号按窄屏放大，可以上下滚动 */
+/* 竖屏或很窄的窗口：三块排成一列，字号按窄屏放大，可以上下滚动 */
 @container board (max-aspect-ratio: 1 / 1) {
   .dc-board-stage { align-self: start; width: 100cqw; aspect-ratio: auto; --u: 3cqw; }
   .dc-board-body { grid-template-rows: auto auto; gap: calc(2 * var(--u)); padding: calc(2.4 * var(--u)) calc(2.8 * var(--u)); }
   .dc-board-grid { grid-template-columns: minmax(0, 1fr); gap: calc(2 * var(--u)); }
-  .dc-board-ticker { display: none; }
   .dc-board-panel { gap: calc(1.6 * var(--u)); padding: calc(2.4 * var(--u)) calc(2.6 * var(--u)); }
   .dc-board-panel h2 { font-size: calc(3.2 * var(--u)); }
   .dc-board-when { font-size: calc(1.8 * var(--u)); }
@@ -1494,7 +1484,6 @@ span.dc-week-btn { cursor: default; }
   .dc-board-panel.is-wealth .dc-board-list dd { margin-left: auto; }
   .dc-board-head img { display: none; }
   .dc-board-title { flex-basis: 100%; }
-  .dc-board-wait { grid-row: auto; }
 }
 
 /* 全屏按钮：进入全屏后隐藏，用 Esc 退出 */
