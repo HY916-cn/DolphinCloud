@@ -68,11 +68,15 @@ test('利率看板 sideways: every rate on one page, 活期 at the bank admin’
   await expect(tile(page, '贷款周利率').locator('dt')).toHaveText(['600 分', '750 分', '900 分', '1000 分']);
   await expect(page.locator('.dc-board-hero')).toHaveCount(0);
   // 理财: the six products in their order, each with its latest rate as public_rates gives it (— before its first net
-  // value), and 休市 or its day under the name when that is so.
-  const wealth = JSON.parse(sql(`select public_rates() -> 'wealth'`)) as { name: string; rate: number | null }[];
+  // value), and under every name its day (M月D日), with · 休市 after it when closed.
+  const wealth = JSON.parse(sql(`select public_rates() -> 'wealth'`)) as
+    { name: string; rate: number | null; day: string | null; closed: boolean }[];
   const rows = tile(page, '理财各品种今天的收益率').locator('.dc-board-list > div');
   await expect(rows.locator('dt')).toHaveText(['国债', '黄金', '沪深 300', '创业板指', '恒生指数', '纳斯达克 100'].map((n) => new RegExp(`^${n}`)));
   await expect(rows.locator('dd')).toHaveText(wealth.map((w) => (w.rate === null ? '—' : /^[+−]?\d+(\.\d+)?%$/)));
+  expect(wealth.every((w) => w.day)).toBe(true);
+  await expect(rows.locator('dt small.dc-board-day')).toHaveText(wealth.map((w) =>
+    [`${Number(w.day!.slice(5, 7))}月${Number(w.day!.slice(8, 10))}日`, w.closed && '休市'].filter(Boolean).join(' · ')));
   // 16:9 fits the screen: nothing to scroll, no panel spilling over.
   for (const size of [{ width: 1920, height: 1080 }, { width: 1280, height: 720 }, { width: 1280, height: 1000 }]) {
     await page.setViewportSize(size);

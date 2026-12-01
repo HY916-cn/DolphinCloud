@@ -114,7 +114,7 @@ const monthDay = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8, 
 
 // What the tiles of 利率看板 show (design system RateBoard): 活期 one rate (0% while it is paused); 贷款 the scores
 // public_rates lists, one big number at 600 while 信用分 is paused (`flat`); 定期 by weeks; 理财 each product's rate, with
-// a small line under its name: its day when not today, 休市, or both.
+// a small line under its name: its day (M月D日), with · 休市 after it when closed; 休市 alone when it has no day yet.
 export function boardView(r: PublicRates) {
   return {
     current: cell(r.current),
@@ -123,7 +123,7 @@ export function boardView(r: PublicRates) {
     terms: Object.entries(r.term).sort((a, b) => Number(a[0]) - Number(b[0])).map(([weeks, rate]) => ({ label: `定期 ${weeks} 周`, cell: cell(rate) })),
     wealth: r.wealth.map((w) => ({
       key: w.key, name: w.name, cell: cell(w.rate, true),
-      day: [w.day && w.day !== r.today && monthDay(w.day), w.closed && '休市'].filter(Boolean).join(' · '),
+      day: [w.day && monthDay(w.day), w.closed && '休市'].filter(Boolean).join(' · '),
     })),
   };
 }

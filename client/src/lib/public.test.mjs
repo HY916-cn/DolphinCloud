@@ -70,13 +70,13 @@ assert.equal(v.flat, false);
 assert.deepEqual(v.loans.map((l) => `${l.label} ${shown(l.cell)}`), ['600 分 6.27%', '750 分 5.57%', '900 分 —', '1000 分 4.4%']);
 assert.deepEqual(v.terms.map((t) => `${t.label} ${shown(t.cell)}`), ['定期 2 周 2.5%', '定期 4 周 2.75%', '定期 12 周 3%', '定期 24 周 3.25%', '定期 48 周 3.5%']);
 assert.deepEqual(v.wealth.map((w) => `${w.name}|${w.day}|${shown(w.cell)}`), [
-  '国债||+0.62% is-up', '黄金||−0.67% is-down', '沪深 300||+1.4% is-up', '创业板指||−0.29% is-down', '恒生指数||0%',
+  '国债|11月25日|+0.62% is-up', '黄金|11月25日|−0.67% is-down', '沪深 300|11月25日|+1.4% is-up', '创业板指|11月25日|−0.29% is-down', '恒生指数|11月25日|0%',
   '纳斯达克 100|11月24日|+2.76% is-up',
 ]);
 
-// Closed: 休市 under the name, the rate as given; a day not today too: both. No net value yet: —.
-v = boardView(rates(products([{ closed: true, rate: 0.32 }, { closed: true, day: '2026-11-24', rate: 0.32 }, { day: null }]), FULL));
-assert.deepEqual(v.wealth.slice(0, 3).map((w) => `${w.day}|${shown(w.cell)}`), ['休市|+0.32% is-up', '11月24日 · 休市|+0.32% is-up', '|—']);
+// Every product shows its day; closed adds · 休市. No net value yet: no day and —; closed with no day: 休市 alone.
+v = boardView(rates(products([{ closed: true, rate: 0.32 }, { closed: true, day: '2026-11-24', rate: 0.32 }, { day: null }, { day: null, closed: true }]), FULL));
+assert.deepEqual(v.wealth.slice(0, 4).map((w) => `${w.day}|${shown(w.cell)}`), ['11月25日 · 休市|+0.32% is-up', '11月24日 · 休市|+0.32% is-up', '|—', '休市|—']);
 
 // Credit paused: only the 600 row, flat; 活期 paused: 0%, as public_rates gives it.
 v = boardView(rates(products([]), undefined, false));
