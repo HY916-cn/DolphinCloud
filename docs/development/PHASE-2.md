@@ -1332,6 +1332,8 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 
 `INVALID_AMOUNT` 带 `payoff` 时（10.4）写「还清本金要连利息零头一起付，全部结清是 {payoff} HTB。」
 
+`INVALID_AMOUNT` 带 `max` 时（第 4 节、10.10）按业务写：兑换找零标题「找零超过上限」，说明「找零最多 {max} HTB，请核对收到的现金。」；取款、现金放款标题「现金超过单笔上限」，说明「一次最多付出 {max} HTB 现金，请分笔办理。」；理财买入标题「超过单笔上限」，说明「单笔理财最多买入 {max} HTB。」，买入金额输入框上限 1,000,000。
+
 `INSUFFICIENT_BALANCE` 带 `at` 时（10.11）写「补录后，{at} 起活期会不够，差 {short} HTB。」
 
 `ATTENDANCE_OFF` 在考勤表里签到时（`makeup_attendance`）写标题「还没有参与考勤」，说明「请先为{姓名}开启参与考勤，再签到。」
