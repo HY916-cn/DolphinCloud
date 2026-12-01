@@ -214,7 +214,7 @@ test('后台「理财」: the days to enter, the products, each day of one produ
   await expect(page.getByRole('tab', { name: '纳斯达克 100' })).toHaveAttribute('aria-selected', 'true');
   const days = page.getByRole('table', { name: '每日行情 · 纳斯达克 100' });
   const row = (day: string) => days.locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^${md(day)}$`) }) });
-  await expect(row(W)).toHaveText(`${md(W)}————待登记 登记`);
+  await expect(row(W)).toHaveText(`${md(W)}————待登记登记`);
   await page.getByRole('tab', { name: '国债' }).click();
   const close = page.getByRole('table', { name: '每日行情 · 国债' }).locator('tbody tr', { hasText: '腾讯行情' });
   await expect(close).toContainText(`${md(LW)}220.12+0.10%`);
@@ -330,4 +330,81 @@ test.describe(() => {
     await page.getByRole('tab', { name: '黄金' }).click();
     await expect(section.locator('.dc-caption', { hasText: '按休市计入' })).toHaveCount(0);
   });
+});
+
+test('后台「理财」更正: a day of 恒生指数 by its close, the net values worked out again, then refused once a holding used them', async ({ page }) => {
+  // 恒生指数 starts on S, the weekday before LW, with a close; LW has its close and change, its net value at a change of
+  // 0.50% (anchor, premium 0 and multiplier 1, so the rate is the change).
+  let S = shift(LW, -1);
+  while (!weekday(S)) S = shift(S, -1);
+  sql(`set session_replication_role = replica; delete from public.wealth_navs where product = 'hsi';
+    insert into public.wealth_navs (product, day, nav) values ('hsi', '${S}', 1);
+    insert into public.wealth_navs (product, day, change, anchor, premium, multiplier, rate, nav) values ('hsi', '${LW}', 0.5, 0, 0, 1, 0.5, 1.005)`);
+  sql(`insert into public.wealth_days (product, day, close, prev_close, change, source, params) values
+    ('hsi', '${S}', 26726.39, null, 0, 'tencent', '{}'), ('hsi', '${LW}', 26860.02, 26726.39, 0.5, 'tencent', '{}')`);
+  // The president sees no 更正.
+  await signIn(page, '工作人员', 'president01');
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto('/admin/wealth');
+  await page.getByRole('tab', { name: '恒生指数' }).click();
+  await expect(page.getByRole('table', { name: '每日行情 · 恒生指数' }).locator('tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^更正/ })).toHaveCount(0);
+
+  const name = sql(`select display_name from public.profiles where login_id = 'admin'`);
+  await signIn(page, '工作人员', 'admin');
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto('/admin/wealth');
+  await page.getByRole('tab', { name: '恒生指数' }).click();
+  const days = page.getByRole('table', { name: '每日行情 · 恒生指数' });
+  const row = (day: string) => days.locator('tbody tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp(`^${md(day)}$`) }) });
+  await expect(row(LW)).toHaveText(`${md(LW)}26,860.02+0.50%+0.50%1.005000腾讯行情更正`);
+  const sheet = page.locator('.dc-sheet');
+  const kv = sheet.locator('.dc-kv > div');
+
+  // The first day has no close before it: by its change only.
+  await row(S).getByRole('button', { name: '更正' }).click();
+  await expect(kv).toHaveText(['现在的收盘价26,726.39', '现在的涨跌0.00%', '前一收盘价—']);
+  await expect(sheet.getByRole('group', { name: '更正方式' })).toHaveCount(0);
+  await expect(sheet).toContainText('这一天之前没有收盘价，只能填涨跌。');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+
+  await row(LW).getByRole('button', { name: '更正' }).click();
+  await expect(sheet.locator('.dc-sheet-title')).toHaveText(`更正恒生指数 ${md(LW)} 的行情`);
+  await expect(kv).toHaveText(['现在的收盘价26,860.02', '现在的涨跌+0.50%', '前一收盘价26,726.39']);
+  await expect(sheet.getByRole('radio', { name: '按收盘价' })).toBeChecked();
+  await sheet.getByRole('textbox', { name: '收盘价' }).fill('60000');
+  await expect(sheet.locator('.dc-field.is-error')).toContainText('收盘价要大于 0，与前一收盘价相比涨跌在 −50% 到 50% 之间。');
+  await sheet.getByRole('textbox', { name: '收盘价' }).fill('27065.43');
+  await expect(sheet.locator('.dc-field').first()).toContainText('涨跌按前一收盘价算出：+1.27%');
+  await expect(sheet.getByRole('button', { name: '下一步' })).toBeDisabled();
+  await sheet.getByRole('textbox', { name: '说明' }).fill('港交所正常交易，按新浪财经日线补');
+  await confirmIn(page, '下一步');
+  await expect(sheet.locator('.dc-sheet-title')).toHaveText(`更正恒生指数 ${md(LW)} 的行情？`);
+  await expect(kv).toHaveText(['收盘价26,860.02 → 27,065.43', '涨跌+0.50% → +1.27%', '说明港交所正常交易，按新浪财经日线补']);
+  await confirmIn(page, '确认更正');
+  await expect(sheet.locator('.dc-sheet-title')).toHaveText(`已更正恒生指数 ${md(LW)} 的行情`);
+  await expect(sheet.locator('.dc-caption').first()).toHaveText(`净值从 ${md(LW)} 起重算：`);
+  await expect(sheet.getByRole('table', { name: '重算的净值' }).locator('tbody tr').first()).toHaveText(`${md(LW)}1.0050001.012686`);
+  await confirmIn(page, '完成');
+  await expect(sheet).toHaveCount(0);
+  await expect(row(LW)).toHaveText(`${md(LW)}27,065.43+1.27%+1.27%1.012686手动登记 · ${name}更正`);
+  expect(sql(`select close || ' ' || change || ' ' || source from public.wealth_days where product = 'hsi' and day = '${LW}'`)).toBe('27065.4300 1.2686 manual');
+
+  // A holding bought at that net value: the day can no longer be corrected, and only 关闭 is left.
+  sql(`select set_config('request.jwt.claims', json_build_object('sub', (select id from public.profiles where login_id = 'teller01'), 'role', 'authenticated')::text, false);
+       select public.buy_wealth(gen_random_uuid(), '20260001', 'hsi', 5)`);
+  await row(LW).getByRole('button', { name: '更正' }).click();
+  await sheet.locator('.dc-seg label', { hasText: '按涨跌' }).click();
+  await sheet.getByRole('textbox', { name: '行情涨跌' }).fill('2');
+  await sheet.getByRole('textbox', { name: '说明' }).fill('再核对一次');
+  await confirmIn(page, '下一步');
+  await expect(kv.first()).toHaveText('收盘价27,065.43 → 27,260.9178');
+  await confirmIn(page, '确认更正');
+  await expect(sheet.locator('.dc-notice-danger')).toHaveText(
+    `不能更正这一天更正后恒生指数 ${md(LW)} 起的净值会变，已有 1 笔理财按这些净值买入、卖出或平仓。请改为给受影响的学生调账。`);
+  await expect(sheet.locator('.dc-sheet-actions button')).toHaveText(['关闭']);
+  await confirmIn(page, '关闭');
+  await expect(sheet).toHaveCount(0);
+  expect(sql(`select change from public.wealth_days where product = 'hsi' and day = '${LW}'`)).toBe('1.2686');
 });

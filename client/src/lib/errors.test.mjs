@@ -74,7 +74,13 @@ assert.equal(explain('SELF_SERVICE_FORBIDDEN', { payroll: true }).text, '行长�
 assert.equal(explain('ATTENDANCE_OFF').text, '请银行管理员开启参与考勤后再签到。');
 assert.deepEqual(explain('ATTENDANCE_OFF', { person: '王小林' }), { title: '还没有参与考勤', text: '请先为王小林开启参与考勤，再签到。' });
 assert.deepEqual(explain('WEALTH_DAY_SETTLED', { product: 'hsi', name: '恒生指数', day: '2026-11-24', nav_day: '2026-11-26' }),
-  { title: '这一天已计入净值', text: '恒生指数的净值已算到 11月26日，11月24日已按休市计入，不能再登记。' });
+  { title: '这一天已计入净值', text: '恒生指数的净值已算到 11月26日，11月24日已按休市计入，不能再登记。请在这一天点“更正”。' });
+assert.deepEqual(explain('WEALTH_DAY_USED', { product: 'hsi', name: '恒生指数', day: '2026-11-24', nav_day: '2026-11-24', holdings: 3 }),
+  { title: '不能更正这一天', text: '更正后恒生指数 11月24日 起的净值会变，已有 3 笔理财按这些净值买入、卖出或平仓。请改为给受影响的学生调账。' });
+assert.equal(explain('INVALID_INPUT', { field: 'day', wealth: 'correct' }).text, '这一天还不能更正。还是“待登记”的日子请点“登记”。');
+assert.equal(explain('INVALID_INPUT', { field: 'day', wealth: 'record' }).text, '只能登记已经过去的工作日。');
+assert.equal(explain('INVALID_INPUT', { field: 'close', wealth: 'correct' }).text, '收盘价要大于 0，与前一收盘价相比涨跌在 −50% 到 50% 之间。');
+assert.equal(explain('INVALID_INPUT', { field: 'note', wealth: 'correct' }).text, '请写明数据从哪里来，最多 200 字。');
 assert.equal(explain('SALARY_UNBOUND', { sign: true }).text, '先绑定工资账户，再签到。');
 assert.equal(explain('SALARY_UNBOUND').text, '先绑定工资账户，再开启参与考勤。');
 assert.equal(explain('INVALID_INPUT', { field: 'id', payroll: true }).text, '待审的班次请审查。');

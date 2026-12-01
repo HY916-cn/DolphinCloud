@@ -177,6 +177,30 @@ export function parseChange(text: string) {
   return Math.abs(n) <= 50 ? n : null;
 }
 
+// 收盘价 as the back office writes it, grouped with 2 to 4 decimals: 27,065.43; 5.2825.
+export const closeText = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+// 更正 (§10.10): the close before a day, the one recorded with it or else that of the nearest day before it in the table
+// with a close (days newest first); null when there is none.
+export function prevCloseOf(days: Pick<OverviewDay, 'day' | 'close' | 'prev_close'>[], day: string) {
+  const own = days.find((d) => d.day === day)?.prev_close;
+  return own ?? days.find((d) => d.day < day && d.close != null)?.close ?? null;
+}
+// 收盘价 as typed (commas allowed): more than 0, 4 decimals at most; null when it is not one.
+export function parseClose(text: string) {
+  const t = text.trim().replace(/,/g, '');
+  if (!/^\d{1,10}(\.\d{1,4})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && n < 1e10 ? n : null;
+}
+const round4 = (n: number) => Math.round(n * 10_000) / 10_000;
+// A day after 更正, as correct_wealth_day works it out: a close takes its change against the close before (null without
+// one, or past ±50%, which is refused); a change makes its close from the close before (null without one).
+export function corrected(prev: number | null, by: 'close' | 'change', value: number) {
+  if (by === 'change') return { close: prev == null ? null : round4(prev * (1 + value / 100)), change: value };
+  const change = prev == null ? null : round4((100 * value) / prev - 100);
+  return { close: value, change: change != null && Math.abs(change) <= 50 ? change : null };
+}
+
 // 理财 on the 参数 page (set_setting's checks on wealth_params, §14.3): each product's multiplier and premium as typed;
 // cap and each product's key, name and symbol are the system's, sent back as read.
 export type WealthDraft = { key: string; name: string; multiplier: string; premium: string }[];

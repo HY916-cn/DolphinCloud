@@ -1,7 +1,7 @@
 // node src/lib/wealth.test.mjs — 理财 as the counter, 我的理财, the 首页, the back office and 参数 write it.
 import assert from 'node:assert/strict';
 const {
-  amountHint, borrowedOf, buyText, cnDay, dailyInterest, fallPct, fullRate, leverageBlocked, leveragePreview, leverageText, leveredBuyText,
+  amountHint, borrowedOf, closeText, corrected, parseClose, prevCloseOf, buyText, cnDay, dailyInterest, fallPct, fullRate, leverageBlocked, leveragePreview, leverageText, leveredBuyText,
   liquidationNav, shortRate, dayName, fixedPct, gain, heldValue, holdingLine, holdingName, missingText, nav4, parseChange,
   plClass, productDay, sellableTag, shownHoldings, signedPct, wealthDraft, wealthProblems, wealthValues, weekBase,
 } = await import('./wealth.ts');
@@ -144,5 +144,29 @@ assert.equal(weekBase(2, '2'), '4.00%');
 assert.equal(weekBase(2, '1.75'), '3.75%');
 assert.equal(weekBase(2, '−10'), '−8.00%');
 assert.equal(weekBase(2, ''), null);
+
+// 更正: the close before, closes as typed and written, and the day after.
+const days = [
+  { day: '2026-11-26', close: 27180.1, prev_close: 27065.43 },
+  { day: '2026-11-25', close: 27065.43, prev_close: null },
+  { day: '2026-11-24', close: null, prev_close: null },
+  { day: '2026-11-21', close: 26726.39, prev_close: 26800 },
+];
+assert.equal(prevCloseOf(days, '2026-11-26'), 27065.43);
+assert.equal(prevCloseOf(days, '2026-11-24'), 26726.39);
+assert.equal(prevCloseOf(days, '2026-11-25'), 26726.39);
+assert.equal(prevCloseOf(days, '2026-11-21'), 26800);
+assert.equal(prevCloseOf(days.slice(1, 3), '2026-11-24'), null);
+assert.equal(closeText(27180.1), '27,180.10');
+assert.equal(closeText(5.2825), '5.2825');
+assert.equal(parseClose('27,065.43'), 27065.43);
+assert.equal(parseClose('0'), null);
+assert.equal(parseClose('1.23456'), null);
+assert.equal(parseClose('−5'), null);
+assert.deepEqual(corrected(26726.39, 'close', 27065.43), { close: 27065.43, change: 1.2686 });
+assert.deepEqual(corrected(26726.39, 'close', 60000), { close: 60000, change: null });
+assert.deepEqual(corrected(null, 'close', 27065.43), { close: 27065.43, change: null });
+assert.deepEqual(corrected(26726.39, 'change', 1.2686), { close: 27065.441, change: 1.2686 });
+assert.deepEqual(corrected(null, 'change', -0.8), { close: null, change: -0.8 });
 
 console.log('wealth: ok');

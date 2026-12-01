@@ -145,6 +145,8 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
       if (d.field === 'holding_id' && d.status === 'liquidated') return { title: '不能卖出', text: '这笔理财已经亏完自动平仓，不能卖出。' };
       if (d.field === 'holding_id') return { title: '不能卖出', text: '这笔理财已经卖出或到期，不能再卖出。' };
       if (d.field === 'change') return { title: '行情涨跌有误', text: '行情涨跌要在 −50% 到 50% 之间，最多 4 位小数。' };
+      if (d.wealth === 'correct' && d.field === 'day') return { title: '日期有误', text: '这一天还不能更正。还是“待登记”的日子请点“登记”。' };
+      if (d.wealth && d.field === 'close') return { title: '收盘价有误', text: '收盘价要大于 0，与前一收盘价相比涨跌在 −50% 到 50% 之间。' };
       if (d.wealth && d.field === 'day') return { title: '日期有误', text: '只能登记已经过去的工作日。' };
       if (d.wealth && d.field === 'note') return { title: '说明有误', text: '请写明数据从哪里来，最多 200 字。' };
       if (d.field === 'loan_id' && d.status) return { title: '这笔贷款不能还款', text: d.status === 'closed' ? '这笔贷款已经结清。' : '这笔贷款已经作废。' };
@@ -209,7 +211,10 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
     case 'TERM_OVERLAP': return { title: '学期日期重叠', text: `和「${d.term}」的日期重叠，请调整开始日或结束日。` };
     // `name` is the product's name, the 理财 page's own: the server sends its key.
     case 'WEALTH_DAY_SETTLED':
-      return { title: '这一天已计入净值', text: `${d.name ?? d.product}的净值已算到 ${monthDay(String(d.nav_day))}，${monthDay(String(d.day))}已按休市计入，不能再登记。` };
+      return { title: '这一天已计入净值', text: `${d.name ?? d.product}的净值已算到 ${monthDay(String(d.nav_day))}，${monthDay(String(d.day))}已按休市计入，不能再登记。请在这一天点“更正”。` };
+    // 更正 refused: a holding was bought, sold or 平仓 at a net value it would change; `name` as above.
+    case 'WEALTH_DAY_USED':
+      return { title: '不能更正这一天', text: `更正后${d.name ?? d.product} ${monthDay(String(d.nav_day ?? d.day))} 起的净值会变，已有 ${d.holdings} 笔理财按这些净值买入、卖出或平仓。请改为给受影响的学生调账。` };
     case 'TERM_NOT_ENDED': return { title: '学期还没结束', text: `${monthDay(String(d.ends_on))} 之后才能结转。` };
     case 'TERM_CLOSED': return { title: '学期已结转', text: '结转后的学期不能再修改。' };
     case 'ALERT_HANDLED':

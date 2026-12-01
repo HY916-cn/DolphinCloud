@@ -8,7 +8,7 @@ import { useMe } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { monthDay } from '@/lib/term';
 import {
-  dayName, gain, holdingName, liquidationNav, missingText, nav4, parseChange, plClass, shortRate, signedPct, type Holding, type OverviewDay, type OverviewProduct,
+  closeText, corrected, dayName, gain, holdingName, liquidationNav, missingText, nav4, parseChange, parseClose, plClass, prevCloseOf, shortRate, signedPct, type Holding, type OverviewDay, type OverviewProduct,
   type WealthOverview,
 } from '@/lib/wealth';
 
@@ -28,15 +28,25 @@ type Open = Pick<Holding, 'id' | 'product' | 'principal' | 'buy_nav' | 'value_ce
   student_no: string; opened_on: string; students: { name: string } | null;
 };
 
+// What correct_wealth_day answers: the day as corrected, the next day recorded when its change followed, the first day
+// whose net value changed (null: none did), and each net value worked out again, oldest first.
+type Correction = {
+  day: { day: string; close: number | null; change: number | null }; next: { day: string; change: number | null } | null;
+  nav_day: string | null; navs: { day: string; nav: number; old_nav: number | null }[];
+};
+type Correcting = { product: OverviewProduct; d: OverviewDay; inferred: boolean; prev: number | null };
+
 // 理财 (PHASE-2.md §10.10, §16.2; design system Invest 后台「理财」页): the days still to enter, each product's net value
 // and what is held in it, every calendar day of one product (30 days at a time), and the open holdings. Only the bank
-// admin enters a day's change by hand (登记行情); the accountant and the president read.
+// admin enters a day's change by hand (登记行情) and corrects a day already counted (更正); the accountant and the
+// president read.
 export default function Wealth() {
   const me = useMe().data!;
   const admin = me.roles.includes('teacher');
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<string | null>(null);
   const [entering, setEntering] = useState<{ product: string; day: string } | null>(null);
+  const [correcting, setCorrecting] = useState<Correcting | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const overview = useInfiniteQuery({
     queryKey: ['wealth-overview'],
@@ -148,11 +158,17 @@ export default function Wealth() {
               <thead><tr>
                 <th scope="col">日期</th><th scope="col" className="n">收盘价</th><th scope="col" className="n">行情涨跌</th>
                 <th scope="col" className="n">当天收益率</th><th scope="col" className="n">净值</th><th scope="col">来源</th>
+                {admin && <th scope="col"><span className="dc-sr-only">操作</span></th>}
               </tr></thead>
               <tbody>
-                {days.map((d) => (
-                  <DayRow key={d.day} d={d} cap={o.params.cap} inferred={d.status === 'closed' && current.inferred.includes(d.day)} onEnter={admin && d.status === 'pending' ? () => setEntering({ product: current.key, day: d.day }) : undefined} />
-                ))}
+                {days.map((d) => {
+                  const inferred = d.status === 'closed' && current.inferred.includes(d.day);
+                  return (
+                    <DayRow key={d.day} d={d} cap={o.params.cap} inferred={inferred} admin={admin}
+                      onEnter={() => setEntering({ product: current.key, day: d.day })}
+                      onCorrect={() => setCorrecting({ product: current, d, inferred, prev: prevCloseOf(days, d.day) })} />
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -215,29 +231,41 @@ export default function Wealth() {
       {entering && (
         <EnterSheets start={entering} products={products} now={now} onClose={() => setEntering(null)} onDone={done} />
       )}
+      {correcting && (
+        <CorrectSheets {...correcting} onClose={() => setCorrecting(null)} onDone={() => {
+          queryClient.invalidateQueries({ queryKey: ['wealth-overview'] });
+          queryClient.invalidateQueries({ queryKey: ['wealth-open'] });
+        }} />
+      )}
       {toast && <Toast text={toast} onDone={() => setToast(null)} />}
     </Desk>
   );
 }
 
 // One calendar day of a product: its close and change, the day's rate (in bold where ±cap cut it) and net value, and where
-// the close came from; a day still waiting offers 登记 to the bank admin.
-// A weekday taken as closed for want of a close (`inferred`) says so.
-function DayRow({ d, cap, inferred, onEnter }: { d: OverviewDay; cap: number; inferred: boolean; onEnter?: () => void }) {
+// the close came from. The bank admin has one more column: 登记 on a day still waiting, 更正 on a day with its close or
+// change (entered by hand too) and on a weekday taken as closed for want of a close (`inferred`, which says so).
+function DayRow({ d, cap, inferred, admin, onEnter, onCorrect }: {
+  d: OverviewDay; cap: number; inferred: boolean; admin: boolean; onEnter: () => void; onCorrect: () => void;
+}) {
   const source = d.status === 'open' ? (d.source === 'manual' && d.created_by_name ? `${d.source_name} · ${d.created_by_name}` : d.source_name)
     : d.status === 'closed' ? <span className="dc-tag">{inferred ? '按休市计入' : '休市'}</span>
     : d.status === 'pending' ? <span className="dc-tag dc-tag-pending">待登记</span> : '—';
   return (
     <tr>
       <td>{monthDay(d.day)}</td>
-      <td className="n">{d.close == null ? '—' : String(d.close)}</td>
+      <td className="n">{d.close == null ? '—' : closeText(d.close)}</td>
       <td className="n">{pl(d.change)}</td>
       <td className="n">{pl(d.rate, d.rate != null && Math.abs(d.rate) >= cap)}</td>
       <td className="n">{d.nav == null ? '—' : d.nav.toFixed(6)}</td>
-      <td>
-        {source}
-        {onEnter && <> <button className="dc-btn dc-btn-ghost dc-btn-sm dc-btn-inline" type="button" aria-label={`登记${monthDay(d.day)}的行情`} onClick={onEnter}>登记</button></>}
-      </td>
+      <td>{source}</td>
+      {admin && (
+        <td>
+          {d.status === 'pending' ? <button className="dc-btn dc-btn-ghost dc-btn-sm" type="button" aria-label={`登记${monthDay(d.day)}的行情`} onClick={onEnter}>登记</button>
+            : d.status === 'open' || inferred ? <button className="dc-btn dc-btn-ghost dc-btn-sm" type="button" aria-label={`更正${monthDay(d.day)}的行情`} onClick={onCorrect}>更正</button>
+            : null}
+        </td>
+      )}
     </tr>
   );
 }
@@ -315,6 +343,148 @@ function EnterSheets({ start, products, now, onClose, onDone }: {
           <span className="dc-field-hint">必填，最多 200 字</span>
         </label>
         <p className="dc-caption">这一天休市的不用登记。请从最早的一天起按顺序登记：登记了后面的日子，前面没有行情的工作日会按休市算。</p>
+      </div>
+    </ConfirmSheet>
+  );
+}
+
+// 更正 (§10.10): one sheet in three steps. 填写: the day as it stands, by its close or by its change (by the change alone
+// when no close before it is known), and where the right one came from; 确认: before and after; 结果: each net value
+// worked out again. INVALID_INPUT on a field is said under it (back on 填写); anything else stays on its step in a
+// notice, and WEALTH_DAY_USED leaves only 关闭. The page reads again as soon as the server has corrected the day.
+function CorrectSheets({ product, d, inferred, prev, onClose, onDone }: Correcting & { onClose: () => void; onDone: () => void }) {
+  const [step, setStep] = useState<'fill' | 'confirm' | 'done'>('fill');
+  const [by, setBy] = useState<'close' | 'change'>(prev == null ? 'change' : 'close');
+  const [text, setText] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState<{ field: 'value' | 'note'; text: string } | null>(null);
+  const [refusal, setRefusal] = useState<{ title: string; text: string; used: boolean } | null>(null);
+  const [result, setResult] = useState<Correction | null>(null);
+  const value = by === 'close' ? parseClose(text) : parseChange(text);
+  const after = value == null ? null : corrected(prev, by, value);
+  const ok = after != null && (by === 'change' || after.change != null);
+  const say = (field: string) => explain('INVALID_INPUT', { wealth: 'correct', field }).text;
+  const valueWrong = wrong?.field === 'value' ? wrong.text : text && !ok ? say(by) : null;
+  const day = `${product.name} ${monthDay(d.day)}`;
+  const now = inferred ? '按休市计入' : d.change == null ? '—' : signedPct(d.change);
+  const closeOf = (n: number | null) => (n == null ? '—' : closeText(n));
+
+  function switchBy(next: 'close' | 'change') {
+    setBy(next);
+    setText('');
+    setWrong(null);
+  }
+
+  async function correct() {
+    setBusy(true);
+    setRefusal(null);
+    try {
+      setResult(await call<Correction>('correct_wealth_day', {
+        p_product: product.key, p_day: d.day, p_close: by === 'close' ? value : null, p_change: by === 'change' ? value : null, p_note: note.trim(),
+      }));
+      setStep('done');
+      onDone();
+    } catch (e) {
+      const err = e instanceof AppError ? e : new AppError('');
+      const field = String(err.detail.field);
+      const said = explain(err.code, { ...err.detail, wealth: 'correct', name: product.name });
+      if (err.code === 'INVALID_INPUT' && ['close', 'change', 'note'].includes(field)) {
+        setWrong({ field: field === 'note' ? 'note' : 'value', text: said.text });
+        setStep('fill');
+      } else {
+        setRefusal({ ...said, used: err.code === 'WEALTH_DAY_USED' });
+        if (err.code === 'INVALID_INPUT') setStep('fill');
+      }
+    }
+    setBusy(false);
+  }
+
+  const notice = refusal && <Notice tone="danger" title={refusal.title}>{refusal.text}</Notice>;
+  if (step === 'done' && result) {
+    return (
+      <ConfirmSheet title={`已更正${day} 的行情`} confirm="完成" cancel={null} onConfirm={onClose} onClose={onClose}>
+        <div className="dc-sheet-body dc-stack">
+          {result.navs.length ? (
+            <>
+              <p className="dc-caption">净值从 {monthDay(result.nav_day ?? result.navs[0].day)} 起重算：</p>
+              <div className="dc-table-scroll">
+                <table className="dc-table" aria-label="重算的净值">
+                  <thead><tr><th scope="col">日期</th><th scope="col" className="n">原净值</th><th scope="col" className="n">新净值</th></tr></thead>
+                  <tbody>
+                    {result.navs.map((n) => (
+                      <tr key={n.day}><td>{monthDay(n.day)}</td><td className="n">{n.old_nav == null ? '—' : n.old_nav.toFixed(6)}</td><td className="n">{n.nav.toFixed(6)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : <p className="dc-sheet-text">净值没有变化。</p>}
+          {result.next?.change != null && (
+            <p className="dc-caption">下一个交易日 {monthDay(result.next.day)} 的涨跌随之改为 {signedPct(result.next.change)}。</p>
+          )}
+        </div>
+      </ConfirmSheet>
+    );
+  }
+  if (step === 'confirm' && after) {
+    return (
+      <ConfirmSheet title={`更正${day} 的行情？`} busy={busy} onClose={onClose} cancel={null}
+        {...refusal?.used ? { confirm: '关闭', onConfirm: onClose }
+          : { confirm: '确认更正', onConfirm: correct, alt: { label: '返回', onClick: () => { setRefusal(null); setStep('fill'); } } }}>
+        <div className="dc-sheet-body dc-stack">
+          <dl className="dc-kv">
+            <div><dt>收盘价</dt><dd>{closeOf(d.close)} → {closeOf(after.close)}</dd></div>
+            <div><dt>涨跌</dt><dd>{now} → {after.change == null ? '—' : by === 'change' ? entered(after.change) : signedPct(after.change)}</dd></div>
+            <div><dt>说明</dt><dd>{note.trim()}</dd></div>
+          </dl>
+          <p className="dc-sheet-text">更正记入操作日志，不能撤回；再错了可以再更正。</p>
+          {notice}
+        </div>
+      </ConfirmSheet>
+    );
+  }
+  return (
+    <ConfirmSheet title={`更正${day} 的行情`} confirm="下一步" ready={ok && !!note.trim() && !wrong}
+      onConfirm={() => { setRefusal(null); setStep('confirm'); }} onClose={onClose}>
+      <div className="dc-sheet-body dc-stack">
+        <dl className="dc-kv">
+          <div><dt>现在的收盘价</dt><dd>{closeOf(d.close)}</dd></div>
+          <div><dt>现在的涨跌</dt><dd>{now}</dd></div>
+          <div><dt>前一收盘价</dt><dd>{closeOf(prev)}</dd></div>
+        </dl>
+        {prev == null ? <p className="dc-caption">这一天之前没有收盘价，只能填涨跌。</p> : (
+          <fieldset className="dc-seg" aria-label="更正方式">
+            {(['close', 'change'] as const).map((k) => (
+              <label key={k}>
+                <input type="radio" name="wealth-correct-by" checked={by === k} onChange={() => switchBy(k)} />
+                <span>{k === 'close' ? '按收盘价' : '按涨跌'}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <label className={`dc-field ${valueWrong ? 'is-error' : ''}`}>
+          <span className="dc-field-label">{by === 'close' ? '收盘价' : '行情涨跌'}</span>
+          <span className="dc-input-wrap">
+            <input autoComplete="off" className="dc-input" inputMode="decimal" aria-label={by === 'close' ? '收盘价' : '行情涨跌'} value={text}
+              placeholder={by === 'close' ? undefined : '例如 −0.80'}
+              onChange={(e) => { setWrong(null); setText(by === 'close' ? e.target.value.replace(/[^\d.,]/g, '').slice(0, 16) : e.target.value.replace(/[^\d.\-−]/g, '').slice(0, 9)); }} />
+            {by === 'change' && <span className="dc-input-unit">%</span>}
+          </span>
+          {valueWrong ? <span className="dc-field-hint"><Icon name="warning" />{valueWrong}</span>
+            : by === 'close' && <span className="dc-field-hint">涨跌按前一收盘价算出{ok && after.change != null ? `：${signedPct(after.change)}` : ''}</span>}
+        </label>
+        <label className={`dc-field ${wrong?.field === 'note' ? 'is-error' : ''}`}>
+          <span className="dc-field-label">说明</span>
+          <span className="dc-input-wrap dc-input-area">
+            <textarea autoComplete="off" className="dc-input" rows={2} maxLength={200} aria-label="说明" value={note}
+              onChange={(e) => { setWrong(null); setNote(e.target.value); }} />
+          </span>
+          {wrong?.field === 'note' ? <span className="dc-field-hint"><Icon name="warning" />{wrong.text}</span>
+            : <span className="dc-field-hint">必填，写数据从哪里来，最多 200 字</span>}
+        </label>
+        <p className="dc-caption">{product.name}从这一天起的净值会按顺序重算，持有它的理财随之变动。已经有理财按这些净值买入、卖出或平仓的，不能更正。</p>
+        {notice}
       </div>
     </ConfirmSheet>
   );
