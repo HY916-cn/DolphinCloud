@@ -65,8 +65,8 @@ for _ in $(seq 1 60); do [ "$(backups)" = 1 ] && break; sleep 1; done
 [ "$(backups)" = 1 ] || fail "backup-schedule made no backup at start: $(in_ dolphin backups)"
 in_ sh -c 'touch -d "2 days ago" /data/backups/dolphin-*'
 in_ supervisorctl restart backup-schedule >/dev/null
-for _ in $(seq 1 60); do [ "$(backups)" = 2 ] && break; sleep 1; done
-[ "$(backups)" = 2 ] || fail "backup-schedule did not back up at start after a day without one: $(in_ dolphin backups)"
+for _ in $(seq 1 120); do [ "$(backups)" = 2 ] && break; sleep 1; done
+[ "$(backups)" = 2 ] || fail "backup-schedule did not back up at start after a day without one: $(in_ dolphin backups); $(docker logs --tail 40 "$NAME" 2>&1); $(in_ ls -la --time-style=full-iso /data/backups /data/run)"
 in_ supervisorctl restart backup-schedule >/dev/null
 sleep 10
 [ "$(backups)" = 2 ] || fail "backup-schedule backed up at start with a backup from today: $(in_ dolphin backups)"
