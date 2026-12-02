@@ -3,6 +3,7 @@
 
 import {arc, back, fade, inOut, lerp, out, pop, range, roll, squash} from '../lib/math';
 import {Account, At, Card, mix, Pill} from '../lib/parts';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -50,6 +51,9 @@ export const Interest = () => {
 
   return (
     <Stage bg={bg}>
+      {/* 音效 */}
+      <Sfx name="coin" at={PLUS_AT} />
+
       <At x={960} y={titleY} s={titleS}>
         <div style={{fontSize: 280, fontWeight: 900, color: titleColor, whiteSpace: 'nowrap', letterSpacing: '0.04em'}}>利息</div>
       </At>

@@ -4,6 +4,7 @@
 import {ReactNode} from 'react';
 import {anticipate, arc, fade, lerp, out, pop, range, squash} from '../lib/math';
 import {At, Bank, Card, Coin, DeskCalendar, Header, Icon, Note, Pill} from '../lib/parts';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -55,6 +56,12 @@ export const Loan = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="swish" at={LEND_AT} />
+      <Sfx name="coin" at={LEND_END} />
+      <Sfx name="swish" at={BACK_AT} />
+      <Sfx name="coin" at={COIN_END} />
+
       <Header>贷款</Header>
 
       <Party x={BANK_X} label="海豚银行">

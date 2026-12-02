@@ -4,6 +4,7 @@
 import {ReactNode} from 'react';
 import {fade, inOut, lerp, out, pop, range, roll, squash, wobble} from '../lib/math';
 import {Account, At, DeskCalendar, Header, Icon, Pill} from '../lib/parts';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -62,6 +63,10 @@ export const LoanRepay = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="success" at={2.6} />
+      <Sfx name="error" at={B + 2.3} />
+
       <Header>还款日</Header>
 
       {outK < 1 && (

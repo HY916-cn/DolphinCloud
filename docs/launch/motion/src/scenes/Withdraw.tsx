@@ -3,6 +3,7 @@
 
 import {arc, fade, inOut, lerp, out, pop, range, roll, squash} from '../lib/math';
 import {Account, At, ClipAbove, Header, Note, Pill} from '../lib/parts';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -41,6 +42,11 @@ export const Withdraw = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="tick" at={MINUS_AT + 0.1} />
+      <Sfx name="swish" at={RISE_AT} />
+      <Sfx name="coin" at={FLY_END} />
+
       <Header>取钱</Header>
 
       <At x={ACC[0]} y={ACC[1]} sx={asx} sy={asy} origin="50% 100%">

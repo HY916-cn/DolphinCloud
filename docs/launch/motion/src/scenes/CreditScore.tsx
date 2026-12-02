@@ -4,6 +4,7 @@
 import {back, fade, inOut, pop, range, wobble} from '../lib/math';
 import {At, Card, Header, Icon} from '../lib/parts';
 import {IconName} from '../lib/icons';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -49,6 +50,9 @@ export const CreditScore = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="error" at={EVENTS[2].at} volume={0.65} />
+
       <Header>信用分</Header>
 
       <svg width={1920} height={1080} style={{position: 'absolute', left: 0, top: 0}}>

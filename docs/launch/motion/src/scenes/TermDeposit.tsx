@@ -4,6 +4,7 @@
 
 import {anticipate, arc, back, easeIn, fade, inOut, lerp, out, pop, range, squash} from '../lib/math';
 import {At, BOX_BODY, Chest, ClipAbove, Coin, DeskCalendar, Header, Note, Padlock, Pill} from '../lib/parts';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -20,7 +21,7 @@ const CAL: [number, number] = [1600, 680];
 
 // —— 第二步：放进盒子、锁上、等到期 ——
 const NOTE_W = 300;
-const HOME: [number, number] = [400, 660];
+const HOME: [number, number] = [370, 660];
 const BOX: [number, number] = [880, 720];
 const BOX_W = 400;
 const BOX_TOP = BOX[1] - (BOX_W * BOX_BODY) / 2;
@@ -42,7 +43,7 @@ const BACK_AT = RISE_AT + 0.4;
 const BACK_END = BACK_AT + 0.75;
 const COIN_AT = BACK_AT + 0.35;
 const COIN_END = COIN_AT + 0.7;
-const COIN_POS: [number, number] = [640, 660];
+const COIN_POS: [number, number] = [600, 660];
 
 export const TermDeposit = () => {
   const t = useTime();
@@ -120,6 +121,14 @@ export const TermDeposit = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="unlock" at={LOCK_AT} />
+      {[0, 1, 2, 3].map((i) => (
+        <Sfx key={i} name="tear" at={FLIP0 + i * FLIP_STEP} />
+      ))}
+      <Sfx name="unlock" at={UNLOCK_AT} />
+      <Sfx name="coin" at={COIN_END} />
+
       <Header>定期</Header>
 
       {TERMS.map((label, i) => {

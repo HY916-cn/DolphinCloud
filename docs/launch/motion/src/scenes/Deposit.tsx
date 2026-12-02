@@ -3,6 +3,7 @@
 
 import {anticipate, arc, easeIn, fade, inOut, lerp, pop, range, roll, squash} from '../lib/math';
 import {Account, At, ClipAbove, Header, Note, Pill} from '../lib/parts';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -42,6 +43,11 @@ export const Deposit = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="swish" at={JUMP_AT} />
+      <Sfx name="coin-slot" at={IN_AT + 0.1} />
+      <Sfx name="tick" at={IN_END} />
+
       <Header>存钱</Header>
 
       <At x={ACC[0]} y={ACC[1]} sx={sx} sy={sy} origin="50% 100%">

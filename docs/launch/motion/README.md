@@ -30,6 +30,10 @@ Noto Sans SC 不进仓库（`.gitignore` 已忽略），渲染前放进 `public/
 
 画面里的金额是示意数字，不对应真实利率参数。
 
+## 音效
+
+只在动作发生的那一帧响，轻而少，成片峰值约 −8～−15 dBFS，压在音乐和台词下面。文件取自 [`../sfx/`](../sfx/)（CC0，来源见那里的 README），复制在 `public/sfx/`；各段的音效写在场景文件开头的 `{/* 音效 */}` 一段，音量默认值在 `src/lib/sfx.tsx`。
+
 ## 预览与渲染
 
 ```bash
@@ -45,6 +49,7 @@ npm run render:all:4k  # 全部 4K → out/<id>-4k.mp4
 - `src/lib/Stage.tsx`：加载字体，按 1920×1080 排版，4K 等比放大。
 - `src/lib/math.ts`：缓动与动作（弹出略冲过头、落地挤压、起跳前的预备动作、抛物线飞行、数字滚动、阻尼摆动）。
 - `src/lib/parts.tsx`：纸币、利息金币、账户卡（可带投币口）、撕页台历、带锁的盒子、银行等部件，都按设计系统的卡片样式画。
+- `src/lib/sfx.tsx`：`<Sfx name at />` 在第 at 秒播放一个音效。
 - `src/lib/icons.ts`：设计系统 `assets/Icons` 里的 Lucide 图标路径。
 - `src/scenes/`：每段一个文件，开头的常量是各动作的时刻（秒）。
 

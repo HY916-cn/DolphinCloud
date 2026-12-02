@@ -4,6 +4,7 @@
 import {back, easeIn, fade, inOut, lerp, pop, range, squash, wobble} from '../lib/math';
 import {At, Card, Header, Icon, Pill} from '../lib/parts';
 import {IconName} from '../lib/icons';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -78,6 +79,10 @@ export const RateSeesaw = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="tick" at={UP_AT + 0.6} />
+      <Sfx name="tick" at={DOWN_AT + 0.6} />
+
       <Header>活期利率</Header>
 
       {/* 地面与支点 */}

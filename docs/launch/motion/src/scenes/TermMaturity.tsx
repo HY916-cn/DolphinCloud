@@ -3,6 +3,7 @@
 
 import {arc, back, easeIn, fade, inOut, lerp, out, pop, range, roll, squash} from '../lib/math';
 import {Account, At, BOX_BODY, Chest, ClipAbove, Coin, DeskCalendar, Header, Icon, Note, Padlock, Pill} from '../lib/parts';
+import {Sfx} from '../lib/sfx';
 import {Stage, useTime} from '../lib/Stage';
 import {C} from '../lib/theme';
 
@@ -65,6 +66,13 @@ export const TermMaturity = () => {
 
   return (
     <Stage>
+      {/* 音效 */}
+      <Sfx name="tear" at={FLIP_AT} />
+      <Sfx name="unlock" at={UNLOCK_AT} />
+      <Sfx name="swish" at={FLY_AT} />
+      <Sfx name="tick" at={LAND_AT} />
+      <Sfx name="success" at={COIN_LAND + 0.4} />
+
       <Header>到期日</Header>
 
       <At x={CAL[0]} y={CAL[1]}>
