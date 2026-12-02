@@ -80,7 +80,9 @@ test('#16: each tab keeps its own account; signed out in another tab, it goes ba
   await other.locator('.dc-list-link', { hasText: '退出账号' }).click();
   await confirmIn(other, '退出登录');
   await expect(other).toHaveURL(/\/login$/);
-  await expect(page.getByRole('status')).toContainText('这个账号已在其他页面退出');
+  const toast = page.locator('.dc-toast', { hasText: '这个账号已在其他页面退出' });
+  await expect(toast).toHaveClass('dc-toast');
+  await expect(toast.locator('svg')).toHaveAttribute('data-icon', 'logout');
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.locator('.dc-login-title')).toHaveText('切换账号');
   await expect(page.getByRole('list', { name: '本机账号' })).not.toContainText('张小明');

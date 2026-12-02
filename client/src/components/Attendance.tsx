@@ -178,7 +178,7 @@ export function PayAccount({ userId }: { userId: string }) {
             <label className="dc-field">
               <span className="dc-field-label"><Icon name="lock" />这位学生的密码</span>
               <span className="dc-input-wrap"><input className="dc-input" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} /></span>
-              <span className="dc-field-hint">连续输错 5 次，该学生账号会锁定 15 分钟</span>
+              <span className="dc-field-hint">连续输错 5 次，这个网络会暂停登录这个账号 15 分钟</span>
             </label>
           </div>
         </ConfirmSheet>
@@ -319,7 +319,7 @@ export function SalaryAccount({ userId, payroll, readOnly, admin }: { userId: st
               <label className="dc-field">
                 <span className="dc-field-label"><Icon name="lock" />该学生账户的密码</span>
                 <span className="dc-input-wrap"><input className="dc-input" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} /></span>
-                <span className="dc-field-hint">连续输错 5 次，该学生账号会锁定 15 分钟</span>
+                <span className="dc-field-hint">连续输错 5 次，这个网络会暂停登录这个账号 15 分钟</span>
               </label>
             )}
             <div className="dc-duty-actions">

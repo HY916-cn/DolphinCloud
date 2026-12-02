@@ -108,7 +108,7 @@ export default function ImportRoster() {
         <div className="dc-split">
           <div className="dc-stack dc-enter">
             {stage.error && <Notice tone="danger" title={stage.error.title}>{stage.error.text}</Notice>}
-            <label className="dc-tile" style={{ cursor: 'pointer' }} aria-busy={reading}>
+            <label className={`dc-tile ${reading ? 'is-loading' : ''}`} aria-busy={reading}>
               <span className="dc-tile-icon"><Icon name="inbox" /></span>{reading ? '正在读取名册' : '选择名册文件'}
               <small>Excel 或 CSV，第一行为表头</small>
               <input type="file" accept=".xlsx,.xls,.csv" aria-label="选择名册文件" hidden disabled={reading}

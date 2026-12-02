@@ -33,5 +33,5 @@ export default function RootLayout() {
 // This tab's account was signed out in another tab (lib/session.tsx): the pages go back to 切换账号, and this says why.
 function SignedOutElsewhere() {
   const { signedOutElsewhere, seen } = useSession();
-  return signedOutElsewhere ? <Toast text="这个账号已在其他页面退出" onDone={seen} /> : null;
+  return signedOutElsewhere ? <Toast text="这个账号已在其他页面退出" icon="logout" onDone={seen} /> : null;
 }

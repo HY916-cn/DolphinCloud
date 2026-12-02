@@ -63,6 +63,7 @@ assert.equal(explain('INVALID_AMOUNT', { payout: 'cash' }).text, '请输入正�
 const locked = { title: '密码输错次数过多', text: '这个网络已暂停登录这个账号 15 分钟。请稍后再试，或换一个网络登录。' };
 assert.deepEqual(explain('LOGIN_LOCKED'), locked);
 assert.deepEqual(loginError('LOGIN_LOCKED'), locked);
+assert.equal(explain('WRONG_PASSWORD').text, '请输入该学生账户的登录密码；连续输错 5 次，这个网络会暂停登录这个账号 15 分钟。');
 assert.equal(explain('LOAN_OUTSTANDING').text, '先还清这笔贷款，才能办新贷款或新定期。');
 assert.equal(explain('LOAN_OUTSTANDING', { student_no: '20260001', loan_no: 'DK2611120001', name: '张小明' }).text, '张小明 还有贷款没还清，结清后才能注销。');
 assert.equal(explain('INVALID_INPUT', { field: 'purpose' }).text, '请检查用途。');

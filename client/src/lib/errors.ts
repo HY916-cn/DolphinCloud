@@ -203,7 +203,7 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
     }
     case 'SUMMARY_STALE': return { title: '总结需要重新生成', text: `上班后又办理了业务（共 ${d.txns} 笔），请重新生成并打印总结后再下班。` };
     case 'ACCOUNT_CLOSED': return { title: '账号已注销', text: '注销的账号不能再启用或修改。' };
-    case 'WRONG_PASSWORD': return { title: '密码不对', text: '请输入该学生账户的登录密码；连续输错 5 次，该学生账号会锁定 15 分钟。' };
+    case 'WRONG_PASSWORD': return { title: '密码不对', text: '请输入该学生账户的登录密码；连续输错 5 次，这个网络会暂停登录这个账号 15 分钟。' };
     // Locked for this network and this account (5 wrong passwords in 15 minutes): signing in and binding a 工资账户 alike.
     case 'LOGIN_LOCKED': return loginError('LOGIN_LOCKED');
     case 'CREDIT_DISABLED': return { title: '信用分已暂停', text: '暂停期间所有学生按 600 分计，不能调整。重新开启后再调整。' };
