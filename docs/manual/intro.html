@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>海豚云项目介绍</title>
+<link rel="stylesheet" href="../../client/node_modules/@fontsource-variable/nunito-sans/index.css">
+<link rel="stylesheet" href="../../client/node_modules/@fontsource-variable/noto-sans-sc/index.css">
+<link rel="stylesheet" href="../../client/src/theme/tokens.css">
+<link rel="stylesheet" href="../../client/src/theme/bundle.css">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<!-- 封面 -->
+<section class="page cover">
+  <div class="words">
+    <div class="brand"><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" alt="">明德实验学校 · 海豚银行</div>
+    <h1>海豚云</h1>
+    <p class="sub">项目介绍</p>
+    <p class="meta">一个让小学生也能准确、轻松办理业务的校园银行业务平台<br>2026年12月</p>
+    <div class="who">
+      <span class="dc-tag"><i data-icon="school"></i>学校</span>
+      <span class="dc-tag"><i data-icon="teacher"></i>老师</span>
+      <span class="dc-tag"><i data-icon="parent"></i>家长</span>
+    </div>
+  </div>
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 794 520" preserveAspectRatio="xMidYMax slice">
+      <rect x="120" y="120" width="180" height="230" rx="28" fill="#2abfd4"/>
+      <rect x="330" y="40" width="220" height="320" rx="28" fill="#1f5ff5"/>
+      <rect x="580" y="150" width="190" height="230" rx="28" fill="#a9bdf0"/>
+      <circle cx="660" cy="90" r="48" fill="#ffc233"/>
+      <path d="M0 360 C 130 330 260 330 397 360 S 660 390 794 356 V520 H0Z" fill="#c9d6f8"/>
+      <path d="M0 410 C 120 386 250 392 380 414 S 640 438 794 408 V520 H0Z" fill="#a9bdf0"/>
+      <path d="M0 458 C 140 440 270 444 400 462 S 660 480 794 456 V520 H0Z" fill="#1f5ff5"/>
+    </svg>
+  </div>
+</section>
+
+<!-- 目录 -->
+<section class="page">
+  <div class="body">
+    <h2 class="title">目录</h2>
+    <nav class="toc">
+      <a data-ref="i-why"><span class="n"></span><span class="t">为什么做海豚云<small>背景、定位、四条原则、一页看懂</small></span><span class="p"></span></a>
+      <a data-ref="i-who"><span class="n"></span><span class="t">谁在用<small>九种身份、权限分离</small></span><span class="p"></span></a>
+      <a data-ref="i-what"><span class="n"></span><span class="t">能做什么<small>柜台、学生端、后台、公开页面</small></span><span class="p"></span></a>
+      <a data-ref="i-money"><span class="n"></span><span class="t">校园金融模型<small>利率锚点、信用分、定期、理财、贷款、货币发行</small></span><span class="p"></span></a>
+      <a data-ref="i-safe"><span class="n"></span><span class="t">账务与风险控制<small>流水、冲正、轧账、风险提醒、审计、自检</small></span><span class="p"></span></a>
+      <a data-ref="i-design"><span class="n"></span><span class="t">设计系统<small>孩子用得会、银行的规范</small></span><span class="p"></span></a>
+      <a data-ref="i-tech"><span class="n"></span><span class="t">技术架构与运维<small>单容器部署、备份、升级、安全</small></span><span class="p"></span></a>
+      <a data-ref="i-test"><span class="n"></span><span class="t">质量保障<small>测试分层、持续集成、性能与模拟</small></span><span class="p"></span></a>
+      <a data-ref="i-road"><span class="n"></span><span class="t">进度与路线<small>已完成的里程碑、阶段三规划</small></span><span class="p"></span></a>
+      <a data-ref="i-docs"><span class="n"></span><span class="t">文档与资料<small>去哪里找更多</small></span><span class="p"></span></a>
+    </nav>
+    <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">这本手册写给谁</p><p class="dc-notice-text">写给学校领导、老师、家长和新加入的同事，用二十页左右讲清海豚云是什么、做到了哪一步、为什么可以信赖。具体怎么使用，请看《学生与家长手册》和《柜员手册》。截图里的人名和金额都是示例。</p></div></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 1 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-why">
+      <span class="no"></span>
+      <h1>为什么做海豚云</h1>
+      <p>海豚银行是明德实验学校面向学生的校园银行：学生用海豚币存取、兑换文创和贷款，由学生社员担任柜员、财务、库管和行长，老师担任银行管理员。</p>
+      <span class="ib lg"><i data-icon="school"></i></span>
+      <div class="waves"></div>
+    </header>
+    <h2 class="heading"><span class="ib"><i data-icon="file-sheet"></i></span>原来的账本遇到的问题</h2>
+    <p class="dc-text">海豚云之前，账本是一张 Excel 表，靠公式计算存入、取出和利息。</p>
+    <div class="grid2">
+      <div class="dc-card tight"><h3>容易出错</h3><p class="dc-text">柜员手工录入、手工算钱，四年级学生输错学号、算错找零难以避免。</p></div>
+      <div class="dc-card tight"><h3>难以对账</h3><p class="dc-text">每班结束时无法快速核对储蓄盒的现金与账面是否一致，差错追不到人和时间。</p></div>
+      <div class="dc-card tight"><h3>缺少约束</h3><p class="dc-text">余额可以直接改、记录可以直接删，透支、超卖、重复记账没有硬性拦截。</p></div>
+      <div class="dc-card tight"><h3>信息不透明</h3><p class="dc-text">学生、老师、家长无法随时查看账户；库存、发行量、贷款等经营数据靠人工统计。</p></div>
+    </div>
+    <h2 class="heading"><span class="ib"><i data-icon="star"></i></span>四条产品原则</h2>
+    <div class="tips">
+      <div><span class="ib"><i data-icon="balance"></i></span><div><h3>账永远对得上</h3><p>余额只能由业务流水推出；错账用冲正更正，记录只增不删。</p></div></div>
+      <div><span class="ib"><i data-icon="lock"></i></span><div><h3>办理与审批分离</h3><p>柜员能发起，不能批准；每个身份只做自己权限内的事。</p></div></div>
+      <div><span class="ib"><i data-icon="student"></i></span><div><h3>孩子用得会</h3><p>大按钮、少层级、每一步都有引导，界面文字与柜台业务规范一致。</p></div></div>
+      <div><span class="ib"><i data-icon="file-text"></i></span><div><h3>纸质兜底</h3><p>下班总结打印签字，断网时柜台仍可登记存款，系统故障时业务不中断、记录不丢失。</p></div></div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="apps"></i></span>一页看懂海豚云</h2>
+    <div class="grid3">
+      <div class="dc-card tight"><div class="card-head"><span class="ib"><i data-icon="teller"></i></span><h3>柜台</h3></div><p class="dc-text">学生柜员在平板上办理存款、取款、兑换、定期、理财、贷款，上下班轧账。</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib"><i data-icon="student"></i></span><h3>学生端</h3></div><p class="dc-text">学生在手机上查看余额、明细、利息、信用分和排名，也可以用仿真存折查看。</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib"><i data-icon="sysadmin"></i></span><h3>后台</h3></div><p class="dc-text">银行管理员、行长、财务、库管管理学生、商品、利率、货币、考勤和报表。</p></div>
+    </div>
+    <figure><img data-shot="AppShell" alt="手机、平板、电脑三种宽度的外壳"><figcaption>一套页面适配三种屏幕：手机导航在底部，平板和电脑在左侧；后台功能多，手机上用「全部功能」弹层。</figcaption></figure>
+    <h2 class="heading"><span class="ib dc-kind-reward"><i data-icon="coin"></i></span>关键数字</h2>
+    <div class="tbl"><table class="dc-table">
+      <tbody>
+        <tr><td>服务规模</td><td>学生 500～2000 人，柜台窗口 3～5 个</td></tr>
+        <tr><td>业务</td><td>存款、取款、兑换、定期（5 种存期）、理财（6 个品种）、贷款与还款，冲正、轧账、考勤与工资</td></tr>
+        <tr><td>身份</td><td>学生、柜员、财务、库管、行长、银行管理员、运维员</td></tr>
+        <tr><td>后台页面</td><td>总览、学生、人员、流水、轧账、贷款、信用分、利率、理财、风险、货币、商品、出入库、报表、考勤、学期、参数、日志、文件</td></tr>
+        <tr><td>服务器</td><td>一台 2 核 4 GB、40 GB 磁盘的服务器，一个容器，每天自动加密备份</td></tr>
+        <tr><td>现状</td><td>阶段一、二合并完成，已部署在学校的正式服务器上运行</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 2 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-who">
+      <span class="no"></span>
+      <h1>谁在用</h1>
+      <p>每个账号只有一种身份。同一个人担任两种身份时持有两个账号，在同一台设备上登录后可以一键切换。</p>
+      <span class="ib lg"><i data-icon="person"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>身份</th><th>由谁担任</th><th>在海豚云上做什么</th></tr></thead>
+      <tbody>
+        <tr><td>学生</td><td>全体开户学生</td><td>查看本人余额、明细、利息、信用分、定期、理财、贷款和排名；不能发起任何账务操作</td></tr>
+        <tr><td>柜员</td><td>学生社员</td><td>上下班、办理全部柜台业务、冲正本人当天办错的业务</td></tr>
+        <tr><td>财务</td><td>老成员（复核岗）</td><td>查看全部流水、复核柜员的储蓄盒、查看报表与货币监控</td></tr>
+        <tr><td>库管</td><td>老成员</td><td>文创商品上下架、入库、出库、库存预警</td></tr>
+        <tr><td>行长</td><td>学生负责人</td><td>查看经营全貌、复核轧账、查看风险提醒、终止贷款、考勤签到与作废</td></tr>
+        <tr><td>银行管理员</td><td>老师</td><td>学生与人员、利率与参数、货币发行、风险处理、工资发放、学期结转、手动补录</td></tr>
+        <tr><td>运维员</td><td>信息技术老师</td><td>账号维护、备份与恢复、日志审计；不改业务数据</td></tr>
+        <tr><td>家长、教师</td><td>阶段三</td><td>家长端查看孩子账务；教师端发放奖励、管理班级与社团</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="lock"></i></span>权限怎样分开</h2>
+    <ul class="dots">
+      <li><b>学生只看不办</b>：贷款、开定期、买理财都在柜台由柜员当面办理，学生端只能查看。</li>
+      <li><b>柜员办理、财务复核</b>：柜员不能复核自己的储蓄盒，也不能为本人或本人的工资账户办理任何业务。</li>
+      <li><b>行长看得见、管得少</b>：行长办理银行业务，但不管理学生、人员和参数，不看日志，不处理风险提醒。</li>
+      <li><b>运维员管系统、不碰账</b>：能重置密码、备份恢复，不能办理业务、不能修改业务数据。</li>
+      <li><b>权限在服务器上检查</b>：每个业务函数先核对身份，界面上看不到的按钮，直接调用也会被拒绝。</li>
+    </ul>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 3 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-what">
+      <span class="no"></span>
+      <h1>能做什么</h1>
+      <p>柜台、学生端、后台和公开页面四部分，共用一套账务规则和一套设计系统。</p>
+      <span class="ib lg"><i data-icon="apps"></i></span>
+      <div class="waves"></div>
+    </header>
+    <h2 class="heading"><span class="ib"><i data-icon="teller"></i></span>柜台</h2>
+    <figure><img data-shot="CounterServicePage" alt="柜台办理页"><figcaption>柜台办理页：找到一位学生，连续办理多笔业务，右侧办理单随时显示办理后余额。</figcaption></figure>
+    <ul class="dots">
+      <li><b>找学生</b>：按姓名、拼音首字母、班级或学号搜索，当面核对后办理。</li>
+      <li><b>按面额录入</b>：存款按张数录入，系统算总额；取款、找零、现金放款由系统按储蓄盒现有零钱配钞。</li>
+      <li><b>硬性拦截</b>：余额不足、超过单笔或单日取款上限、库存为 0、信用分不够，都无法提交，并写清差多少。</li>
+      <li><b>二次确认与冲正</b>：每笔业务提交前确认；办错的业务当天冲正，原记录保留。</li>
+      <li><b>离线登记</b>：断网时仍可登记存款，联网后上传入账。</li>
+      <li><b>上下班轧账</b>：上班登记备用金，下班按面额点钞核对，打印总结签字，财务复核。</li>
+    </ul>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="student"></i></span>学生端</h2>
+    <figure><img data-shot="StudentHomePage" alt="学生首页"><figcaption>学生首页：余额是全页最大的字，下面是攒着的利息、定期、理财、贷款和信用仪表盘。</figcaption></figure>
+    <ul class="dots">
+      <li><b>五个页面</b>：首页、明细、信用、排名、我的；利息页按天列出计息记录。</li>
+      <li><b>信用页</b>：信用分仪表盘、加减分记录、本周各项利率的金额举例、我的贷款、定期和理财。</li>
+      <li><b>存折版</b>：把账户做成一本仿真储蓄存折，一页一页翻看。</li>
+      <li><b>本机多账号</b>：兄弟姐妹、兼任柜员的学生可在一台设备上保存多个账号，一键切换。</li>
+    </ul>
+    <h2 class="heading"><span class="ib"><i data-icon="fullscreen"></i></span>公开页面（不用登录）</h2>
+    <div class="grid3">
+      <div class="dc-card tight"><h3>利率看板</h3><p class="dc-text">大厅大屏轮播本周存款、贷款利率和理财各品种的涨跌，每分钟更新。</p></div>
+      <div class="dc-card tight"><h3>大屏时间</h3><p class="dc-text">大字显示精确到秒的服务器时间。</p></div>
+      <div class="dc-card tight"><h3>文件传输</h3><p class="dc-text">上传文件或文字得到 4 位取件码，7 天内凭码下载，到期自动删除。</p></div>
+    </div>
+    <p class="dc-caption">公开页面不显示任何学生或工作人员的信息，入口在登录页右上角的「更多」里。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="sysadmin"></i></span>后台</h2>
+    <figure><img data-shot="Dashboard" alt="后台总览"><figcaption>总览：账户余额、银行应有现金与兑付能力、贷款余额、文创库存、本周业务笔数、本周锚点，以及最近 12 周的业务笔数。</figcaption></figure>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>分组</th><th>页面与能力</th></tr></thead>
+      <tbody>
+        <tr><td>账户</td><td>名册导入批量开户并打印开户通知单；学生冻结、毕业、注销；工作人员导入与通知单；重置密码</td></tr>
+        <tr><td>账务</td><td>流水查询、冲正与导出；手动补录与更正（系统故障时的备用方案，写原因、记日志）；轧账复核；报表（日、周、月，可打印和导出）</td></tr>
+        <tr><td>金融</td><td>利率与锚点历史、信用分、贷款（可终止）、理财行情与参数、货币发行与回收、学期登记与结转</td></tr>
+        <tr><td>商品</td><td>文创上下架、价格与图片、入库出库、安全库存</td></tr>
+        <tr><td>人员</td><td>考勤表（审查、补签、作废）、工资标准与按周发放</td></tr>
+        <tr><td>管控</td><td>风险提醒、参数、操作日志、文件传输管理</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 4 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-money">
+      <span class="no"></span>
+      <h1>校园金融模型</h1>
+      <p>海豚云把真实银行的核心机制做成孩子能理解、能亲手体验的版本：利率随供求变化，信用决定借贷，投资有赚有亏。全部规则用公式计算，每周的输入和结果都保存，任何时候可以复算。</p>
+      <span class="ib lg dc-kind-reward"><i data-icon="rate"></i></span>
+      <div class="waves"></div>
+    </header>
+    <h2 class="heading"><span class="ib dc-kind-reward"><i data-icon="rate"></i></span>每周锚点：校园利率的心跳</h2>
+    <p class="dc-text">每周一凌晨，系统按全校上周的<b>存贷比</b>（借出去的钱占存款的比例）和<b>存款增速</b>算出本周的锚点：借钱的人多就上调，存款涨得快就下调，每周最多变动 0.5 个百分点，限制在每周 1%～4%，初始 2%。锚点就是本周的活期周利率，所有学生相同；贷款利率挂在锚点上，与活期同涨同跌。</p>
+    <p class="formula">调整 = 0.25 ×（存贷比 − 30%）÷ 10% − 0.25 ×（增速 − 2%）÷ 1%　　本周锚点 = 上周锚点 + 调整</p>
+    <h2 class="heading"><span class="ib"><i data-icon="gauge"></i></span>海豚信用分</h2>
+    <p class="dc-text">0～1000 分，开户时 600 分。每周一按存款习惯、余额、账户时长和还款情况自动加减分，假期照常；按时还款加分，逾期扣分。分数连续地决定贷款额度和贷款利率，不分档：400 分以下不能贷款，400 分可借 50 HTB，1000 分可借 300 HTB；分数越高利率越低。学生在仪表盘上看得见分数、原因和「再涨 N 分，额度加 5 HTB」。银行管理员可以暂停信用分，暂停期间人人按 600 分计算。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <div class="grid2">
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-save"><i data-icon="deposit"></i></span><h3>活期</h3></div><p class="dc-text">每天按余额 × 周利率 ÷ 7 计息，精确到 0.01 HTB；每周一满 1 HTB 存进余额，零头留到下周。利息计为新增发行。</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-save"><i data-icon="savings"></i></span><h3>定期</h3></div><p class="dc-text">2、4、12、24、48 周，周利率由银行管理员设定、开定期时锁定；到期自动连本带息转回活期，提前支取只按活期计息。</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-reward"><i data-icon="invest"></i></span><h3>理财</h3></div><p class="dc-text">国债、黄金、沪深 300、创业板指、恒生指数、纳斯达克 100 六个品种，每天从国内公开行情接口取收盘涨跌，计算净值；按净值买卖，T+1，不保本。可选 1～10 倍杠杆，亏完自动平仓，不会欠钱。</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-withdraw"><i data-icon="loan"></i></span><h3>贷款</h3></div><p class="dc-text">柜台当场放款，不设审批；2～48 周，等额本金，按天计息。应还日自动扣款，余额不足即逾期：罚息、扣信用分、结清前不能再贷。高风险的贷款进入风险提醒，可事后终止。</p></div>
+    </div>
+    <h2 class="heading"><span class="ib dc-kind-reward"><i data-icon="coin"></i></span>货币发行与流通监控</h2>
+    <p class="dc-text">银行管理员登记每一批纸币的发行、回收、销毁和更正，纸币与电子币分开监控：</p>
+    <ul class="dots">
+      <li><b>纸币</b>：按面额算出银行应有现金，与各储蓄盒最近一次轧账的实点对照，看出流到学生手中的数量。</li>
+      <li><b>电子币新增</b>：工资、利息、理财盈亏、放款与还款，都有来历可查。</li>
+      <li><b>兑付能力</b>：银行应有现金占全部账户余额的比例，低于提示线时在总览标红。</li>
+    </ul>
+    <h2 class="heading"><span class="ib"><i data-icon="calendar"></i></span>学期</h2>
+    <p class="dc-text">计息、锚点、信用分、贷款都不区分学期内和假期。学期末银行管理员一键结转：余额、信用分和没结束的定期、理财、贷款原样转入下学期，上学期的数据按学期查看，不能再改动。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <figure><img data-shot="RateBoard" alt="利率看板"><figcaption>利率看板（大屏横屏）：存款、贷款、理财三页轮播，字大、内容少，适合大厅和教室。</figcaption></figure>
+    <h2 class="heading"><span class="ib"><i data-icon="star"></i></span>每一条规则都对应一堂课</h2>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>机制</th><th>孩子学到什么</th></tr></thead>
+      <tbody>
+        <tr><td>每天计息、每周结息</td><td>复利从一点一滴开始，坚持储蓄才有积累</td></tr>
+        <tr><td>定期与提前支取</td><td>流动性和收益不能兼得，用钱之前要规划</td></tr>
+        <tr><td>理财六品种</td><td>收益越高波动越大；分散、长期、能承受的亏损</td></tr>
+        <tr><td>杠杆与平仓</td><td>借钱投资会放大亏损，最坏的情况要先想清楚</td></tr>
+        <tr><td>信用分与贷款</td><td>信用是一点点攒出来的，违约有代价</td></tr>
+        <tr><td>锚点随供求变化</td><td>利率是市场里的价格，大家的选择会影响每一个人</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 5 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-safe">
+      <span class="no"></span>
+      <h1>账务与风险控制</h1>
+      <p>孩子办业务难免出错，系统要做到：错不了的地方直接拦住，可能错的地方当场能更正，已经错的地方查得到是谁、在什么时候。</p>
+      <span class="ib lg"><i data-icon="lock"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="tips">
+      <div><span class="ib"><i data-icon="balance"></i></span><div><h3>余额只由流水推出</h3><p>任何人都不能直接修改余额、库存或删除流水，连数据库层面也只允许通过业务函数写入。每笔流水记着交易号、经办人、设备和时间。</p></div></div>
+      <div><span class="ib"><i data-icon="retry"></i></span><div><h3>冲正，而不是删改</h3><p>柜员冲正本人当天的业务，银行管理员可冲正任意业务；冲正生成反向流水，原记录保留并标「已冲正」。系统故障时由银行管理员补录或编辑，同样写原因、二次确认、记日志。</p></div></div>
+      <div><span class="ib"><i data-icon="check"></i></span><div><h3>同一笔只记一次</h3><p>每笔业务带唯一编号，网络慢时重复提交、两台设备同时兑换最后一件商品，都只会成功一次。</p></div></div>
+      <div><span class="ib"><i data-icon="teller"></i></span><div><h3>每班轧账</h3><p>一个柜员一个储蓄盒。下班时系统按面额算出应有张数，柜员点钞录入，不平必须写原因；财务、行长或银行管理员收到储蓄盒后再点一遍复核。</p></div></div>
+      <div><span class="ib"><i data-icon="query"></i></span><div><h3>余额自检</h3><p>系统随时可以逐个账户核对：余额 = 全部流水之和，利息 = 计息记录之和，库存 = 出入库之和。每次升级、恢复后都要通过自检。</p></div></div>
+      <div><span class="ib"><i data-icon="file-text"></i></span><div><h3>全部留痕</h3><p>创建账号、重置密码、改参数、补录、登录成败都记入操作日志，银行管理员随时可以审计。</p></div></div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<section class="page">
+  <div class="body">
+    <h2 class="heading"><span class="ib"><i data-icon="warning"></i></span>风险提醒</h2>
+    <div class="side wide">
+      <figure class="tall h560"><img data-shot="Alerts" alt="风险提醒"><figcaption>风险提醒列表：按日期分组，可按种类筛选。</figcaption></figure>
+      <div>
+        <p class="dc-text">13 种情况自动生成提醒，行长可以查看，由银行管理员处理：</p>
+        <ul class="dots">
+          <li>大额贷款、大额取款、提前支取</li>
+          <li>冲正过多、频繁操作</li>
+          <li>贷款逾期、轧账不平</li>
+          <li>参数修改、信用分调整、信用分开关</li>
+          <li>库存不足、补录流水、编辑流水</li>
+        </ul>
+        <p class="dc-text">处理方式有两种：<b>已查看</b>，写明说明；或<b>终止</b>，在一次操作里撤销这件事，例如冲正取款、贷款提前到期、强制柜员下班、恢复原来的参数。终止失败时提醒保持未处理，不会只撤销一半。</p>
+        <div class="dc-notice"><i data-icon="help"></i><div><p class="dc-notice-title">阈值可以调</p><p class="dc-notice-text">大额的比例、冲正次数、频繁操作的时间窗等由银行管理员在参数里设定。</p></div></div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 6 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-design">
+      <span class="no"></span>
+      <h1>设计系统</h1>
+      <p>界面以云朵、海浪、海豚为元素，海豚蓝为主色，页面始终明亮。界面元素对儿童友好，界面文字保持银行应有的规范与正式。设计系统是界面的唯一来源。</p>
+      <span class="ib lg"><i data-icon="star"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="grid2">
+      <div class="dc-card tight"><h3>一眼看得懂</h3><p class="dc-text">每屏只办一件事；业务入口用大图标加规范业务名称；金额是全页最大的字。</p></div>
+      <div class="dc-card tight"><h3>每一步都有引导</h3><p class="dc-text">结果说清楚，按钮写明下一步，不可撤销的动作先确认。</p></div>
+      <div class="dc-card tight"><h3>圆润、可触、有反馈</h3><p class="dc-text">大圆角和厚底阴影，按下会下沉，像积木一样实在。</p></div>
+      <div class="dc-card tight"><h3>账目清楚可信</h3><p class="dc-text">收支总配文字，不只靠颜色区分；每种颜色只有一个用途。</p></div>
+    </div>
+    <h2 class="heading"><span class="ib"><i data-icon="apps"></i></span>颜色各有一个用途</h2>
+    <div class="grid4">
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-save"><i data-icon="savings"></i></span><h3>海青</h3></div><p class="dc-text">储蓄</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-withdraw"><i data-icon="withdraw"></i></span><h3>葡萄紫</h3></div><p class="dc-text">支取与借还</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-exchange"><i data-icon="exchange"></i></span><h3>珊瑚粉</h3></div><p class="dc-text">兑换</p></div>
+      <div class="dc-card tight"><div class="card-head"><span class="ib dc-kind-reward"><i data-icon="coin"></i></span><h3>金色</h3></div><p class="dc-text">海豚币、利息、理财</p></div>
+    </div>
+    <p class="dc-caption">海豚蓝只表示「可以点、去办理」；绿和橙红只表示办成和需要注意；红涨绿跌只用于利率和行情。</p>
+    <h2 class="heading"><span class="ib"><i data-icon="check"></i></span>人人可用</h2>
+    <ul class="dots">
+      <li><b>三种屏幕一套页面</b>：600px 和 1024px 两个断点，柜台平板、后台电脑、学生手机都用浏览器访问，也可添加到主屏幕。</li>
+      <li><b>无障碍</b>：文字对比度不低于 4.5:1，点击区不小于 44px，全部可用键盘操作并有焦点环；读屏软件能读出信用分仪表盘；开启「减少动态效果」时直接显示结果。</li>
+      <li><b>规模</b>：66 个组件、50 个图标（Lucide）、9 个页面示例，生成主题文件供客户端直接使用；本手册的截图也取自设计系统。</li>
+    </ul>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 7 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-tech">
+      <span class="no"></span>
+      <h1>技术架构与运维</h1>
+      <p>一个镜像、一个容器、一个数据卷。业务规则全部写在数据库函数里，前端只调用函数、不直接写表。</p>
+      <span class="ib lg"><i data-icon="settings"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="flow">
+      <div><h3>浏览器</h3><p>柜台平板、后台电脑、学生手机。Expo Router + React + TypeScript，可安装的 Web 应用。</p></div><i>›</i>
+      <div><h3>Caddy</h3><p>HTTPS 证书自动申请与续期，静态站点与反向代理，安全响应头。</p></div><i>›</i>
+      <div><h3>API</h3><p>Auth 登录与令牌、PostgREST 调用业务函数、Storage 存商品图片和传输文件。</p></div><i>›</i>
+      <div><h3>Postgres 17</h3><p>业务数据与全部规则；行级安全；只监听容器内部。</p></div>
+    </div>
+    <div class="tbl"><table class="dc-table">
+      <tbody>
+        <tr><td>部署</td><td>单个 Docker 容器，supervisord 管理各进程；只开放 80 和 443。同一个镜像用于测试和正式环境，密钥在首次启动时自动生成。</td></tr>
+        <tr><td>定时任务</td><td>容器内常驻任务进程：每天计息、到期处理、取行情计净值、清理，每周一结息、算锚点、加减信用分。停机后重启会自动补跑，结果与按时运行完全相同。</td></tr>
+        <tr><td>备份</td><td>每天 02:00 自动备份，保留 30 天，用 age 公钥加密；一条命令即可恢复，恢复先写入新库再替换，中途被打断也不会丢数据。</td></tr>
+        <tr><td>升级与回滚</td><td>数据库迁移按编号顺序执行，已执行的迁移不可改动（校验哈希）；升级前自动备份，可回滚到上一版镜像。</td></tr>
+        <tr><td>安全</td><td>HSTS、CSP、禁止嵌入；登录限速与锁定；访问令牌 1 小时有效；不采集身份证号、家庭住址和家长信息。</td></tr>
+        <tr><td>运维命令</td><td><code>dolphin status</code>、<code>dolphin backup</code>、<code>dolphin restore</code>、<code>dolphin check</code>、<code>dolphin jobs</code> 等。</td></tr>
+      </tbody>
+    </table></div>
+    <div class="dc-notice"><i data-icon="success"></i><div><p class="dc-notice-title">恢复演练</p><p class="dc-notice-text">12月2日在正式服务器上演练了「恢复进行到一半时容器被强行停止」：重新启动后自动清理到恢复前的状态，数据、文件与演练前一致，余额自检通过，站点约 1 分钟后恢复。</p></div></div>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 8 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-test">
+      <span class="no"></span>
+      <h1>质量保障</h1>
+      <p>账务系统不允许「差不多对」。每一条规则都有自动化测试，每一次推送都在真实的生产镜像上跑完整套测试才发布。</p>
+      <span class="ib lg"><i data-icon="success"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>层级</th><th>测什么</th></tr></thead>
+      <tbody>
+        <tr><td>数据库（pgTAP）</td><td>65 个测试文件：每个函数的身份校验、禁止透支、限额、重复提交、并发兑换、冲正规则、利息与信用分公式、补跑与按时运行相同、余额自检</td></tr>
+        <tr><td>前端单元</td><td>配钞与找零、学生搜索、离线队列、金额与时间格式、名册校验</td></tr>
+        <tr><td>端到端（Playwright）</td><td>31 组场景，在构建好的生产镜像上模拟柜员、学生、财务、银行管理员的完整操作</td></tr>
+        <tr><td>冒烟与恢复</td><td>经 HTTPS 真实登录、上传、下载；备份后恢复，数据一致</td></tr>
+        <tr><td>性能</td><td>2000 名学生、10 万笔流水：账务函数 &lt; 1 秒，学生首页 &lt; 2 秒，全校一年的报表 &lt; 5 秒</td></tr>
+        <tr><td>模拟</td><td>2000 名学生跑完一个 18 周的学期加一周假期：每天随机存取、定期、理财、贷款，每天自检无差异</td></tr>
+        <tr><td>演练</td><td>两个容器用同样的数据跑 16 天，其中一个中途停机数天再启动：补跑后逐行相同；学期结转前后账目一致</td></tr>
+        <tr><td>升级与回滚</td><td>从一周前的正式版本升级到当前版本，再回滚回去，数据完好</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="retry"></i></span>持续集成与独立审查</h2>
+    <ul class="dots">
+      <li>每次推送：依赖审计、类型检查、代码检查、单元测试，构建一次镜像，在它上面并行跑数据库测试、冒烟、恢复和分 4 份的端到端测试，约 10 分钟；全部通过后才发布镜像。</li>
+      <li>每周：性能、模拟、演练、升级与回滚测试。</li>
+      <li>定期请独立审查逐项检查账务、权限、前端与运维，发现的问题修复后另写复验报告存档。</li>
+    </ul>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 9 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-road">
+      <span class="no"></span>
+      <h1>进度与路线</h1>
+      <p>原计划分三个阶段。阶段一、二合并开发，已全部完成并在正式服务器上运行；阶段三延伸到家长和老师。</p>
+      <span class="ib lg"><i data-icon="calendar"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="flow">
+      <div><h3>阶段一 · 已完成</h3><p>柜台上线，替代 Excel 账本：存取兑换、冲正、离线存款、名册开户、上下班、报表、考勤与工资。</p></div><i>›</i>
+      <div><h3>阶段二 · 已完成</h3><p>完善运营：信用分、锚点与利息、定期、理财、贷款、轧账、风险提醒、货币监控、看板、学期、公开页面。</p></div><i>›</i>
+      <div><h3>阶段三 · 规划中</h3><p>延伸到智慧校园：家长端、教师端、对公业务、积分转海豚币。</p></div>
+    </div>
+    <h2 class="heading"><span class="ib dc-kind-reward"><i data-icon="star"></i></span>阶段三规划</h2>
+    <div class="tbl"><table class="dc-table">
+      <tbody>
+        <tr><td>家长端</td><td>查看孩子的账务、预约到柜台办理的时间、账务变动即时通知</td></tr>
+        <tr><td>教师端</td><td>班主任、科任老师对本班学生发放、奖励、扣除海豚币；社团老师发工资；查看报表</td></tr>
+        <tr><td>对公业务</td><td>学生处、学部、级部与班级之间的海豚币往来</td></tr>
+        <tr><td>积分转海豚币</td><td>线上积分按比例转为海豚币</td></tr>
+        <tr><td>存折业务</td><td>新办、补办（工本费递增）、销户</td></tr>
+        <tr><td>安装包</td><td>用同一份界面打包安卓、iOS 应用，支持推送和相机扫码</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="help"></i></span>还需学校确认的事</h2>
+    <ul class="dots">
+      <li>智慧校园能否接入家长端和教师端，由谁对接；家长身份如何与「不采集家长信息」兼顾。</li>
+      <li>积分转海豚币的比例与积分来源；「闪光点」在兑换时的扣减规则。</li>
+      <li>胸卡二维码的印制与发放；存折是否继续保留。</li>
+    </ul>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 第 10 章 -->
+<section class="page">
+  <div class="body">
+    <header class="opener" id="i-docs">
+      <span class="no"></span>
+      <h1>文档与资料</h1>
+      <p>以下文件都在项目仓库里，随系统一起更新。</p>
+      <span class="ib lg"><i data-icon="file-archive"></i></span>
+      <div class="waves"></div>
+    </header>
+    <div class="tbl"><table class="dc-table">
+      <thead><tr><th>资料</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>学生与家长手册</td><td>登录、查看账户、到柜台办业务、利息与信用分的算例、给家长的建议</td></tr>
+        <tr><td>柜员手册</td><td>从上班到下班每项柜台业务的操作步骤、冲正、离线登记、轧账、速查卡</td></tr>
+        <tr><td>产品文档</td><td><code>docs/product/PRODUCT.md</code>：做什么、给谁用、分几步上线、怎样算做成</td></tr>
+        <tr><td>开发文档</td><td><code>docs/development/PHASE-1.md</code>、<code>PHASE-2.md</code>：架构、数据模型、接口、规则细节、测试与里程碑</td></tr>
+        <tr><td>验收记录</td><td><code>docs/development/ACCEPTANCE.md</code>：每批工作的运行记录、证据和上线前事项</td></tr>
+        <tr><td>审查报告</td><td><code>docs/audit/</code>：独立审查报告与复验</td></tr>
+        <tr><td>设计系统</td><td><code>design-system/project/</code>：原则、颜色、字体、组件、图标和页面示例</td></tr>
+        <tr><td>运维说明</td><td>仓库 <code>README.md</code>：部署、运维命令、测试脚本、种子账号</td></tr>
+      </tbody>
+    </table></div>
+    <h2 class="heading"><span class="ib"><i data-icon="person"></i></span>联系</h2>
+    <p class="dc-text">账户、业务与参数：<b>银行管理员</b>。服务器、网络、备份与账号维护：<b>信息技术老师</b>。</p>
+  </div>
+  <footer class="foot"><span class="chap"></span><b class="pno"></b></footer>
+</section>
+
+<!-- 封底 -->
+<section class="page cover back">
+  <div class="art" aria-hidden="true">
+    <svg viewBox="0 0 794 520" preserveAspectRatio="xMidYMin slice">
+      <path d="M0 0 H794 V300 C 660 330 520 330 397 300 S 130 270 0 300Z" fill="#e2e9fc"/>
+      <path d="M0 0 H794 V250 C 640 276 520 270 380 246 S 120 226 0 248Z" fill="#c9d6f8"/>
+      <path d="M0 0 H794 V200 C 660 220 530 218 400 198 S 140 180 0 196Z" fill="#1f5ff5"/>
+    </svg>
+  </div>
+  <div class="words">
+    <div class="brand"><img src="../../design-system/project/assets/Logos/dolphin-cloud-logo.png" alt="">海豚云</div>
+    <p class="meta">明德实验学校海豚银行业务平台<br>账户与业务问题请联系银行管理员；服务器与网络问题请联系信息技术老师。</p>
+  </div>
+</section>
+</body>
+</html>

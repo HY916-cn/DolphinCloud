@@ -1,4 +1,5 @@
-// Builds the two manuals in docs/manual: family.html → 海豚云学生与家长手册.pdf, teller.html → 海豚云柜员手册.pdf.
+// Builds the manuals in docs/manual: family.html → 海豚云学生与家长手册.pdf, teller.html → 海豚云柜员手册.pdf,
+// intro.html → 海豚云项目介绍.pdf.
 // Screens come from the design system's page previews; icons from design-system/project/assets/Icons.
 // Run: node docs/manual/build.mjs   (needs `npm --prefix client install` and Playwright's Chromium)
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
@@ -34,6 +35,10 @@ const shots = {
   LoanRepay: { file: 'Loan', x: 60, y: 2390, width: 960, height: 1225 },
   CashCount: { x: 0, y: 0, width: 1240, height: 1380 },
   PrintSummary: { file: 'OutputSheet', x: 20, y: 300, width: 400, height: 500 },
+  AppShell: { x: 0, y: 0, width: 2000, height: 620 },
+  Dashboard: { file: 'Currency', x: 950, y: 2250, width: 1000, height: 740 },
+  Alerts: { file: 'RiskAlerts', x: 120, y: 30, width: 1000, height: 1250 },
+  RateBoard: { x: 0, y: 0, width: 1950, height: 1110 },
 };
 
 const browser = await chromium.launch();
@@ -65,7 +70,7 @@ for (const f of readdirSync(`${ds}/assets/Icons`).filter((f) => f.endsWith('.svg
     .replace(/stroke="#[0-9a-f]+"/gi, 'stroke="currentColor"')
     .replace('<svg ', '<svg class="dc-icon" aria-hidden="true" ');
 
-const books = { 'family.html': '海豚云学生与家长手册.pdf', 'teller.html': '海豚云柜员手册.pdf' };
+const books = { 'family.html': '海豚云学生与家长手册.pdf', 'teller.html': '海豚云柜员手册.pdf', 'intro.html': '海豚云项目介绍.pdf' };
 let failed = false;
 for (const [html, pdf] of Object.entries(books)) {
   const page = await browser.newPage();
