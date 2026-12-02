@@ -2,6 +2,26 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-02 · 正式服务器的恢复演练与定期周利率
+
+### 恢复中途停容器
+
+在正式服务器（`c23fcb6`）上演练 PHASE-1.md §9.2、§9.5 的「恢复中途被停」。12月2日（周三）13:16 开始，站点停了约 1 分钟。
+
+| 步骤 | 结果 |
+| --- | --- |
+| 演练前 | 迁移 113 个、账户 64 个、流水 128 笔、账号 88 个、考勤 20 条、理财 15 笔、Storage 对象 4 个（磁盘上 4 个文件） |
+| 备份 | `dolphin backup` → `dolphin-20261202-131641.tar.gz.age`（新镜像所做，带 `version`） |
+| 恢复 | `docker exec -i dolphincloud dolphin restore dolphin-20261202-131641.tar.gz.age < backup-key.txt`：先备份当前数据（`dolphin-20261202-131701.tar.gz.age`），停掉服务，开始往 `dolphin_restore` 写入；`dolphin_restore` 出现的那一刻 `docker kill dolphincloud`（相当于断电） |
+| 重新启动 | `docker compose up -d`；日志 `a restore was stopped midway; putting Storage's files right`；`dolphin_restore` 已删除，只剩 `postgres`；`/data/storage` 只有 `files`，没有恢复的工作目录；`/data/backups` 没有 `.part`；所有服务 RUNNING，healthy |
+| 演练后 | 数字与演练前相同（日志只多了两条 `backup.create`），Storage 对象与文件仍是 4 个；`dolphin check` 通过；`dolphin status` 写「migrations: as this image's」；`/`、`/board`、`/login`、`/counter` 返回 200 |
+
+被停的这一刻库还没有替换，所以库与图片都保持恢复前的样子，没有丢失业务。
+
+### 定期周利率
+
+11月30日银行管理员在参数页把定期周利率从 2.5、2.75、3、3.25、3.5（%/周）改成 0.56、1.13、2.25、4.5、9。按周计息，48 周存 100 HTB 到期会拿回 532 HTB。经产品方确认，12月2日以系统身份改回原值（`settings.term_rates`，日志 `settings.update`），银行管理员以后仍可在参数页修改。改动期间只有 11月26日开的 1 笔定期，用的是原来的 2.5%，不受影响。这次修改当时生成的风险提醒（`risk_alerts` 10）留给银行管理员标为已查看。
+
 ## 2026-12-02 · 正式服务器升级到 c23fcb6
 
 带上 2026-12-01 审查的后端修复（账务与定时任务、文件传输与登录、备份与恢复，见上面三节）和后台理财「更正」（`7499a0b`）；CI 46681379207 通过。新增迁移 6 个（`20261228000000`～`20261229000100`）。步骤同 PHASE-1.md §9.5；12月2日（周三）12:43 开始。
@@ -15,7 +35,7 @@
 
 回滚：`docker tag dolphin-cloud:prod-7d6dbfa dolphin-cloud:local`，再用旧镜像里的 `dolphin` 恢复上面的备份（新镜像会拒绝恢复旧版本的备份，见 PHASE-1.md §9.5「恢复其他版本的备份」）。
 
-上线前仍需完成：客户端的新提示文案（登录锁定按网络、空间已满不提示重传、现金付出与理财买入的上限）和审查前端 #14～#18 由前端完成后再升级；在正式服务器演练一次「恢复中途停容器 → 重新启动」。
+上线前仍需完成：客户端的新提示文案（登录锁定按网络、空间已满不提示重传、现金付出与理财买入的上限）和审查前端 #14～#18 由前端完成后再升级。
 
 ## 2026-12-01 · 备份、恢复与发布的加固（审查 2026-12-01 #3～#10、#23）
 
