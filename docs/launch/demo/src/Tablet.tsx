@@ -1,11 +1,9 @@
-import {AbsoluteFill, Easing, interpolate, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, interpolate, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 
 export type Tap = {t: number; x: number; y: number};
 export type Clip = {width: number; height: number; seconds: number; taps: Tap[]};
 export type Props = {name: string; clip?: Clip};
 
-// 设计系统的海豚蓝
-const DOLPHIN = '#1f5ff5';
 
 
 // 平板：屏幕宽 1300（画布 1920×1080 下），黑色边框 26，铝制侧边由多层叠出厚度。
@@ -14,76 +12,50 @@ const BEZEL = 26;
 const RADIUS = 58;
 const DEPTH = 14;
 
-const ease = Easing.bezier(0.45, 0, 0.25, 1);
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
-// 镜头跟随点击：每次点击前 0.9 秒起，焦点平滑移到点击处；第一次点击前停在画面中央。
-function focusAt(t: number, taps: Tap[], w: number, h: number) {
-  let x = w / 2;
-  let y = h / 2;
-  for (const tap of taps) {
-    const k = interpolate(t, [tap.t - 0.9, tap.t - 0.1], [0, 1], {...clamp, easing: ease});
-    x += (tap.x - x) * k;
-    y += (tap.y - y) * k;
-  }
-  return {x, y};
-}
-
+// 点击标记：像 iOS 录屏的触点，一个灰色半透明圆点轻轻出现、停留片刻后淡出。
 function TapMark({tap, t, scale}: {tap: Tap; t: number; scale: number}) {
   const age = t - tap.t;
-  if (age < -0.15 || age > 0.75) return null;
-  // 手指落下：圆点从稍大压到原大；随后一圈波纹扩散淡出。
-  const press = interpolate(age, [-0.15, 0], [1.35, 1], {...clamp, easing: Easing.out(Easing.cubic)});
-  const dotOpacity = interpolate(age, [-0.15, -0.05, 0.3, 0.55], [0, 1, 1, 0], clamp);
-  const ring = interpolate(age, [0, 0.6], [1, 2.6], {...clamp, easing: Easing.out(Easing.cubic)});
-  const ringOpacity = interpolate(age, [0, 0.08, 0.6], [0, 0.85, 0], clamp);
-  const d = 56 * scale;
-  const base = {position: 'absolute', left: tap.x * scale - d / 2, top: tap.y * scale - d / 2, width: d, height: d, borderRadius: '50%'} as const;
+  if (age < -0.08 || age > 0.5) return null;
+  const opacity = interpolate(age, [-0.08, 0, 0.22, 0.5], [0, 1, 1, 0], clamp);
+  const size = interpolate(age, [-0.08, 0, 0.5], [0.85, 1, 1.08], clamp);
+  const d = 46 * scale;
   return (
-    <>
-      <div style={{...base, border: `${3 * scale}px solid ${DOLPHIN}`, transform: `scale(${ring})`, opacity: ringOpacity}} />
-      <div
-        style={{
-          ...base,
-          background: 'rgba(31, 95, 245, 0.28)',
-          border: `${3 * scale}px solid rgba(255, 255, 255, 0.95)`,
-          boxShadow: `0 ${4 * scale}px ${14 * scale}px rgba(19, 40, 92, 0.35)`,
-          transform: `scale(${press})`,
-          opacity: dotOpacity,
-        }}
-      />
-    </>
+    <div
+      style={{
+        position: 'absolute',
+        left: tap.x * scale - d / 2,
+        top: tap.y * scale - d / 2,
+        width: d,
+        height: d,
+        borderRadius: '50%',
+        background: 'rgba(60, 66, 80, 0.32)',
+        border: `${1.5 * scale}px solid rgba(255, 255, 255, 0.75)`,
+        transform: `scale(${size})`,
+        opacity,
+      }}
+    />
   );
 }
 
 export const Tablet = ({name, clip}: Props) => {
   const frame = useCurrentFrame();
-  const {fps, height, durationInFrames} = useVideoConfig();
+  const {fps, height} = useVideoConfig();
   if (!clip) return null;
   const t = frame / fps;
-  const end = durationInFrames / fps;
   const k = height / 1080; // 4K 时整体放大
   const s = SCREEN_W / clip.width; // 页面 CSS 像素 → 屏幕像素
   const screenH = clip.height * s;
   const bodyW = SCREEN_W + BEZEL * 2;
   const bodyH = screenH + BEZEL * 2;
 
-  // 入场：从斜下方翻转浮起；结束前 1.2 秒退回全景。
-  const enter = spring({frame, fps, config: {damping: 16, mass: 1.1, stiffness: 70}});
-  const outro = interpolate(t, [end - 1.4, end - 0.2], [0, 1], {...clamp, easing: ease});
-  // 全程缓慢转动，保持立体感。
-  const drift = interpolate(t, [0, end], [0, 1], {easing: ease});
-  const rx = interpolate(enter, [0, 1], [34, 9]) - 3 * drift;
-  const ry = interpolate(enter, [0, 1], [-38, -13]) + 20 * drift;
+  // 入场：从斜下方翻转浮起，随后静止，保持略微倾斜的立体角度。
+  const enter = spring({frame, fps, config: {damping: 18, mass: 1.1, stiffness: 70}});
+  const rx = interpolate(enter, [0, 1], [34, 7]);
+  const ry = interpolate(enter, [0, 1], [-38, -9]);
   const rz = interpolate(enter, [0, 1], [6, 0]);
-
-  // 推近：开始操作后放大并让点击处靠近画面中央，结尾回到全景。
-  const firstTap = clip.taps[0]?.t ?? end;
-  const zoomIn = interpolate(t, [firstTap - 1.2, firstTap - 0.2], [0, 1], {...clamp, easing: ease}) * (1 - outro);
-  const focus = focusAt(t, clip.taps, clip.width, clip.height);
-  const zoom = interpolate(enter, [0, 1], [0.62, 0.86]) + 0.2 * zoomIn;
-  const fx = (focus.x - clip.width / 2) * s * 0.55 * zoomIn;
-  const fy = (focus.y - clip.height / 2) * s * 0.55 * zoomIn;
+  const zoom = interpolate(enter, [0, 1], [0.62, 0.9]);
   const lift = interpolate(enter, [0, 1], [260, 0]);
 
   // 屏幕反光随转角移动。
@@ -101,7 +73,7 @@ export const Tablet = ({name, clip}: Props) => {
               width: bodyW,
               height: bodyH,
               transformStyle: 'preserve-3d',
-              transform: `translate3d(${-fx * zoom}px, ${lift - fy * zoom}px, 0) scale(${zoom}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`,
+              transform: `translate3d(0, ${lift}px, 0) scale(${zoom}) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`,
               opacity: interpolate(frame, [0, 8], [0, 1], clamp),
             }}
           >
