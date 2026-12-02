@@ -30,9 +30,41 @@ async function clip(browser, name, act) {
   const cdp = await ctx.newCDPSession(page);
   const frames = [];
   const taps = [];
-  // 点在元素中心，按下与抬起之间停一下，像手指点按。
+  // 目标不在画面里时，先像手指上滑那样平滑滚动（约 0.7 秒），滑动轨迹记为 swipe；再点在元素中心，按下与抬起之间停一下。
+  const swipes = [];
+  const scrollTo = async (locator) => {
+    const handle = await locator.elementHandle();
+    const move = await handle.evaluate((el, view) => {
+      const r = el.getBoundingClientRect();
+      if (r.top >= 0 && r.bottom <= view.height) return null;
+      let box = el.parentElement;
+      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      box ??= document.scrollingElement;
+      const want = r.top + r.height / 2 - view.height * 0.6;
+      const from = box.scrollTop;
+      const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, from + want));
+      const ms = 700;
+      const start = performance.now();
+      const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
+      return new Promise((done) => {
+        const step = (now) => {
+          const k = Math.min(1, (now - start) / ms);
+          box.scrollTop = from + (to - from) * ease(k);
+          if (k < 1) requestAnimationFrame(step);
+          else done({ dy: to - from, ms });
+        };
+        requestAnimationFrame(step);
+      });
+    }, VIEW);
+    if (!move || !move.dy) return;
+    const x = VIEW.width * 0.62;
+    const y0 = move.dy > 0 ? VIEW.height * 0.78 : VIEW.height * 0.3;
+    const y1 = Math.max(VIEW.height * 0.15, Math.min(VIEW.height * 0.9, y0 - move.dy));
+    swipes.push({ at: Date.now() / 1000 - move.ms / 1000, ms: move.ms, x: Math.round(x), y0: Math.round(y0), y1: Math.round(y1) });
+    await pause(page, 350);
+  };
   const tap = async (locator) => {
-    await locator.scrollIntoViewIfNeeded();
+    await scrollTo(locator);
     const b = await locator.boundingBox();
     const x = b.x + b.width / 2;
     const y = b.y + b.height / 2;
@@ -60,6 +92,7 @@ async function clip(browser, name, act) {
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify({
     width: VIEW.width, height: VIEW.height, seconds: +(end - t0).toFixed(3),
     taps: taps.map(({ at, x, y }) => ({ t: +(at - t0).toFixed(3), x, y })),
+    swipes: swipes.map(({ at, ms, x, y0, y1 }) => ({ t: +(at - t0).toFixed(3), seconds: ms / 1000, x, y0, y1 })),
   }, null, 2));
   await ctx.close();
 }

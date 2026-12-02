@@ -1,7 +1,8 @@
 import {AbsoluteFill, interpolate, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 
 export type Tap = {t: number; x: number; y: number};
-export type Clip = {width: number; height: number; seconds: number; taps: Tap[]};
+export type Swipe = {t: number; seconds: number; x: number; y0: number; y1: number};
+export type Clip = {width: number; height: number; seconds: number; taps: Tap[]; swipes?: Swipe[]};
 export type Props = {name: string; clip?: Clip};
 
 
@@ -14,19 +15,15 @@ const DEPTH = 14;
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
-// 点击标记：像 iOS 录屏的触点，一个灰色半透明圆点轻轻出现、停留片刻后淡出。
-function TapMark({tap, t, scale}: {tap: Tap; t: number; scale: number}) {
-  const age = t - tap.t;
-  if (age < -0.08 || age > 0.5) return null;
-  const opacity = interpolate(age, [-0.08, 0, 0.22, 0.5], [0, 1, 1, 0], clamp);
-  const size = interpolate(age, [-0.08, 0, 0.5], [0.85, 1, 1.08], clamp);
+// 触点：像 iOS 录屏的触点，一个灰色半透明圆点。点击时轻轻出现、停留片刻后淡出；滑动时随手指移动。
+function Touch({x, y, opacity, size, scale}: {x: number; y: number; opacity: number; size: number; scale: number}) {
   const d = 46 * scale;
   return (
     <div
       style={{
         position: 'absolute',
-        left: tap.x * scale - d / 2,
-        top: tap.y * scale - d / 2,
+        left: x * scale - d / 2,
+        top: y * scale - d / 2,
         width: d,
         height: d,
         borderRadius: '50%',
@@ -37,6 +34,24 @@ function TapMark({tap, t, scale}: {tap: Tap; t: number; scale: number}) {
       }}
     />
   );
+}
+
+function TapMark({tap, t, scale}: {tap: Tap; t: number; scale: number}) {
+  const age = t - tap.t;
+  if (age < -0.08 || age > 0.5) return null;
+  const opacity = interpolate(age, [-0.08, 0, 0.22, 0.5], [0, 1, 1, 0], clamp);
+  const size = interpolate(age, [-0.08, 0, 0.5], [0.85, 1, 1.08], clamp);
+  return <Touch x={tap.x} y={tap.y} opacity={opacity} size={size} scale={scale} />;
+}
+
+// 滑动：手指先按下 0.12 秒，跟随页面滚动的缓动移动，抬起后淡出。
+function SwipeMark({swipe, t, scale}: {swipe: Swipe; t: number; scale: number}) {
+  const age = t - swipe.t;
+  if (age < -0.2 || age > swipe.seconds + 0.3) return null;
+  const k = interpolate(age, [0, swipe.seconds], [0, 1], clamp);
+  const eased = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+  const opacity = interpolate(age, [-0.2, -0.08, swipe.seconds, swipe.seconds + 0.3], [0, 1, 1, 0], clamp);
+  return <Touch x={swipe.x} y={swipe.y0 + (swipe.y1 - swipe.y0) * eased} opacity={opacity} size={1} scale={scale} />;
 }
 
 export const Tablet = ({name, clip}: Props) => {
@@ -130,6 +145,9 @@ export const Tablet = ({name, clip}: Props) => {
               <OffthreadVideo src={staticFile(`${name}.mp4`)} muted style={{width: '100%', height: '100%', display: 'block'}} />
               {clip.taps.map((tap, i) => (
                 <TapMark key={i} tap={tap} t={t} scale={s} />
+              ))}
+              {(clip.swipes ?? []).map((swipe, i) => (
+                <SwipeMark key={i} swipe={swipe} t={t} scale={s} />
               ))}
               <div
                 style={{
