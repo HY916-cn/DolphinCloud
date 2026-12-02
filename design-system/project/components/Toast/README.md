@@ -2,7 +2,7 @@
 
 轻提示：操作完成后的短暂反馈，例如“设置已保存”，不打断当前操作。
 
-- 结构：`<div class="dc-toasts" role="status">` 内放 `<div class="dc-toast is-success">图标 + 一句话</div>`；失败用 `is-danger`。
+- 结构：`<div class="dc-toasts" role="status">` 内放 `<div class="dc-toast is-success">图标 + 一句话</div>`；失败用 `is-danger`。告知状态变化、不是本人刚做的操作的结果时不加修饰类，图标用 `dolphin` 色、按内容选（如“这个账号已在其他页面退出”用 `logout`）。
 - 位置随屏幕变化：手机在底部、`TabBar` 上方；平板在底部居中；电脑在右上角。白底胶囊、`shadow-float`，进入时上移淡入（240ms）。
 - 显示 3 秒后自动消失；同时最多两条。
 

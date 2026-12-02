@@ -38,6 +38,9 @@ body { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 2
 .dc-tile-icon .dc-icon { width: 52px; height: 52px; }
 .dc-tile small { font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
 .dc-tile:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--line); }
+.dc-tile.is-loading { pointer-events: none; cursor: progress; }
+.dc-tile.is-loading .dc-tile-icon .dc-icon { display: none; }
+.dc-tile.is-loading .dc-tile-icon::before { content: ""; width: 40px; height: 40px; box-sizing: border-box; border: 4px solid var(--dolphin); border-right-color: transparent; border-radius: var(--radius-pill); animation: dc-spin 800ms linear infinite; }
 .dc-tile:focus-visible { outline: none; box-shadow: var(--shadow-card), var(--focus-ring); }
 
 /* Waves — 连续的缓曲线：一条平滑正弦波，三层波长、相位各不相同，由浅到深叠放 */
@@ -699,7 +702,7 @@ a.dc-qty-name::after { content: ""; position: absolute; inset: -9px 0; }
 /* Toast — 轻提示：手机在底部（TabBar 上方），平板在底部居中，电脑在右上角 */
 .dc-toasts { position: fixed; z-index: 20; left: var(--space-4); right: var(--space-4); bottom: calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: var(--space-2); pointer-events: none; }
 .dc-toast { display: flex; align-items: center; gap: var(--space-3); max-width: 420px; padding: var(--space-3) var(--space-5) var(--space-3) var(--space-3); background: var(--surface-raised); border: 2px solid var(--line); border-radius: var(--radius-pill); box-shadow: var(--shadow-float); font: 600 16px/26px var(--font-sans); pointer-events: auto; animation: dc-rise var(--motion-enter) var(--ease-out) both; }
-.dc-toast .dc-icon { width: 28px; height: 28px; }
+.dc-toast .dc-icon { width: 28px; height: 28px; color: var(--dolphin); }
 .dc-toast.is-success .dc-icon { color: var(--success); }
 .dc-toast.is-danger .dc-icon { color: var(--danger); }
 @container app (min-width: 600px) {
