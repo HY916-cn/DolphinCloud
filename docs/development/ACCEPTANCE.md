@@ -2,6 +2,19 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-02 · 正式服务器升级到 89e0ab1
+
+带上后台理财「更正」入口（`7499a0b`）、2026-12-01 审查的前端修复（`490680f`、`eb759b5`，新提示文案见 PHASE-1 §7.4、§7.6、§7.7 与 PHASE-2 §15、§16.4）、恢复测试的修正（`dc8b893`）和 `ws` 升级（`89e0ab1`）；CI 46862255677 全部通过并已发布。没有新迁移。12月2日（周三）18:46 开始。
+
+| 步骤 | 结果 |
+| --- | --- |
+| 升级前 | `dolphin check` 通过；迁移 113 个、账户 64 个、流水 128 笔、账号 88 个、考勤 20 条、理财 15 笔 |
+| 备份 | `dolphin-20261202-184638.tar.gz.age`（加密）；旧镜像另存为 `dolphin-cloud:prod-c23fcb6` |
+| 升级 | `git -C src pull`（`c23fcb6` → `89e0ab1`）、`docker compose build`、`docker compose up -d`；容器用的是新镜像，healthy，迁移仍是 113 个；启动日志没有 `not properly shut down` |
+| 升级后 | `dolphin check` 通过；`dolphin status` 写「migrations: as this image's」；上述数字与升级前相同；`/`、`/board`、`/login`、`/counter`、`/admin`、`/transfer` 返回 200 |
+
+回滚：`docker tag dolphin-cloud:prod-c23fcb6 dolphin-cloud:local`，再 `docker compose up -d`；没有迁移，不需要恢复备份。
+
 ## 2026-12-02 · 正式服务器的恢复演练与定期周利率
 
 ### 恢复中途停容器
