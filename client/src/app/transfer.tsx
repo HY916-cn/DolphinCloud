@@ -4,7 +4,7 @@ import { Icon, Notice, Toast } from '@/components';
 import { AppError, explain } from '@/lib/errors';
 import { fileIcon } from '@/lib/files';
 import { formatTime } from '@/lib/format';
-import { codeDigits, contentsTotal, formatSize, MAX_FILE, MAX_FILES, MAX_TEXT, MAX_TOTAL, remaining, sendProgress, textChars, tooLarge } from '@/lib/public';
+import { codeDigits, contentsTotal, formatSize, MAX_FILE, MAX_FILES, MAX_TEXT, MAX_TOTAL, remaining, sendProgress, stallWatch, textChars, tooLarge } from '@/lib/public';
 import { call } from '@/lib/rpc';
 
 type Status = 'ready' | 'waiting' | 'uploading' | 'done' | 'failed';
@@ -80,14 +80,25 @@ const past = (ms: number) => Date.now() >= ms;
 const at = (iso: unknown, then: () => void) => setTimeout(then, Math.max(0, Date.parse(String(iso)) - Date.now()));
 
 // PUT one file to its signed upload address (PHASE-2.md §15 文件传输的调用流程), reporting progress; true when stored.
+// 30 seconds without progress (the network gone, the device asleep) stops it: false, 没有传完, to try again.
 function put(item: Item, url: string, progress: (p: number) => void) {
   return new Promise<boolean>((resolve) => {
     const xhr = new XMLHttpRequest();
+    const watch = stallWatch(() => xhr.abort());
+    const end = (stored: boolean) => {
+      watch.stop();
+      resolve(stored);
+    };
     xhr.open('PUT', location.origin + url);
     xhr.setRequestHeader('Content-Type', item.file.type || 'application/octet-stream');
-    xhr.upload.onprogress = (e) => e.lengthComputable && progress(Math.floor((e.loaded / e.total) * 100));
-    xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
-    xhr.onerror = () => resolve(false);
+    xhr.upload.onprogress = (e) => {
+      watch.progress();
+      if (e.lengthComputable) progress(Math.floor((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => end(xhr.status >= 200 && xhr.status < 300);
+    xhr.onerror = () => end(false);
+    xhr.onabort = () => end(false);
+    xhr.ontimeout = () => end(false);
     xhr.send(item.file);
   });
 }
@@ -138,18 +149,23 @@ function Send() {
   const touch = matchMedia('(pointer: coarse)').matches;
   const now = useMinute();
 
-  // Leaving while uploading asks first; the files sent so far get no code.
+  // Leaving while a file is uploading asks first; the files sent so far get no code. Once the upload stops (sent,
+  // failed, stalled) leaving asks nothing.
+  const putting = items.some((i) => i.status === 'uploading');
   useEffect(() => {
-    if (!busy) return;
+    if (!putting) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     addEventListener('beforeunload', ask);
     return () => removeEventListener('beforeunload', ask);
-  }, [busy]);
+  }, [putting]);
 
   const files = items.map((i) => ({ name: i.file.name, size: i.file.size }));
   const limit = tooLarge(files);
   const total = files.reduce((s, f) => s + f.size, 0);
   const failed = items.some((i) => i.status === 'failed');
+  // Every file is up but no code came (finish_transfer refused, e.g. STORAGE_FULL): the files stay 已上传, and the
+  // button only asks for the code again.
+  const uploaded = !!sending && items.length > 0 && items.every((i) => i.status === 'done');
   const locked = busy || !!sending;
   // The text goes with the send (only spaces and line breaks is none), counted as the server counts it.
   const written = textChars(text);
@@ -374,7 +390,7 @@ function Send() {
       <div className="dc-actions">
         <button className={`dc-btn dc-btn-primary ${busy ? 'is-loading' : ''}`} type="button"
           disabled={!items.length && !written || !!limit || textOver || busy || blocked} onClick={upload}>
-          <Icon name="upload" />{busy ? (items.length ? '正在上传' : '正在发送') : failed ? '重试未传完的'
+          <Icon name="upload" />{busy ? (items.length ? '正在上传' : '正在发送') : failed ? '重试未传完的' : uploaded ? '再生成取件码'
             : items.length ? `上传 ${items.length} 个文件` : written ? '发送文字' : '上传'}
         </button>
       </div>

@@ -1,6 +1,6 @@
 // node src/lib/roster.test.mjs — the roster template checks (PHASE-1.md §6.5).
 import assert from 'node:assert/strict';
-const { checkRoster, gradeOf } = await import('./roster.ts');
+const { checkRoster, gradeOf, MAX_ROSTER_BYTES, MAX_ROSTER_ROWS, rosterRows } = await import('./roster.ts');
 
 const on = new Date('2026-10-29T04:00:00Z'); // school year 2026, promotion on 09-01
 assert.equal(gradeOf('primary', 2023, '09-01', on), 4);
@@ -48,4 +48,10 @@ assert.equal(short.rows.length, 3);
 assert.deepEqual(checkRoster([head, ['20260101', '赵一', '小学部', 2023, 1, ''], ['A12', '钱二', '小学部', 2023, 1, '']], '09-01', on).hints, []);
 assert.deepEqual(checkRoster([head, ['20260101', '赵一', '小学部', 2023, 1, ''], ['123', '钱二', '小学部', 2023, 1, ''], ['124', '孙三', '小学部', 2023, 1, '']], '09-01', on).hints, []);
 assert.deepEqual(checkRoster([head, ['123', '钱二', '小学部', 2023, 1, '']], '09-01', on).hints, []);
+// The limits, and the students a table read from a file holds: blank rows do not count, rows not read do.
+assert.equal(MAX_ROSTER_BYTES, 5_242_880);
+assert.equal(MAX_ROSTER_ROWS, 5_000);
+assert.equal(rosterRows([head, ['1', '赵一'], [], ['', ' '], ['2', '钱二']]), 2);
+assert.equal(rosterRows([head]), 0);
+assert.equal(rosterRows([head, ['1'], ['2']], 8_231), 8_230);
 console.log('roster ok');

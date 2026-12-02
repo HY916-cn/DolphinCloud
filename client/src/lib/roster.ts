@@ -9,6 +9,17 @@ export type RosterRow = {
 };
 export type RosterProblem = { row: number; text: string };
 
+// A roster file is at most 5 MB and 5,000 students (design system data.md「名册导入」): a bigger file is not read, a
+// longer one not checked.
+export const MAX_ROSTER_BYTES = 5 * 1_048_576;
+export const MAX_ROSTER_ROWS = 5_000;
+// The students in `table` (the rows under the header with anything in them). Only the first rows are read; when the
+// sheet has more (`sheetRows`, its whole range with the header), those count, blank or not.
+export function rosterRows(table: unknown[][], sheetRows = table.length) {
+  if (sheetRows > table.length) return sheetRows - 1;
+  return table.slice(1).filter((cells) => cells.some((c) => String(c ?? '').trim() !== '')).length;
+}
+
 // Grade in the school year that contains `on` (Asia/Shanghai); each year starts on `promotion` (MM-DD), as grade_of.
 export function gradeOf(division: 'primary' | 'junior', cohort: number, promotion: string, on = new Date()) {
   const [y, md] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(on).split(/-(.*)/);

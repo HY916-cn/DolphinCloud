@@ -21,6 +21,9 @@ function size(bytes: number) {
 }
 
 // "5 元 × 1 张、1 元 × 1 张", largest face first: lib/cash's describeCash, written here for the same reason.
+// 1,000,000: lib/format's formatAmount, written here for the same reason.
+const formatAmount = (n: unknown) => Math.abs(Number(n)).toLocaleString('en-US');
+
 const notesText = (counts: Record<string, number>) => Object.entries(counts).filter(([, n]) => n > 0)
   .sort(([a], [b]) => Number(b) - Number(a)).map(([face, n]) => `${face} 元 × ${n} 张`).join('、');
 
@@ -93,6 +96,11 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
       }
       if (d.cash) return { title: '张数有误', text: '实点张数不对，请检查各面额。' };
       if (d.float) return { title: '补拿张数有误', text: '每种面额填 0 或正整数，至少拿一张。' };
+      // Over the server's limit (`max`): a 理财 bought at once, or cash paid out at once (`payout`, the counter's own:
+      // change for 兑换找零, cash for 取款 and a loan paid in cash).
+      if (d.max != null && d.wealth) return { title: '超过单笔上限', text: `单笔理财最多买入 ${formatAmount(d.max)} HTB。` };
+      if (d.max != null && d.payout === 'change') return { title: '找零超过上限', text: `找零最多 ${formatAmount(d.max)} HTB，请核对收到的现金。` };
+      if (d.max != null && d.payout) return { title: '现金超过单笔上限', text: `一次最多付出 ${formatAmount(d.max)} HTB 现金，请分笔办理。` };
       if (d.wealth) return { title: '金额有误', text: '金额要是 1 HTB 起的整数。' };
       return { title: '金额有误', text: d.payoff != null ? `还清本金要连利息零头一起付，全部结清是 ${d.payoff} HTB。` : '请输入正整数金额，并使用柜台列出的面额。' };
     // `today` is the page's: the server sends only the day the 理财 may be sold.
@@ -196,7 +204,8 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
     case 'SUMMARY_STALE': return { title: '总结需要重新生成', text: `上班后又办理了业务（共 ${d.txns} 笔），请重新生成并打印总结后再下班。` };
     case 'ACCOUNT_CLOSED': return { title: '账号已注销', text: '注销的账号不能再启用或修改。' };
     case 'WRONG_PASSWORD': return { title: '密码不对', text: '请输入该学生账户的登录密码；连续输错 5 次，该学生账号会锁定 15 分钟。' };
-    case 'LOGIN_LOCKED': return { title: '该学生账号已锁定', text: '密码输错次数过多，请 15 分钟后再试。' };
+    // Locked for this network and this account (5 wrong passwords in 15 minutes): signing in and binding a 工资账户 alike.
+    case 'LOGIN_LOCKED': return loginError('LOGIN_LOCKED');
     case 'CREDIT_DISABLED': return { title: '信用分已暂停', text: '暂停期间所有学生按 600 分计，不能调整。重新开启后再调整。' };
     case 'CREDIT_TOO_LOW':
       if (d.wealth) return { title: '信用分不够', text: `信用分 ${d.min_score} 分以上才能加杠杆，现在是 ${d.score} 分。可以按 1 倍买入。` };
@@ -258,12 +267,12 @@ export function alertRefusal(code: string, d: Detail, kind: string) {
   return { title: '没有终止', text: `${text}可以改为已查看。` };
 }
 
-// Auth error codes of a sign-in → what the person can do about it. The lockout (5 wrong passwords in 15 minutes) comes
-// from the database's password check hook as invalid_credentials with the message LOGIN_LOCKED.
+// Auth error codes of a sign-in → what the person can do about it. The lockout (5 wrong passwords in 15 minutes from one
+// network) comes from the database's password check hook as invalid_credentials with the message LOGIN_LOCKED.
 export function loginError(code?: string) {
   if (code === 'user_banned') return { title: '这个账号已被停用', text: '停用的账号不能登录。需要恢复时，请联系银行管理员启用。' };
   if (code === 'over_request_rate_limit') return { title: '尝试次数过多', text: '请稍后再登录。' };
   if (code === 'invalid_credentials') return { title: '账号或密码不正确', text: '请核对后重新输入。' };
-  if (code === 'LOGIN_LOCKED') return { title: '密码输错次数过多', text: '请 15 分钟后再试，或请银行管理员重置密码。' };
+  if (code === 'LOGIN_LOCKED') return { title: '密码输错次数过多', text: '这个网络已暂停登录这个账号 15 分钟。请稍后再试，或换一个网络登录。' };
   return { title: '暂时无法登录', text: '请检查网络后重试。' };
 }

@@ -1,8 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { readKept, rememberSession, renameAccount, writeKept } from './accounts';
-import { supabase, type LoginKind } from './supabase';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { readKept, rememberSession, renameAccount, savedAccounts, writeKept } from './accounts';
+import { leaveTab, supabase, tabAccount, type LoginKind } from './supabase';
 
 export type Role = 'teller' | 'accountant' | 'storekeeper' | 'president' | 'teacher' | 'sysadmin';
 export const ROLES: Record<Role, string> = {
@@ -14,22 +14,37 @@ export type Profile = { id: string; login_kind: LoginKind; login_id: string; dis
 export type Student = { student_no: string; name: string; division: 'primary' | 'junior'; cohort: number; class_no: number; class_label: string | null };
 export type Me = { profile: Profile; roles: Role[]; student: Student | null };
 
-const SessionContext = createContext<{ session: Session | null; ready: boolean }>({ session: null, ready: false });
+type SessionState = { session: Session | null; ready: boolean; signedOutElsewhere?: boolean };
+const SessionContext = createContext<SessionState & { seen: () => void }>({ session: null, ready: false, seen: () => {} });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ session: Session | null; ready: boolean }>({ session: null, ready: false });
+  const [state, setState] = useState<SessionState>({ session: null, ready: false });
   const queryClient = useQueryClient();
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setState({ session: data.session, ready: true }));
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       // Every new or refreshed session is copied to this device's account list (lib/accounts.ts).
       if (session) rememberSession(session);
-      setState({ session, ready: true });
+      setState((s) => ({ ...s, session, ready: true }));
       queryClient.invalidateQueries({ queryKey: ['me'] });
     });
-    return () => data.subscription.unsubscribe();
+    // Another tab signed out (or forgot) the account this tab uses: this tab leaves it too and goes back to 切换账号,
+    // saying why (design system LoginPage「多个标签页」).
+    const changed = (e: StorageEvent) => {
+      if (e.key !== 'dolphin.accounts' && e.key !== null) return;
+      const id = tabAccount();
+      if (!id || savedAccounts().some((a) => a.id === id)) return;
+      leaveTab().then(() => setState({ session: null, ready: true, signedOutElsewhere: true }));
+    };
+    addEventListener('storage', changed);
+    return () => {
+      data.subscription.unsubscribe();
+      removeEventListener('storage', changed);
+    };
   }, [queryClient]);
-  return <SessionContext.Provider value={state}>{children}</SessionContext.Provider>;
+  const seen = useCallback(() => setState((s) => ({ ...s, signedOutElsewhere: false })), []);
+  const value = useMemo(() => ({ ...state, seen }), [state, seen]);
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
 export const useSession = () => useContext(SessionContext);

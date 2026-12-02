@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { createPortal } from 'react-dom';
 import { replay } from '@/lib/motion';
 import type { Me, Role } from '@/lib/session';
+import { ErrorBoundary, InShell } from './ErrorBoundary';
 import { keepTab } from './Sheet';
 import { Icon, link, type IconName } from './ui';
 
@@ -106,7 +107,9 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
           </div>
         </aside>
         <div className="dc-main" ref={main}>
-          <InFlow.Provider value={setInFlow}><OpenApps.Provider value={many ? () => setApps(true) : null}>{children}</OpenApps.Provider></InFlow.Provider>
+          <InFlow.Provider value={setInFlow}><OpenApps.Provider value={many ? () => setApps(true) : null}>
+            <InShell.Provider value>{children}</InShell.Provider>
+          </OpenApps.Provider></InFlow.Provider>
         </div>
         {tabs.length > 1 && !inFlow && (
           <nav className="dc-tabbar" aria-label="主导航">
@@ -187,7 +190,7 @@ export function Page({ title, sub, back, actions, children }: {
           <button className="dc-icon-btn dc-apps-btn" type="button" aria-label="全部功能" aria-haspopup="dialog" onClick={openApps}><Icon name="apps" /></button>
         )}
       </header>
-      <main className="dc-content">{children}</main>
+      <ErrorBoundary><main className="dc-content">{children}</main></ErrorBoundary>
     </>
   );
 }

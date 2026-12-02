@@ -60,9 +60,10 @@ type Props = { student: Student; served: Served[]; onDone: (s: Served) => void; 
 type Problem = { title: string; text: string } | null;
 type Current = { label: string; detail: string; amount: string } | null;
 
-const failure = (e: unknown) => {
+// `payout` says what cash the business pays out (cash: 取款 or a loan paid in cash; change: 兑换找零), for the limit on it.
+const failure = (e: unknown, payout?: 'cash' | 'change') => {
   const err = e instanceof AppError ? e : new AppError('');
-  return { err, problem: explain(err.code, err.detail) };
+  return { err, problem: explain(err.code, payout ? { ...err.detail, payout } : err.detail) };
 };
 
 export const servedAmount = (s: Served) => (s.amount === null ? '现金' : formatSigned(s.amount));
@@ -228,6 +229,9 @@ export function DepositPanel({ student, served, onDone, onEnd, onReverse }: Prop
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<Problem>(null);
+  // Neither the server nor this device took the deposit (the call timed out and the offline queue could not store it):
+  // the sheet stays open with the counts, says so, and its button tries again. No receipt.
+  const [unrecorded, setUnrecorded] = useState(false);
   const amount = cashTotal(counts);
   // Offline the deposit is only registered, so there is no balance after it to show yet.
   const after = !online || student.balance === null ? null : student.balance + amount;
@@ -244,29 +248,48 @@ export function DepositPanel({ student, served, onDone, onEnd, onReverse }: Prop
     if (busy) return; // the same id is idempotent on the server too
     setBusy(true);
     setError(null);
-    const queue = () => offlineQueue.add({
-      id, student_no: student.student_no, name: student.name, class: classOf(student), cash: nonEmpty(counts), amount,
-      operator_id: me.profile.id, operator_name: me.profile.display_name, created_at: new Date().toISOString(),
-    }).then(() => queryClient.invalidateQueries({ queryKey: ['offline-deposits'] }));
-    try {
-      if (!online) {
-        await queue();
+    let keepOpen = false;
+    // Registered on this device; false when it could not be stored (storage full or blocked).
+    const queue = async () => {
+      try {
+        await offlineQueue.add({
+          id, student_no: student.student_no, name: student.name, class: classOf(student), cash: nonEmpty(counts), amount,
+          operator_id: me.profile.id, operator_name: me.profile.display_name, created_at: new Date().toISOString(),
+        });
+      } catch {
+        return false;
+      }
+      queryClient.invalidateQueries({ queryKey: ['offline-deposits'] });
+      return true;
+    };
+    const queued = async () => {
+      if (await queue()) {
+        setUnrecorded(false);
         finish(null);
       } else {
+        setUnrecorded(true);
+        keepOpen = true;
+      }
+    };
+    try {
+      if (!online) {
+        await queued();
+      } else {
         finish(await deposit(id, student.student_no, nonEmpty(counts)));
+        setUnrecorded(false);
       }
     } catch (e) {
       stale(e);
       const { err, problem } = failure(e);
       if (err.code === 'NETWORK') {
-        await queue();
-        finish(null);
+        await queued();
       } else {
+        setUnrecorded(false);
         setError(problem);
       }
     } finally {
       setBusy(false);
-      setConfirming(false);
+      if (!keepOpen) setConfirming(false);
     }
   }
 
@@ -285,9 +308,12 @@ export function DepositPanel({ student, served, onDone, onEnd, onReverse }: Prop
         label={busy ? '正在存款' : amount > 0 ? `确认存款 ${formatAmount(amount)} HTB` : '请录入张数'}
         totalLabel="合计存入" total={amount} note={after !== null && `存入后余额 ${formatAmount(after)} HTB`} />
       {confirming && (
-        <ConfirmSheet title={`为${student.name}存款 ${formatAmount(amount)} HTB？`} confirm={online ? '确认存款' : '登记存款'} busy={busy}
+        <ConfirmSheet title={`为${student.name}存款 ${formatAmount(amount)} HTB？`} confirm={unrecorded ? '重试' : online ? '确认存款' : '登记存款'} busy={busy}
           text={online ? '请核对面额，确认后存入活期。' : '现在连不上网络，这笔先登记在这台设备上，联网后上传入账。'}
-          onConfirm={submit} onClose={() => setConfirming(false)}>
+          onConfirm={submit} onClose={() => { setConfirming(false); setUnrecorded(false); }}>
+          {unrecorded && (
+            <Notice tone="danger" title="这笔存款没有登记">网络超时，这台设备也存不下离线存款。现金先不要放进储蓄盒，请检查网络后重试。</Notice>
+          )}
           <Summary rows={[
             ['学生', `${student.name} · 学号 ${student.student_no}`], ['面额', describeCash(counts)], ['存款金额', `${formatAmount(amount)} HTB`],
           ]} total={after !== null ? ['存后余额', after] : undefined} />
@@ -335,7 +361,7 @@ export function WithdrawPanel({ student, served, onDone, onEnd, onReverse }: Pro
       setId(newId());
     } catch (e) {
       stale(e);
-      if (!preview.refuse(e)) setError(failure(e).problem);
+      if (!preview.refuse(e)) setError(failure(e, 'cash').problem);
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -648,7 +674,7 @@ export function WealthPanel({ student, served, onDone, onEnd, onReverse }: Props
                 <span className="dc-field-label"><Icon name="invest" />理财金额</span>
                 <span className="dc-input-wrap">
                   <input autoComplete="off" className="dc-input" inputMode="numeric" value={text} placeholder="请输入金额"
-                    onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+                    onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 7))} />
                   <span className="dc-input-unit">HTB</span>
                 </span>
                 <span className="dc-field-hint">{hint.error && <Icon name="warning" />}{hint.text}</span>
@@ -844,7 +870,7 @@ function NewLoan({ q, student, served, onDone, onEnd, onReverse }: Props & { q: 
     } catch (e) {
       stale(e);
       if (cash.refuse(e)) setConfirming(false);
-      else setError(failure(e).problem);
+      else setError(failure(e, via === 'cash' ? 'cash' : undefined).problem);
     } finally {
       setBusy(false);
     }
@@ -1134,7 +1160,7 @@ export function ShopPanel({ student, served, onDone, onEnd, onReverse }: Props) 
       setId(newId());
     } catch (e) {
       stale(e);
-      const { err, problem } = failure(e);
+      const { err, problem } = failure(e, payment === 'cash' ? 'change' : undefined);
       if (!preview.refuse(e)) setError(problem);
       if (err.code === 'OUT_OF_STOCK' || err.code === 'PRODUCT_UNLISTED' || err.code === 'PRODUCT_NOT_FOUND') products.refetch();
     } finally {

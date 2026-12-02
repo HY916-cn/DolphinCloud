@@ -59,6 +59,22 @@ export function sendProgress(items: Sending[]) {
   return { left, sent, total, percent: total ? Math.floor((sent * 100) / total) : left ? 0 : 100 };
 }
 
+// A file with no progress for 30 seconds stops uploading (FileTransfer「上传」): `stalled` runs once when no `progress`
+// came for `ms`; `stop` ends the watch. `timers` stand in for setTimeout in the tests.
+export const STALL_MS = 30_000;
+type Timers = { set: (f: () => void, ms: number) => unknown; clear: (t: unknown) => void };
+const realTimers: Timers = { set: (f, ms) => setTimeout(f, ms), clear: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) };
+export function stallWatch(stalled: () => void, ms = STALL_MS, timers = realTimers) {
+  let t = timers.set(stalled, ms);
+  return {
+    progress: () => {
+      timers.clear(t);
+      t = timers.set(stalled, ms);
+    },
+    stop: () => timers.clear(t),
+  };
+}
+
 // 还剩 6 天 23 小时 / 还剩 6 天 / 还剩 5 小时 20 分 / 还剩 12 分钟 until `expiresAt`, rounded down (FileTransfer 写法).
 export function remaining(expiresAt: string, now: number) {
   const ms = Date.parse(expiresAt) - now;

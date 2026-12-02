@@ -1,6 +1,6 @@
 // node src/lib/errors.test.mjs — a refusal reads as the counter shows it, with times on the school's clock.
 import assert from 'node:assert/strict';
-const { explain } = await import('./errors.ts');
+const { explain, loginError } = await import('./errors.ts');
 assert.deepEqual(explain('STALE_DUTY', { started_at: '2026-11-08T23:45:00Z' }),
   { title: '上次上班还没下班', text: '这次上班从 11月9日 07:45 开始，已经跨天。请先下班，再重新上班办理业务。' });
 assert.equal(explain('TERM_NOT_ENDED', { ends_on: '2027-01-20' }).text, '1月20日 之后才能结转。');
@@ -54,6 +54,15 @@ assert.equal(explain('OVER_CREDIT_LIMIT', { limit: 165 }).text, '按现在的信
 assert.equal(explain('REPAY_TOO_MUCH', { max: 100 }).text, '这笔贷款现在一共只需还 100 HTB。');
 assert.equal(explain('INVALID_AMOUNT', { payoff: 100 }).text, '还清本金要连利息零头一起付，全部结清是 100 HTB。');
 assert.equal(explain('INVALID_AMOUNT').text, '请输入正整数金额，并使用柜台列出的面额。');
+// Over the limits: cash paid out at once, change, a 理财 bought at once; the number is the server's `max`.
+assert.deepEqual(explain('INVALID_AMOUNT', { amount: 120000, max: 100000, payout: 'cash' }), { title: '现金超过单笔上限', text: '一次最多付出 100,000 HTB 现金，请分笔办理。' });
+assert.deepEqual(explain('INVALID_AMOUNT', { amount: 999999, max: 100000, payout: 'change' }), { title: '找零超过上限', text: '找零最多 100,000 HTB，请核对收到的现金。' });
+assert.deepEqual(explain('INVALID_AMOUNT', { max: 1000000, wealth: 'buy' }), { title: '超过单笔上限', text: '单笔理财最多买入 1,000,000 HTB。' });
+assert.equal(explain('INVALID_AMOUNT', { payout: 'cash' }).text, '请输入正整数金额，并使用柜台列出的面额。');
+// Locked for this network: the sign-in and binding a 工资账户 say the same.
+const locked = { title: '密码输错次数过多', text: '这个网络已暂停登录这个账号 15 分钟。请稍后再试，或换一个网络登录。' };
+assert.deepEqual(explain('LOGIN_LOCKED'), locked);
+assert.deepEqual(loginError('LOGIN_LOCKED'), locked);
 assert.equal(explain('LOAN_OUTSTANDING').text, '先还清这笔贷款，才能办新贷款或新定期。');
 assert.equal(explain('LOAN_OUTSTANDING', { student_no: '20260001', loan_no: 'DK2611120001', name: '张小明' }).text, '张小明 还有贷款没还清，结清后才能注销。');
 assert.equal(explain('INVALID_INPUT', { field: 'purpose' }).text, '请检查用途。');

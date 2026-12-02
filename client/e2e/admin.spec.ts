@@ -257,7 +257,8 @@ test('reprinting the notices gives the waiting students new initial passwords', 
   expect(reissued).toMatch(/^\d{8}$/);
 });
 
-// 20260003 is not used after this: five wrong passwords lock the login for 15 minutes, even with the right one.
+// 20260003 is not used after this: five wrong passwords lock the login on this network for 15 minutes, even with the
+// right one.
 test('five wrong passwords lock a login', async ({ page }) => {
   for (let i = 0; i < 5; i++) {
     await signIn(page, '学生', '20260003', '/login?add=1', 'wrong0000');
@@ -265,7 +266,7 @@ test('five wrong passwords lock a login', async ({ page }) => {
   }
   await signIn(page, '学生', '20260003', '/login?add=1', reissued);
   await expect(page.locator('.dc-notice-danger')).toContainText('密码输错次数过多');
-  await expect(page.locator('.dc-notice-danger')).toContainText('请 15 分钟后再试，或请银行管理员重置密码。');
+  await expect(page.locator('.dc-notice-danger')).toContainText('这个网络已暂停登录这个账号 15 分钟。请稍后再试，或换一个网络登录。');
   await expect(page).toHaveURL(/\/login\?add=1$/);
 });
 

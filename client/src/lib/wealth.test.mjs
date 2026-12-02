@@ -45,6 +45,12 @@ assert.equal(sellableTag({ ...open, status: 'redeemed' }, today), null);
 
 assert.deepEqual(amountHint(0, 415), { text: '1 HTB 起，最多 415 HTB（活期余额）', error: false });
 assert.deepEqual(amountHint(500, 415), { text: '余额不足：活期余额 415 HTB，还差 85 HTB', error: true });
+// The limit of 1,000,000 HTB a buy: the hint names whichever is less, 活期 or the limit.
+assert.deepEqual(amountHint(0, 1_000_000), { text: '1 HTB 起，最多 1,000,000 HTB（活期余额）', error: false });
+assert.deepEqual(amountHint(0, 2_500_000), { text: '1 HTB 起，最多 1,000,000 HTB（单笔上限）', error: false });
+assert.deepEqual(amountHint(1_000_000, 2_500_000), { text: '1 HTB 起，最多 1,000,000 HTB（单笔上限）', error: false });
+assert.deepEqual(amountHint(1_000_001, 2_500_000), { text: '单笔理财最多买入 1,000,000 HTB', error: true });
+assert.deepEqual(amountHint(1_200_000, 1_100_000), { text: '余额不足：活期余额 1,100,000 HTB，还差 100,000 HTB', error: true });
 assert.equal(buyText({ name: '黄金', nav: 1.056_5 }, 100), '按黄金当前净值 1.0565 买入 100 HTB。净值涨 1%，这笔理财也涨 1%；明天起可以卖出。');
 
 // The lines of a list, at the counter and the student's.

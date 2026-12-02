@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmSheet, DatePicker, Desk, Icon, ListLoading, Notice, today, Toast } from '@/components';
 import { AppError, explain } from '@/lib/errors';
 import { formatAmount, formatCenti, shiftDay } from '@/lib/format';
@@ -282,9 +282,12 @@ function EnterSheets({ start, products, now, onClose, onDone }: {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<{ title: string; text: string } | null>(null);
-  const product = products.find((p) => p.key === key)!;
+  // The product picked may leave the list while the sheet is open: the sheet closes then.
+  const product = products.find((p) => p.key === key);
   const change = parseChange(text);
   const wrong = !!text && change === null;
+  const gone = !product;
+  useEffect(() => { if (gone) onClose(); }, [gone, onClose]);
 
   function pick(k: string) {
     setKey(k);
@@ -299,11 +302,12 @@ function EnterSheets({ start, products, now, onClose, onDone }: {
       onDone(key, day);
     } catch (e) {
       const err = e instanceof AppError ? e : new AppError('');
-      setRefusal(explain(err.code, { ...err.detail, wealth: 'record', name: products.find((p) => p.key === err.detail.product)?.name ?? product.name }));
+      setRefusal(explain(err.code, { ...err.detail, wealth: 'record', name: products.find((p) => p.key === err.detail.product)?.name ?? product?.name }));
       setBusy(false);
     }
   }
 
+  if (!product) return null;
   if (confirming && change !== null) {
     return (
       <ConfirmSheet title={`按涨跌 ${entered(change)} 登记${product.name} ${monthDay(day)}？`} confirm="确认登记" busy={busy} onConfirm={record}

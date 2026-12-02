@@ -6,7 +6,7 @@ declare global {
 }
 
 // 在此设备保存登录 (lib/accounts.ts): a saved account's session is kept in localStorage, across restarts; any other
-// only in sessionStorage, so closing the tab, the browser or the home-screen app signs it out.
+// only in this tab's sessionStorage, so closing the tab, the browser or the home-screen app signs it out.
 function savedHere(session: string) {
   try {
     const id = (JSON.parse(session) as { user?: { id?: string } }).user?.id;
@@ -17,18 +17,64 @@ function savedHere(session: string) {
     return false;
   }
 }
-// supabase-js's default key, kept so sessions stored before stay signed in.
-const storageKey = `sb-${window.location.hostname.split('.')[0]}-auth-token`;
+// Each tab keeps the account it is using (design system LoginPage「多个标签页」): `dolphin.tab` in sessionStorage is this
+// tab's account ('' after it signs out), and each account's session is kept under `dolphin.session:<id>`, so tabs using
+// the same account share its refreshed tokens and signing in or switching in one tab leaves the others as they are. A
+// new tab starts with the account signed in last (`dolphin.last`), if its session is kept on this device.
+const TAB = 'dolphin.tab';
+const LAST = 'dolphin.last';
+const slot = (id: string) => `dolphin.session:${id}`;
+// supabase-js's default key, where sessions were stored before; moved to its account's slot at start (keepSession).
+const legacyKey = `sb-${window.location.hostname.split('.')[0]}-auth-token`;
+// A key of this page alone: supabase-js tells other tabs with the same key about each sign-in and sign-out, which
+// would put another tab's account into this one.
+const storageKey = `dolphin-auth-${Math.random().toString(36).slice(2)}`;
+const userOf = (session: string) => {
+  try {
+    return (JSON.parse(session) as { user?: { id?: string } }).user?.id ?? null;
+  } catch {
+    return null;
+  }
+};
+// The account this tab uses: null before it has one, '' after it signed out.
+export function tabAccount() {
+  try {
+    return sessionStorage.getItem(TAB);
+  } catch {
+    return null;
+  }
+}
 const storage = {
-  getItem: (key: string) => sessionStorage.getItem(key) ?? localStorage.getItem(key),
+  getItem: (key: string) => {
+    if (key !== storageKey) return sessionStorage.getItem(key);
+    const mine = tabAccount();
+    const id = mine ?? localStorage.getItem(LAST);
+    if (!id) return null;
+    const value = sessionStorage.getItem(slot(id)) ?? localStorage.getItem(slot(id));
+    if (value && mine === null) sessionStorage.setItem(TAB, id);
+    return value;
+  },
   setItem: (key: string, value: string) => {
+    if (key !== storageKey) return sessionStorage.setItem(key, value);
+    const id = userOf(value);
+    if (!id) return;
+    // A sign-in or a switch to another account; refreshing this one's tokens is neither.
+    if (tabAccount() !== id) {
+      sessionStorage.setItem(TAB, id);
+      localStorage.setItem(LAST, id);
+    }
     const [keep, drop] = savedHere(value) ? [localStorage, sessionStorage] : [sessionStorage, localStorage];
-    keep.setItem(key, value);
-    drop.removeItem(key);
+    keep.setItem(slot(id), value);
+    drop.removeItem(slot(id));
   },
   removeItem: (key: string) => {
-    localStorage.removeItem(key);
-    sessionStorage.removeItem(key);
+    if (key !== storageKey) return sessionStorage.removeItem(key);
+    const id = tabAccount();
+    sessionStorage.setItem(TAB, '');
+    if (!id) return;
+    localStorage.removeItem(slot(id));
+    sessionStorage.removeItem(slot(id));
+    if (localStorage.getItem(LAST) === id) localStorage.removeItem(LAST);
   },
 };
 
@@ -38,9 +84,16 @@ export const supabase = createClient(window.location.origin, window.__DOLPHIN_CO
   auth: { storage, storageKey },
 });
 
-// Moves the active session to where 在此设备保存登录 now says; also run once at start for sessions stored before.
+// Moves the active session to where 在此设备保存登录 now says; also run once at start for a session stored before
+// under supabase-js's own key.
 export function keepSession() {
   try {
+    const legacy = sessionStorage.getItem(legacyKey) ?? localStorage.getItem(legacyKey);
+    if (legacy) {
+      sessionStorage.removeItem(legacyKey);
+      localStorage.removeItem(legacyKey);
+      if (tabAccount() === null) storage.setItem(storageKey, legacy);
+    }
     const value = storage.getItem(storageKey);
     if (value) storage.setItem(storageKey, value);
   } catch {
@@ -48,6 +101,16 @@ export function keepSession() {
   }
 }
 keepSession();
+
+// This tab's account was signed out in another tab: its session here is ended too, without telling the other tabs.
+export async function leaveTab() {
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  try {
+    storage.removeItem(storageKey);
+  } catch {
+    // Private mode: nothing was kept.
+  }
+}
 
 // A stable id per browser, recorded on every transaction and audit entry.
 function deviceId() {

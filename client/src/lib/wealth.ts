@@ -70,10 +70,14 @@ export function sellableTag(h: Pick<Holding, 'status' | 'sellable_on' | 'weeks'>
   return h.sellable_on === nextDay(today) ? '明天可卖' : `${monthDay(h.sellable_on)}可卖`;
 }
 
-// The amount field's hint: the range before an amount, then the shortfall over 活期.
+// A 理财 bought at once is at most 1,000,000 HTB (buy_wealth, PHASE-2.md §10.10).
+export const MAX_BUY = 1_000_000;
+// The amount field's hint: the range before an amount (up to 活期 or the limit, whichever is less), then the shortfall
+// over 活期 or the limit passed.
 export function amountHint(amount: number, balance: number) {
   if (amount > balance) return { text: `余额不足：活期余额 ${formatAmount(balance)} HTB，还差 ${formatAmount(amount - balance)} HTB`, error: true };
-  return { text: `1 HTB 起，最多 ${formatAmount(balance)} HTB（活期余额）`, error: false };
+  if (amount > MAX_BUY) return { text: `单笔理财最多买入 ${formatAmount(MAX_BUY)} HTB`, error: true };
+  return { text: balance > MAX_BUY ? `1 HTB 起，最多 ${formatAmount(MAX_BUY)} HTB（单笔上限）` : `1 HTB 起，最多 ${formatAmount(balance)} HTB（活期余额）`, error: false };
 }
 // The line under the amount once a product and an amount are chosen.
 export const buyText = (p: Pick<Product, 'name' | 'nav'>, amount: number) =>

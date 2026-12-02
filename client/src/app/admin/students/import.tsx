@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Desk, Icon, Notice, noticePages, OutputSheet, Summary, today, type NoticeAccount } from '@/components';
 import { AppError, explain } from '@/lib/errors';
 import { formatAmount } from '@/lib/format';
-import { checkRoster, HEADER, type RosterProblem, type RosterRow } from '@/lib/roster';
+import { formatSize } from '@/lib/public';
+import { checkRoster, HEADER, MAX_ROSTER_BYTES, MAX_ROSTER_ROWS, rosterRows, type RosterProblem, type RosterRow } from '@/lib/roster';
 import { call } from '@/lib/rpc';
 import { supabase } from '@/lib/supabase';
 
@@ -33,6 +34,7 @@ export default function ImportRoster() {
   const queryClient = useQueryClient();
   const [stage, setStage] = useState<Stage>({ kind: 'pick' });
   const [saving, setSaving] = useState(false);
+  const [reading, setReading] = useState(false);
   const promotion = useQuery({
     queryKey: ['setting', 'promotion_date'],
     queryFn: async () => {
@@ -42,17 +44,36 @@ export default function ImportRoster() {
     },
   });
 
+  // At most 5 MB, looked at before reading; at most 5,000 students, counted before checking (design system data.md
+  // 「名册导入」). Only the first 5,000 rows past the header are parsed, so a long sheet is not read whole. While it is
+  // read and checked the file tile shows so; the work is done on this page (SheetJS is not set up for a worker here),
+  // which these limits keep short.
   async function read(file: File) {
+    if (file.size > MAX_ROSTER_BYTES) {
+      return setStage({ kind: 'pick', error: { title: '文件太大', text: `这个文件有 ${formatSize(file.size)}，名册不能超过 5 MB。请确认选的是名册。` } });
+    }
+    setReading(true);
+    setStage({ kind: 'pick' });
     try {
+      // Drawn as reading before the parse takes the page.
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
       const X = await xlsx();
       // Dates as dates, so a 学号 Excel took for one is found; CSV text as it is written (raw), no number made of it.
-      const sheet = X.read(await file.arrayBuffer(), { cellDates: true, raw: /\.csv$/i.test(file.name) }).Sheets;
+      const sheet = X.read(await file.arrayBuffer(), { cellDates: true, raw: /\.csv$/i.test(file.name), sheetRows: MAX_ROSTER_ROWS + 2 }).Sheets;
       const first = Object.values(sheet)[0];
       const table = first ? X.utils.sheet_to_json<unknown[]>(first, { header: 1, defval: '' }) : [];
+      const range = first?.['!fullref'] ?? first?.['!ref'];
+      const span = range && X.utils.decode_range(range);
+      const count = rosterRows(table, span ? span.e.r - span.s.r + 1 : table.length);
+      if (count > MAX_ROSTER_ROWS) {
+        return setStage({ kind: 'pick', error: { title: '行数太多', text: `这份名册有 ${formatAmount(count)} 行，一次至多 5,000 行，请分几次导入。` } });
+      }
       const shown = first ? X.utils.sheet_to_json<unknown[]>(first, { header: 1, defval: '', raw: false }) : [];
       setStage({ kind: 'checked', file: file.name, ...checkRoster(table, promotion.data ?? '09-01', undefined, shown) });
     } catch {
       setStage({ kind: 'pick', error: { title: '读不出这个文件', text: '请选择 Excel（.xlsx、.xls）或 CSV 文件，并使用导入模板的格式。' } });
+    } finally {
+      setReading(false);
     }
   }
 
@@ -87,10 +108,10 @@ export default function ImportRoster() {
         <div className="dc-split">
           <div className="dc-stack dc-enter">
             {stage.error && <Notice tone="danger" title={stage.error.title}>{stage.error.text}</Notice>}
-            <label className="dc-tile" style={{ cursor: 'pointer' }}>
-              <span className="dc-tile-icon"><Icon name="inbox" /></span>选择名册文件
+            <label className="dc-tile" style={{ cursor: 'pointer' }} aria-busy={reading}>
+              <span className="dc-tile-icon"><Icon name="inbox" /></span>{reading ? '正在读取名册' : '选择名册文件'}
               <small>Excel 或 CSV，第一行为表头</small>
-              <input type="file" accept=".xlsx,.xls,.csv" aria-label="选择名册文件" hidden
+              <input type="file" accept=".xlsx,.xls,.csv" aria-label="选择名册文件" hidden disabled={reading}
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) read(f); }} />
             </label>
           </div>

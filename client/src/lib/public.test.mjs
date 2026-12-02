@@ -1,6 +1,6 @@
 // node src/lib/public.test.mjs — the wording and arithmetic of 利率看板, 大屏时间 and 文件传输.
 import assert from 'node:assert/strict';
-const { boardRate, clockFace, clockOffset, codeDigits, formatSize, tooLarge, MAX_FILE } = await import('./public.ts');
+const { boardRate, clockFace, clockOffset, codeDigits, formatSize, stallWatch, tooLarge, MAX_FILE, STALL_MS } = await import('./public.ts');
 
 // Sizes in steps of 1024, one decimal, no trailing .0; under 1 KB reads 1 KB.
 assert.equal(formatSize(0), '1 KB');
@@ -135,3 +135,31 @@ assert.equal(contentsTotal([], 1234), '文字 1,234 字');
 assert.equal(contentsTotal([{ size: 500 }], 0), '1 个文件，合计 1 KB');
 
 console.log('public ok');
+
+// An upload stops after 30 seconds without progress; each progress starts the 30 seconds again, and stop ends the watch.
+{
+  let now = 0;
+  const due = new Map();
+  let next = 0;
+  const timers = { set: (f, ms) => (due.set(++next, { f, at: now + ms }), next), clear: (t) => due.delete(t) };
+  const pass = (ms) => {
+    now += ms;
+    for (const [t, { f, at }] of [...due]) if (at <= now) { due.delete(t); f(); }
+  };
+  let stalls = 0;
+  assert.equal(STALL_MS, 30_000);
+  const w = stallWatch(() => stalls++, STALL_MS, timers);
+  pass(29_000);
+  w.progress();
+  pass(29_000);
+  assert.equal(stalls, 0);
+  pass(1_000);
+  assert.equal(stalls, 1);
+  pass(60_000);
+  assert.equal(stalls, 1); // once
+  const done = stallWatch(() => stalls++, STALL_MS, timers);
+  pass(10_000);
+  done.stop();
+  pass(60_000);
+  assert.equal(stalls, 1);
+}
