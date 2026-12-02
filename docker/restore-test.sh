@@ -68,9 +68,10 @@ in_ supervisorctl restart backup-schedule >/dev/null
 for _ in $(seq 1 120); do [ "$(backups)" = 2 ] && break; sleep 1; done
 [ "$(backups)" = 2 ] || fail "backup-schedule did not back up at start after a day without one: $(in_ dolphin backups)"
 # Two backups in one second (backup-schedule's at start and a restore's right after, on a fast machine): the second
-# waits for a name of its own instead of overwriting the first, here an empty stand-in named for this second.
-in_ sh -c 'touch /data/backups/dolphin-$(date +%Y%m%d-%H%M%S).tar.gz && dolphin backup >/dev/null 2>&1' || fail "backup after a stand-in"
-[ "$(in_ find /data/backups -maxdepth 1 -name 'dolphin-*.tar.gz' -size 0 | grep -c .)" = 1 ] || fail "a backup overwrote one named for the same second"
+# waits for a name of its own instead of overwriting the first, here an empty stand-in named for this second. The
+# stand-in is new (noclobber): when the backup just before took this second's name, it waits for the next second.
+in_ sh -c 'until f=/data/backups/dolphin-$(date +%Y%m%d-%H%M%S).tar.gz; (set -C; : > "$f") 2>/dev/null; do sleep 0.2; done
+  dolphin backup >/dev/null 2>&1 || exit 2; [ -e "$f" ] && [ ! -s "$f" ]' || fail "a backup overwrote one named for the same second (or failed)"
 in_ find /data/backups -maxdepth 1 -name 'dolphin-*.tar.gz' -size 0 -delete
 [ "$(backups)" = 3 ] || fail "backups: $(in_ dolphin backups)"
 in_ supervisorctl restart backup-schedule >/dev/null
