@@ -1,8 +1,9 @@
-import {AbsoluteFill, interpolate, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, interpolate, Sequence, OffthreadVideo, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 
 export type Tap = {t: number; x: number; y: number};
 export type Swipe = {t: number; seconds: number; x: number; y0: number; y1: number};
-export type Clip = {width: number; height: number; seconds: number; taps: Tap[]; swipes?: Swipe[]};
+export type Cue = {t: number; sound: 'key' | 'success' | 'error'};
+export type Clip = {width: number; height: number; seconds: number; taps: Tap[]; swipes?: Swipe[]; cues?: Cue[]};
 export type Props = {name: string; clip?: Clip};
 
 
@@ -54,6 +55,16 @@ function SwipeMark({swipe, t, scale}: {swipe: Swipe; t: number; scale: number}) 
   return <Touch x={swipe.x} y={swipe.y0 + (swipe.y1 - swipe.y0) * eased} opacity={opacity} size={1} scale={scale} />;
 }
 
+// 音效（docs/launch/sfx，CC0）：点击“嗒”、按键、办理成功提示音、不能办理的低提示音。音量压低，留给音乐和台词。
+const VOLUME = {tap: 0.8, key: 0.9, success: 0.7, error: 0.6} as const;
+function Sfx({t, sound, fps}: {t: number; sound: keyof typeof VOLUME; fps: number}) {
+  return (
+    <Sequence from={Math.max(0, Math.round(t * fps))} layout="none">
+      <Audio src={staticFile(`sfx/${sound}.wav`)} volume={VOLUME[sound]} />
+    </Sequence>
+  );
+}
+
 export const Tablet = ({name, clip}: Props) => {
   const frame = useCurrentFrame();
   const {fps, height} = useVideoConfig();
@@ -78,6 +89,12 @@ export const Tablet = ({name, clip}: Props) => {
 
   return (
     <AbsoluteFill style={{background: `radial-gradient(120% 90% at 50% 35%, #f6f9ff 0%, #e4ecff 55%, #cfdcfb 100%)`, overflow: 'hidden'}}>
+      {clip.taps.map((tap, i) => (
+        <Sfx key={`tap${i}`} t={tap.t} sound="tap" fps={fps} />
+      ))}
+      {(clip.cues ?? []).map((cue, i) => (
+        <Sfx key={`cue${i}`} t={cue.t} sound={cue.sound} fps={fps} />
+      ))}
       <AbsoluteFill style={{transform: `scale(${k})`, transformOrigin: '0 0', width: 1920, height: 1080}}>
         <div style={{position: 'absolute', inset: 0, perspective: 2200, perspectiveOrigin: '50% 40%'}}>
           <div
