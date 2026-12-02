@@ -1,0 +1,23 @@
+{
+  "name": "dolphin-cloud-launch-demo",
+  "version": "1.0.0",
+  "description": "海豚云发布会：柜台演示录屏与平板镜头",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "record": "./record.sh",
+    "dev": "remotion studio",
+    "render": "remotion render Deposit out/deposit.mp4 && remotion render Withdraw out/withdraw.mp4",
+    "render:4k": "remotion render Deposit4K out/deposit-4k.mp4 && remotion render Withdraw4K out/withdraw-4k.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.545",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.545"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,5 +1,6 @@
 // 柜台演示的操作脚本，由 record.sh 调用。节奏按真人操作放慢，每段开头结尾各停约 1 秒便于剪辑。
 // 画面用 CDP 截屏流采集：Playwright 自带录像只按 CSS 像素录；截屏流要配合 --force-device-scale-factor=2 才出 2 倍像素帧。
+// 每次点击记下时间和位置（CSS 像素），写进 <段名>.json，由 Remotion 合成在平板画面上画点击标记。
 const { chromium } = require(process.env.PW);
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,6 +29,19 @@ async function clip(browser, name, act) {
   fs.mkdirSync(dir, { recursive: true });
   const cdp = await ctx.newCDPSession(page);
   const frames = [];
+  const taps = [];
+  // 点在元素中心，按下与抬起之间停一下，像手指点按。
+  const tap = async (locator) => {
+    await locator.scrollIntoViewIfNeeded();
+    const b = await locator.boundingBox();
+    const x = b.x + b.width / 2;
+    const y = b.y + b.height / 2;
+    taps.push({ at: Date.now() / 1000, x: Math.round(x), y: Math.round(y) });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await pause(page, 90);
+    await page.mouse.up();
+  };
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
     const file = `${String(frames.length).padStart(5, '0')}.jpg`;
     fs.writeFileSync(path.join(dir, file), Buffer.from(data, 'base64'));
@@ -36,20 +50,25 @@ async function clip(browser, name, act) {
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 95, maxWidth: VIEW.width * 2, maxHeight: VIEW.height * 2 });
   await pause(page, 1200);
-  await act(page);
+  await act(page, tap);
   await pause(page, 1500);
   await cdp.send('Page.stopScreencast');
   const end = Date.now() / 1000;
   const list = frames.map(([f, t], i) => `file '${f}'\nduration ${((frames[i + 1]?.[1] ?? end) - t).toFixed(3)}`);
   fs.writeFileSync(path.join(dir, 'frames.txt'), `${list.join('\n')}\nfile '${frames.at(-1)[0]}'\n`);
+  const t0 = frames[0][1];
+  fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify({
+    width: VIEW.width, height: VIEW.height, seconds: +(end - t0).toFixed(3),
+    taps: taps.map(({ at, x, y }) => ({ t: +(at - t0).toFixed(3), x, y })),
+  }, null, 2));
   await ctx.close();
 }
 
-async function find(page, query, student) {
-  await page.getByRole('searchbox', { name: '搜索学生' }).click();
+async function find(page, tap, query, student) {
+  await tap(page.getByRole('searchbox', { name: '搜索学生' }));
   await page.keyboard.type(query, { delay: 220 });
   await pause(page, 700);
-  await page.locator('.dc-list-link', { hasText: student }).click();
+  await tap(page.locator('.dc-list-link', { hasText: student }));
   await page.locator('.dc-person-name', { hasText: student }).waitFor();
   await pause(page, 1500);
 }
@@ -58,34 +77,36 @@ async function find(page, query, student) {
   const browser = await chromium.launch({ args: ['--ignore-certificate-errors', '--force-device-scale-factor=2'] });
 
   // 存钱：拼音首字母找到张小明，按面额点出 10 元 × 2、5 元 × 1，存入 25 HTB，看结果。
-  await clip(browser, 'counter-deposit', async (page) => {
-    await find(page, 'zxm', '张小明');
+  await clip(browser, 'counter-deposit', async (page, tap) => {
+    await find(page, tap, 'zxm', '张小明');
     for (const face of ['10', '10', '5']) {
-      await page.getByLabel(`增加一张 ${face} 元`).click();
+      await tap(page.getByLabel(`增加一张 ${face} 元`));
       await pause(page, 650);
     }
     await pause(page, 900);
-    await page.getByRole('button', { name: '确认存款 25 HTB' }).click();
+    await tap(page.getByRole('button', { name: '确认存款 25 HTB' }));
     await pause(page, 1600);
-    await page.locator('.dc-sheet').getByRole('button', { name: '确认存款' }).click();
+    await tap(page.locator('.dc-sheet').getByRole('button', { name: '确认存款' }));
     await pause(page, 3500);
   });
 
   // 取钱：李思远（余额 70）先输入 500，按钮变灰并写明原因；再改成 28，看配钞，确认取款。
-  await clip(browser, 'counter-withdraw', async (page) => {
-    await find(page, 'lsy', '李思远');
-    await page.locator('.dc-seg label', { hasText: '取款' }).click();
+  await clip(browser, 'counter-withdraw', async (page, tap) => {
+    await find(page, tap, 'lsy', '李思远');
+    await tap(page.locator('.dc-seg label', { hasText: '取款' }));
     await pause(page, 900);
     const amount = page.getByPlaceholder('请输入金额');
-    await amount.click();
+    await tap(amount);
     await page.keyboard.type('500', { delay: 260 });
     await pause(page, 2800);
-    await amount.fill('');
+    await tap(amount);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.press('Backspace');
     await page.keyboard.type('28', { delay: 260 });
     await pause(page, 2600);
-    await page.getByRole('button', { name: '确认取款 28 HTB' }).click();
+    await tap(page.getByRole('button', { name: '确认取款 28 HTB' }));
     await pause(page, 1800);
-    await page.locator('.dc-sheet').getByRole('button', { name: '确认取款' }).click();
+    await tap(page.locator('.dc-sheet').getByRole('button', { name: '确认取款' }));
     await pause(page, 3500);
   });
 
