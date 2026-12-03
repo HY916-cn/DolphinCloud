@@ -1,0 +1,27 @@
+{
+  "name": "dolphin-cloud-teaser",
+  "version": "1.0.0",
+  "description": "海豚云发布会预告片独立工程（Remotion 25fps 帧驱动）",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@remotion/cli": "4.0.545",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.545"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "sync-assets": "node -e \"const fs=require('fs');if(!fs.existsSync('public/fonts')){fs.cpSync('../../client/public/fonts','public/fonts',{recursive:true});const p='public/fonts/fonts.css';fs.writeFileSync(p,fs.readFileSync(p,'utf8').replaceAll('url(/fonts/','url(./'));}fs.mkdirSync('public/theme',{recursive:true});fs.mkdirSync('src/generated',{recursive:true});fs.copyFileSync('../../client/src/theme/tokens.css','public/theme/tokens.css');fs.copyFileSync('../../client/src/theme/bundle.css','public/theme/bundle.css');fs.copyFileSync('../../client/src/theme/icons.ts','src/generated/icons.ts');\"",
+    "predev": "npm run sync-assets",
+    "prerender": "npm run sync-assets",
+    "dev": "remotion studio",
+    "test": "node scripts/verify-beats.mjs",
+    "typecheck": "npm run sync-assets && tsc --noEmit",
+    "render": "remotion render src/index.ts Bars1To14 out/teaser-bars-1-14.mp4",
+    "render:4k": "npm run sync-assets && remotion render src/index.ts Bars1To14-4K out/teaser-bars-1-14-4k.mp4"
+  }
+}

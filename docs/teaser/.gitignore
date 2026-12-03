@@ -1,0 +1,6 @@
+node_modules/
+out/
+public/fonts/
+public/music/
+public/theme/
+src/generated/
