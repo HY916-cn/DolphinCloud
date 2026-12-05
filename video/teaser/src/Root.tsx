@@ -6,11 +6,11 @@ import { Teaser } from './Teaser';
 import { FPS, H, TOTAL, W } from './time';
 
 // Every glyph on screen, so the font subsets load before a frame is taken.
-const TEXT = '你好，海豚云。柜台办理快得漂亮你的账户随时在线不用登录抬手即用存进来的钱会自己生长守信有分借钱有数看得见的秩序看不见的守护还有一个功能即将揭晓12月21日冬季发布会·正式上线学段匿名排名当班面额轧账多角同机切换批量导入开户操作审计日志学期完整结转视频制作黄灏宇×?';
+const TEXT = '↑→↓−✓✗。一上不业个云亮件仿会传余作你信借兑入全冬冲出分切创利制办功务动匿即发取只可台同名后员周在多大好姓子存季学孩宇守定实对将就屏己已币布师常平序库度异式张当录得德快总息户手扣折护抬换控推揭操支改数文日时明晓智月有期李来板柜校核榜款正步段每水永汇活流海涂源漂灏点率王班理生用由留痕登的看真秩笔管纸线经结老能自营行见视角警豚财账贴贷轧输还进远透配钞钱银锁错长间防陈随面预频额风黄，～';
 const fontsReady = delayRender('fonts');
 Promise.all(['800', '700', '600'].flatMap((w) => [
   document.fonts.load(`${w} 100px "Noto Sans SC Variable"`, TEXT),
-  document.fonts.load(`${w} 100px "Nunito Sans Variable"`, '0123456789?·'),
+  document.fonts.load(`${w} 100px "Nunito Sans Variable"`, '0123456789?·%.,HTB'),
 ])).then(() => continueRender(fontsReady));
 
 export const Root: React.FC = () => (

@@ -4,6 +4,9 @@ import { Easing, Freeze, Img, OffthreadVideo, interpolate, spring, staticFile, u
 import { FPS } from './time';
 
 export const C = {
+  sea: '#2abfd4', seaInk: '#006e83', seaSoft: '#d7f5fa', grapeInk: '#6e4993', grapeSoft: '#f3eaff', roseInk: '#903c61', roseSoft: '#ffe6ef',
+  coin: '#ffc233', coinInk: '#895700', coinSoft: '#fdefcf', success: '#0b6e4c', successSoft: '#dcf5ea', danger: '#b23c0a', dangerSoft: '#ffe8dc',
+  deep: '#0c1938', night: '#6ea0ff', line: '#d6e0fa', brandDeep: '#1546c4',
   surface: '#f4f7ff', raised: '#ffffff', cloud100: '#e2e9fc', cloud200: '#c9d6f8', cloud300: '#a9bdf0', cloud400: '#88a3e5',
   brand: '#1f5ff5', ink: '#13285c', inkSoft: '#4a5b85', bezel: '#0f1830',
 };
@@ -40,40 +43,31 @@ export const Settle: React.FC<{ at: number; children: React.ReactNode; style?: R
   return <div style={{ opacity: p, transform: `scale(${0.96 + 0.04 * p})`, ...style }}>{children}</div>;
 };
 
-// A two-phrase title card: the first phrase on beat 1, the second (Dolphin blue) on beat 3; it leaves before `end`.
-export const TitleCard: React.FC<{ a: string; b: string; at: number; second: number; end: number }> = ({ a, b, at, second, end }) => (
-  <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 24 }}>
-    <Reveal at={at} out={end - 12}><div style={titleText(C.ink)}>{a}</div></Reveal>
-    <Reveal at={second} out={end - 12}><div style={titleText(C.brand)}>{b}</div></Reveal>
-  </div>
-);
 export const titleText = (color: string, size = 220): React.CSSProperties => ({
   fontFamily: FONT, fontWeight: 800, fontSize: size, letterSpacing: '-0.02em', lineHeight: 1.08, color, fontVariantNumeric: 'tabular-nums',
 });
 
 // The three waves of the design system (.dc-waves), drawn with its own wave path, rising from the bottom (M3).
 const wavePath = 'M0 12C40 0 80 0 120 12S200 24 240 12V24H0Z';
+export const WAVES = [
+  { h: 56, color: C.cloud200, period: 360, amp: 20, shift: 0 },
+  { h: 38, color: C.cloud300, period: 280, amp: 16, shift: 110 },
+  { h: 20, color: C.cloud400, period: 220, amp: 12, shift: 50 },
+];
+// One wave layer `height` px tall (its crest included), with the slow drift of .is-drifting.
+export const WaveLayer: React.FC<{ i: number; height: number; color?: string; scale?: number; y?: number }> = ({ i, height, color, scale = 7, y = 0 }) => {
+  const f = useCurrentFrame();
+  const l = WAVES[i];
+  const drift = ((f / FPS) * (l.period / (24 - i * 7))) % l.period;
+  const tile = encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'><path d='${wavePath}'/></svg>`);
+  const mask = `url("data:image/svg+xml,${tile}") ${(l.shift - drift) * scale}px 0 / ${l.period * scale}px ${l.amp * scale}px repeat-x, linear-gradient(#000 0 0) 0 ${(l.amp - 1) * scale}px / 100% 100% no-repeat`;
+  return <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, background: color ?? l.color, WebkitMask: mask, mask, transform: `translateY(${y}px)` }} />;
+};
 export const Waves: React.FC<{ starts: [number, number, number]; dur?: number; scale?: number }> = ({ starts, dur = 48, scale = 7 }) => {
   const f = useCurrentFrame();
-  const layers = [
-    { h: 56, color: C.cloud200, period: 360, amp: 20, shift: 0 },
-    { h: 38, color: C.cloud300, period: 280, amp: 16, shift: 110 },
-    { h: 20, color: C.cloud400, period: 220, amp: 12, shift: 50 },
-  ];
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 56 * scale }}>
-      {layers.map((l, i) => {
-        const p = ramp(f, starts[i], dur, EASE_SOFT);
-        const drift = ((f / FPS) * (l.period / (24 - i * 7))) % l.period; // the slow drift of .is-drifting
-        const tile = encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 24' preserveAspectRatio='none'><path d='${wavePath}'/></svg>`);
-        const mask = `url("data:image/svg+xml,${tile}") ${(l.shift - drift) * scale}px 0 / ${l.period * scale}px ${l.amp * scale}px repeat-x, linear-gradient(#000 0 0) 0 ${(l.amp - 1) * scale}px / 100% 100% no-repeat`;
-        return (
-          <div key={i} style={{
-            position: 'absolute', left: 0, right: 0, bottom: 0, height: l.h * scale, background: l.color,
-            WebkitMask: mask, mask, transform: `translateY(${(1 - p) * l.h * scale * 1.1}px)`,
-          }} />
-        );
-      })}
+      {WAVES.map((l, i) => <WaveLayer key={i} i={i} height={l.h * scale} scale={scale} y={(1 - ramp(f, starts[i], dur, EASE_SOFT)) * l.h * scale * 1.1} />)}
     </div>
   );
 };
@@ -147,21 +141,31 @@ export const deviceSize = (kind: Kind, clip: string, width: number) => {
   const bez = kind === 'phone' ? sw * 0.045 : kind === 'ipad' ? sw * 0.022 : sw * 0.012;
   return { sw, sh, bez, ow: sw + bez * 2, oh: sh + bez * 2 };
 };
-export const Device: React.FC<{ kind: Kind; segs: Seg[]; width: number; style?: React.CSSProperties }> = ({ kind, segs, width, style }) => {
-  const { sw, sh, bez, ow, oh } = deviceSize(kind, segs[0].clip, width);
+// A device frame around any screen content, the screen sw × sh.
+export const Shell: React.FC<{ kind: Kind; sw: number; sh: number; style?: React.CSSProperties; children: React.ReactNode }> = ({ kind, sw, sh, style, children }) => {
+  const bez = kind === 'phone' ? sw * 0.045 : kind === 'ipad' ? sw * 0.022 : sw * 0.012;
+  const ow = sw + bez * 2;
   const outer = kind === 'phone' ? sw * 0.16 : kind === 'ipad' ? sw * 0.04 : sw * 0.016;
   const inner = kind === 'phone' ? sw * 0.125 : kind === 'ipad' ? sw * 0.022 : sw * 0.006;
   return (
     <div style={{
-      position: 'absolute', width: ow, height: oh, borderRadius: outer, background: C.bezel, padding: bez, boxSizing: 'border-box',
+      position: 'absolute', width: ow, height: sh + bez * 2, borderRadius: outer, background: C.bezel, padding: bez, boxSizing: 'border-box',
       boxShadow: `0 ${ow * 0.02}px ${ow * 0.06}px rgba(19,40,92,0.22), 0 ${ow * 0.004}px ${ow * 0.01}px rgba(19,40,92,0.18), inset 0 0 0 ${Math.max(2, ow * 0.0012)}px rgba(255,255,255,0.12)`,
       ...style,
     }}>
-      <div style={{ position: 'relative', width: sw, height: sh, borderRadius: inner, overflow: 'hidden' }}>
-        <Screen segs={segs} w={sw} h={sh} />
-      </div>
+      <div style={{ position: 'relative', width: sw, height: sh, borderRadius: inner, overflow: 'hidden', background: C.surface }}>{children}</div>
     </div>
   );
+};
+export const Device: React.FC<{ kind: Kind; segs: Seg[]; width: number; style?: React.CSSProperties }> = ({ kind, segs, width, style }) => {
+  const { sw, sh } = deviceSize(kind, segs[0].clip, width);
+  return <Shell kind={kind} sw={sw} sh={sh} style={style}><Screen segs={segs} w={sw} h={sh} /></Shell>;
+};
+
+// A design-system icon (public/icons, Lucide) in any colour, through a mask.
+export const Icon: React.FC<{ name: string; size: number; color?: string; style?: React.CSSProperties }> = ({ name, size, color = C.brand, style }) => {
+  const url = `url(${staticFile(`icons/${name}.svg`)}) center / contain no-repeat`;
+  return <div style={{ width: size, height: size, background: color, WebkitMask: url, mask: url, flexShrink: 0, ...style }} />;
 };
 
 // A camera on a group: keyframes of a scale around a focus point (canvas px), eased with M4 over `dur` frames.

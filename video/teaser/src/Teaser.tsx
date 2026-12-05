@@ -1,12 +1,11 @@
-// The teaser of docs/video/TEASER-SCRIPT.md. Every screen in a device is a recording of the real Dolphin Cloud
-// (capture/scenes.mjs), played at 1x; timings come from the beat grid in time.ts.
+// The teaser of docs/video/TEASER-SCRIPT.md: original motion graphics (concepts.tsx) explain each idea, then the real
+// Dolphin Cloud screens (capture/scenes.mjs, played at 1x) show its highlight; timings come from the beat grid in time.ts.
 import React from 'react';
-import { AbsoluteFill, Audio, Img, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { bar, BEAT, CHORUS, FINAL_HIT, H, SILENCE, TOTAL, W } from './time';
-import {
-  C, Device, deviceSize, EASE_BELL, EASE_IN, EASE_SOFT, FONT, frameOf, Key, Logo, meta, onBeat, ramp, Reveal,
-  Seg, settle, Settle, TitleCard, titleText, useCamera, Waves,
-} from './ui';
+import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame } from 'remotion';
+import { bar, CHORUS, DEEP, END, FINAL_HIT, H, TOTAL, W } from './time';
+import { anchored, C, deviceSize, Device, EASE_SOFT, FONT, frameOf, Key, meta, onBeat, ramp, Screen, Seg, settle, Shell, titleText, useCamera } from './ui';
+import { Chars, Focus, Highlight, Leave, Rise, Roll, Underline } from './type';
+import { Bento, Brand, CLOSED, CounterCards, Credits, Finale, Gauge, Growth, Guard, Ledger, Roles, Suspense, Tide, Tools, Topology } from './concepts';
 
 const CX = W / 2, CY = H / 2;
 type Kind = 'ipad' | 'phone' | 'display';
@@ -43,211 +42,105 @@ const Span: React.FC<{ from: number; to: number; children: React.ReactNode }> = 
     <Sequence from={-Math.round(from)} layout="none">{children}</Sequence>
   </Sequence>
 );
-// A two-phrase title card for bar n: the first phrase on beat 1, the second on beat 3.
-const Title: React.FC<{ n: number; a: string; b: string }> = ({ n, a, b }) => (
-  <Span from={bar(n)} to={bar(n + 1)}><TitleCard a={a} b={b} at={bar(n)} second={bar(n, 3)} end={bar(n + 1)} /></Span>
+// A title card filling bar n: the first phrase on beat 1, the second on beat 3, each card with its own layout.
+const Card: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => (
+  <Span from={bar(n)} to={bar(n + 1)}><Leave end={bar(n + 1)}>{children}</Leave></Span>
 );
+const abs = (style: React.CSSProperties): React.CSSProperties => ({ position: 'absolute', ...style });
 
-// ── Chapter 1: prologue (bars 1–4) ─────────────────────────────────────────────────────────────
-const Prologue: React.FC = () => {
-  const f = useCurrentFrame();
-  const up = ramp(f, bar(3), 27); // the icon makes room for the title
-  const out = ramp(f, bar(5) - 14, 14, EASE_IN);
-  const sink = ramp(f, bar(5) - 20, 20, EASE_IN);
-  return (
-    <AbsoluteFill>
-      <AbsoluteFill style={{ transform: `translateY(${sink * 420}px)` }}><Waves starts={[0, 8, 16]} dur={48} /></AbsoluteFill>
-      <AbsoluteFill style={{ opacity: 1 - out, filter: `blur(${out * 12}px)` }}>
-        <div style={{ position: 'absolute', left: CX - 230, top: CY - 230 - up * 230 }}>
-          <Settle at={bar(2)}><Logo size={460} /></Settle>
-        </div>
-        <div style={{ position: 'absolute', left: 0, right: 0, top: CY + 120, display: 'flex', justifyContent: 'center', gap: 8 }}>
-          <Reveal at={bar(3)}><span style={titleText(C.ink, 200)}>你好，</span></Reveal>
-          <Reveal at={bar(3, 3)}><span style={titleText(C.brand, 200)}>海豚云。</span></Reveal>
-        </div>
-      </AbsoluteFill>
-    </AbsoluteFill>
-  );
-};
-
-// ── Chapter 2: the counter (bars 6–16, iPad) ───────────────────────────────────────────────────
-const IPAD = 2560;
-const DEPOSIT = onBeat('deposit', bar(6), bar(10));
-const WITHDRAW = onBeat('withdraw', bar(10), bar(13));
-const EXCHANGE = onBeat('exchange', bar(13), bar(17));
+// ── The real screens ────────────────────────────────────────────────────────────────────────────
+const IPAD = 2560, PHONE = 820;
+// Bars 12–14: deposit → the overdraft stop → a reversal, cut straight to each moment.
+const DEPOSIT = anchored('deposit', 'confirm', bar(12, 3), bar(12), bar(13, 3));
+const WITHDRAW = anchored('withdraw', 'over', bar(14), bar(13, 3), bar(14, 2));
+const EXCHANGE = anchored('exchange', 'confirm2', bar(14, 3), bar(14, 2), bar(15));
 const counterCam: Cam[] = [
-  { at: bar(6, 2), s: 1.14, nx: 0.42, ny: 0.66, dur: 40 }, // the notes
-  { at: bar(8), s: 1, nx: 0.5, ny: 0.5 }, // the confirmation sheet
-  { at: bar(8, 3), s: 1.14, nx: 0.82, ny: 0.5, dur: 40 }, // the receipt with the deposit
-  { at: bar(10), s: 1, nx: 0.5, ny: 0.5, dur: 30 },
-  { at: bar(10, 2), s: 1.14, nx: 0.4, ny: 0.5, dur: 40 }, // the amount and the notes to pay out
-  { at: bar(12, 3), s: 1, nx: 0.5, ny: 0.5, dur: 40 },
-  { at: bar(16), s: 1.16, nx: 0.84, ny: 0.2, dur: 40 }, // 已冲正 on the receipt
+  { at: bar(12) + 6, s: 1.1, nx: 0.5, ny: 0.45, dur: 40 }, // the confirmation sheet
+  { at: bar(13) - 4, s: 1.18, nx: 0.8, ny: 0.45, dur: 36 }, // the receipt with the deposit
+  { at: bar(13, 3), s: 1.2, nx: 0.42, ny: 0.48, dur: 1 }, // the amount over the balance
+  { at: bar(14, 2), s: 1.06, nx: 0.6, ny: 0.4, dur: 1 },
+  { at: bar(14, 3) + 6, s: 1.24, nx: 0.8, ny: 0.26, dur: 40 }, // 已冲正 on the receipt
 ];
+const HOME = anchored('home-phone', 'scroll', bar(17) + 18, bar(16), bar(18));
+const BOOK = anchored('book', 'open', bar(18, 2), bar(18), bar(21));
+const STAMP = BOOK.from + (2.63 - BOOK.t0) * 60; // the seal lands on the page
+const BOARD = onBeat('board', bar(23), bar(25));
+const GET = anchored('transfer-get', 'typed', bar(23, 3), bar(23), bar(25));
+const INTEREST = anchored('interest', 'scroll', bar(28, 2), bar(28), bar(30));
+const TERM = anchored('term', 'w48', bar(28, 3), bar(28), bar(30));
+const LOAN = anchored('loan', 'submit', bar(33, 2), bar(33), bar(35));
+const DASH = onBeat('dashboard', bar(38), bar(38, 3), -40);
+const ALERTS = anchored('alerts', 'seen', bar(39), bar(38, 3), bar(40));
 
-// ── Chapter 3: account, passbook, public tools (bars 18–32) ────────────────────────────────────
-const PHONE = 820;
-const ThreeDevices: React.FC = () => {
+// Bars 16–17: the same balance on a computer, a tablet and a phone; then the phone comes forward with its real screen.
+const Balance: React.FC<{ sw: number; sh: number; at: number }> = ({ sw, sh, at }) => (
+  <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: sw * 0.02 }}>
+    <span style={{ fontFamily: FONT, fontWeight: 700, fontSize: Math.min(sw, sh) * 0.07, color: C.inkSoft, letterSpacing: '0.02em' }}>账户余额</span>
+    <span style={titleText(C.ink, Math.min(sw * 0.16, sh * 0.22))}>
+      <Roll from={0} to={1280} at={at} dur={54} /><span style={{ fontSize: '0.38em', marginLeft: '0.2em', color: C.inkSoft }}>HTB</span>
+    </span>
+  </div>
+);
+const Everywhere: React.FC = () => {
   const f = useCurrentFrame();
-  const push = ramp(f, bar(20), 40, EASE_SOFT);
-  const back = { opacity: 1 - push * 0.65, filter: `blur(${push * 14}px)`, transform: `scale(${1 - push * 0.06})`, transformOrigin: '50% 50%' };
-  const lerp = (x: number, y: number) => x + (y - x) * push;
+  const push = ramp(f, bar(17), 36, EASE_SOFT);
+  const real = ramp(f, bar(17) + 16, 14, EASE_SOFT);
+  const back = { opacity: 1 - push * 0.7, filter: `blur(${push * 14}px)`, transform: `scale(${1 - push * 0.05})`, transformOrigin: '50% 50%' };
+  const grow = (i: number) => 0.96 + 0.04 * settle(f, bar(16) + i * 6);
+  const enter = (i: number) => ({ opacity: settle(f, bar(16) + i * 6), transform: `scale(${grow(i)})` });
+  const pw = PHONE, ph = (PHONE * 844) / 390, pbez = pw * 0.045;
+  const k = 0.5 + 0.5 * push, px = 3240 + (CX - 3240) * push, py = 1270 + (CY - 1270) * push;
   return (
     <AbsoluteFill>
       <AbsoluteFill style={back}>
-        <Stage kind="display" width={1900} x={1760} y={880} enter={bar(18)} segs={[onBeat('home-desktop', bar(18), bar(22))]} />
-      </AbsoluteFill>
-      <AbsoluteFill style={back}>
-        <Stage kind="ipad" width={1240} x={2860} y={1340} enter={bar(18) + 6} segs={[onBeat('home-ipad', bar(18), bar(22))]} />
-      </AbsoluteFill>
-      <AbsoluteFill style={{ transformOrigin: '0 0', transform: `translate(${lerp(980, CX)}px, ${lerp(1260, CY)}px) scale(${lerp(0.66, 1)}) translate(${-CX}px, ${-CY}px)` }}>
-        <Stage kind="phone" width={PHONE} enter={bar(18) + 12} segs={[onBeat('home-phone', bar(18), bar(22))]} />
-      </AbsoluteFill>
-    </AbsoluteFill>
-  );
-};
-const BOOK = onBeat('book', bar(22), bar(26));
-const SEND = onBeat('transfer-send', bar(30), bar(31, 3));
-const GET = onBeat('transfer-get', bar(31, 3), bar(33));
-
-// ── Chapter 4: growth, credit, the bank's guard (bars 34–50) ───────────────────────────────────
-const TERM = onBeat('term', bar(36), bar(38));
-const LOAN = onBeat('loan', bar(41), bar(43));
-const ALERTS = onBeat('alerts', bar(46), bar(48));
-const CREDIT = onBeat('credit', bar(39), bar(41));
-
-const tiles = [
-  ['st-ranking', '学段匿名排名'], ['st-settle', '当班面额轧账'], ['st-switch', '多角同机切换'],
-  ['st-import', '批量导入开户'], ['st-audit', '操作审计日志'], ['st-terms', '学期完整结转'],
-] as const;
-const Bento: React.FC = () => {
-  const f = useCurrentFrame();
-  const tw = 1060, th = 700, gap = 64, labelH = 120;
-  const gw = tw * 3 + gap * 2, gh = (th + labelH) * 2 + gap;
-  const ox = CX - gw / 2, oy = CY - gh / 2 + 20;
-  const pull = ramp(f, bar(48), 2 * BEAT, EASE_SOFT);
-  const s = 2.3 + (1 - 2.3) * pull;
-  const fx = ox + tw / 2, fy = oy + th / 2; // the first tile
-  const px = fx + (CX - fx) * pull, py = fy + (CY - fy) * pull;
-  const lit = [bar(48), bar(48, 3), bar(49), bar(49, 3), bar(50), bar(50, 3)];
-  const out = ramp(f, SILENCE - 3, 3, EASE_IN);
-  return (
-    <AbsoluteFill style={{ transformOrigin: '0 0', transform: `translate(${CX - px * s}px, ${CY - py * s}px) scale(${s})`, opacity: 1 - out }}>
-      {tiles.map(([clip, label], i) => {
-        const x = ox + (i % 3) * (tw + gap), y = oy + Math.floor(i / 3) * (th + labelH + gap);
-        const on = ramp(f, lit[i], 27);
-        return (
-          <div key={clip} style={{ position: 'absolute', left: x, top: y, width: tw }}>
-            <div style={{
-              width: tw, height: th, borderRadius: 40, overflow: 'hidden', background: C.raised, opacity: 0.35 + 0.65 * on,
-              boxShadow: `0 24px 80px rgba(19,40,92,${0.06 + 0.12 * on})`, border: `3px solid ${on > 0.5 ? C.cloud200 : C.cloud100}`,
-            }}>
-              <Img src={staticFile(`clips/${clip}.png`)} style={{ width: (tw / 1190) * 1440, height: (tw / 1190) * 900, marginLeft: -(tw / 1190) * 250, display: 'block' }} />
-            </div>
-            <Reveal at={lit[i]} dy={24}><div style={{ ...titleText(C.ink, 64), fontWeight: 700, textAlign: 'center', marginTop: 32 }}>{label}</div></Reveal>
-          </div>
-        );
-      })}
-    </AbsoluteFill>
-  );
-};
-
-// ── Chapter 5: the suspense card (bars 51–54, no music) ────────────────────────────────────────
-const CLOSED = bar(52) + 96;
-const Suspense: React.FC = () => {
-  const f = useCurrentFrame();
-  const draw = ramp(f, bar(52), 96, EASE_BELL);
-  const gone = ramp(f, bar(53) - 18, 18, EASE_IN);
-  const w = 900, h = 1180, r = 96, len = 2 * (w + h - 4 * r) + 2 * Math.PI * r;
-  const q = settle(f, CLOSED);
-  const textOut = ramp(f, CHORUS - 24, 24, EASE_IN);
-  return (
-    <AbsoluteFill style={{ background: '#000' }}>
-      <AbsoluteFill style={{ opacity: 1 - gone, filter: `blur(${gone * 16}px)` }}>
-        <svg width={W} height={H} style={{ position: 'absolute' }}>
-          <defs><filter id="glow"><feGaussianBlur stdDeviation="14" /></filter></defs>
-          {[{ filter: 'url(#glow)', o: 0.9 }, { filter: undefined, o: 1 }].map((s, i) => (
-            <rect key={i} x={CX - w / 2} y={CY - h / 2} width={w} height={h} rx={r} fill="none" stroke={C.brand} strokeWidth={10}
-              strokeDasharray={len} strokeDashoffset={len * (1 - draw)} filter={s.filter} opacity={s.o * (draw > 0 ? 1 : 0)} />
-          ))}
-        </svg>
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ ...titleText('#fff', 520), fontWeight: 700, opacity: q, transform: `scale(${0.96 + 0.04 * q})` }}>?</div>
+        <div style={{ position: 'absolute', left: 1230 - 830, top: 980 - 520, ...enter(0) }}>
+          <Shell kind="display" sw={1640} sh={1025}><Balance sw={1640} sh={1025} at={bar(16) + 10} /></Shell>
+        </div>
+        <div style={{ position: 'absolute', left: 2560 - 520, top: 1240 - 360, ...enter(1) }}>
+          <Shell kind="ipad" sw={1000} sh={695}><Balance sw={1000} sh={695} at={bar(16) + 14} /></Shell>
         </div>
       </AbsoluteFill>
-      <AbsoluteFill style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 24, opacity: 1 - textOut, filter: `blur(${textOut * 12}px)` }}>
-        <Reveal at={bar(53)}><div style={titleText('#fff')}>还有一个功能，</div></Reveal>
-        <Reveal at={bar(53, 3)}><div style={titleText('#5b8cff')}>即将揭晓。</div></Reveal>
+      <div style={{ position: 'absolute', left: px - pw / 2 - pbez, top: py - ph / 2 - pbez, width: pw + 2 * pbez, height: ph + 2 * pbez, opacity: settle(f, bar(16) + 12), transform: `scale(${k * grow(2)})`, transformOrigin: '50% 50%' }}>
+        <Shell kind="phone" sw={pw} sh={ph}>
+          <div style={{ position: 'absolute', inset: 0, opacity: 1 - real }}><Balance sw={pw} sh={ph} at={bar(16) + 18} /></div>
+          <div style={{ position: 'absolute', inset: 0, opacity: real }}><Screen segs={[HOME]} w={pw} h={ph} /></div>
+        </Shell>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// Bars 23–24: the rate board (its 理财 panel blurred) and the pickup code, staggered side by side.
+const Public: React.FC = () => {
+  const f = useCurrentFrame();
+  const dim = ramp(f, bar(24), 36, EASE_SOFT);
+  return (
+    <AbsoluteFill>
+      <AbsoluteFill style={{ opacity: 1 - 0.5 * dim, filter: `blur(${dim * 10}px)` }}>
+        <Stage kind="display" width={2060} x={1240} y={900} enter={bar(23)} segs={[BOARD]} />
       </AbsoluteFill>
-    </AbsoluteFill>
-  );
-};
-
-// ── Chapter 6: the date (bars 55–58) and the credits (bar 59 to the end) ───────────────────────
-const END = bar(59);
-const Finale: React.FC = () => {
-  const f = useCurrentFrame();
-  const lift = ramp(f, bar(57), 36, EASE_SOFT);
-  const out = ramp(f, END - 16, 16, EASE_IN);
-  const y0 = CY - 360 - lift * 300;
-  return (
-    <AbsoluteFill style={{ opacity: 1 - out, filter: `blur(${out * 14}px)` }}>
-      <Waves starts={[bar(55), bar(55, 2), bar(55, 3)]} dur={40} scale={8} />
-      <div style={{ position: 'absolute', left: CX - 200, top: y0 - 200 }}><Settle at={bar(55, 4)}><Logo size={400} /></Settle></div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: y0 + 260, display: 'flex', justifyContent: 'center' }}>
-        <Reveal at={bar(56)}><span style={titleText(C.ink, 150)}>你好，<span style={{ color: C.brand }}>海豚云。</span></span></Reveal>
-      </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: y0 + 500, display: 'flex', justifyContent: 'center' }}>
-        <Settle at={bar(57)}><span style={titleText(C.brand, 300)}>12月21日</span></Settle>
-      </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: y0 + 880, display: 'flex', justifyContent: 'center' }}>
-        <Reveal at={bar(58)}><span style={{ ...titleText(C.ink, 96), fontWeight: 700 }}>冬季发布会 · 正式上线</span></Reveal>
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-// A logo cut from its transparent canvas (public/brand, 2000×1414) to the box [x0, x1] × [y0, y1], shown `width` wide.
-const BrandLogo: React.FC<{ src: string; box: [number, number, number, number]; width: number }> = ({ src, box: [x0, x1, y0, y1], width }) => {
-  const k = width / (x1 - x0);
-  return (
-    <div style={{ width, height: (y1 - y0) * k, overflow: 'hidden' }}>
-      <Img src={staticFile(src)} style={{ width: 2000 * k, height: 1414 * k, marginLeft: -x0 * k, marginTop: -y0 * k, display: 'block' }} />
-    </div>
-  );
-};
-const PAPER = '#f5f2eb';
-const Credits: React.FC = () => {
-  const f = useCurrentFrame();
-  const bg = ramp(f, END - 8, 24, EASE_SOFT);
-  return (
-    <AbsoluteFill style={{ background: `rgba(245,242,235,${bg})` }}>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: CY - 260, height: 520, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 150 }}>
-        <Settle at={END}><BrandLogo src="brand/mingde.webp" box={[35, 1975, 250, 720]} width={1120} /></Settle>
-        <Reveal at={END + 8} dy={24}><div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 96, lineHeight: 1, color: '#b8875a', marginTop: -12 }}>×</div></Reveal>
-        <Settle at={END + 14}><BrandLogo src="brand/dolphin-bank.webp" box={[196, 1803, 299, 1114]} width={970} /></Settle>
-      </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 1912, display: 'flex', justifyContent: 'center' }}>
-        <Reveal at={bar(59, 3)} dy={24}>
-          <span style={{ fontFamily: FONT, fontWeight: 600, fontSize: 52, letterSpacing: '0.24em', color: '#76777c' }}>
-            视频制作<span style={{ display: 'inline-block', width: '1.6em' }} />黄灏宇
-          </span>
-        </Reveal>
-      </div>
+      <Stage kind="display" width={1600} x={2700} y={1340} enter={bar(23) + 8} segs={[GET]}
+        cam={[{ at: bar(24), s: 1.2, ...tapAt('transfer-get', 'box'), dur: 40 }]} />
     </AbsoluteFill>
   );
 };
 
 // The few sounds, each on the frame its cause appears (TEASER-SCRIPT.md §二.2).
 const sounds: [string, number, number?][] = [
-  ['air', 0], ['bell', bar(2), 0.3], ['subdrop', bar(4, 4)],
-  ['tap', frameOf(DEPOSIT, 'confirm')], ['chime', frameOf(DEPOSIT, 'done') + 4],
-  ['woodblock', frameOf(WITHDRAW, 'over')],
-  ['tap', frameOf(EXCHANGE, 'confirm')], ['chime', frameOf(EXCHANGE, 'done') + 4], ['tap', frameOf(EXCHANGE, 'confirm2')],
-  ['air', bar(18), 0.8], ['paper', frameOf(BOOK, 'opened') - 6],
-  ['tap', frameOf(SEND, 'upload')], ['tap', frameOf(GET, 'take')],
-  ['tap', frameOf(TERM, 'w48')], ['tap', frameOf(LOAN, 'confirm')], ['tap', frameOf(ALERTS, 'seen')],
-  ['air', bar(48), 0.8], ['bell', CLOSED, 0.35], ['air', CHORUS], ['bell', FINAL_HIT, 1],
+  ['air', 0, 0.8], ['bell', bar(1, 3), 0.3], ['air', bar(3, 3), 0.6], ['tap', bar(4)],
+  ['tap', bar(5) + 24, 0.7], ['tap', bar(5, 3) + 24, 0.7], ['tap', bar(6) + 24, 0.7], ['subdrop', bar(8, 4)],
+  ['tap', bar(10)], ['tap', bar(10, 3)], ['tap', bar(11)], ['tap', bar(11, 3)],
+  ['tap', frameOf(DEPOSIT, 'confirm')], ['chime', frameOf(DEPOSIT, 'done') + 4], ['woodblock', frameOf(WITHDRAW, 'over')],
+  ['tap', frameOf(EXCHANGE, 'confirm2')],
+  ['air', bar(16), 0.8], ['paper', frameOf(BOOK, 'opened') - 6], ['tap', STAMP, 0.8],
+  ['tap', frameOf(GET, 'take')],
+  ...[0, 1, 2, 3, 4].map((i): [string, number, number] => ['tap', bar(27) + i * 14.4, 0.45]),
+  ['tap', frameOf(TERM, 'w48')],
+  ['air', bar(31), 0.7], ['chime', bar(32), 0.7],
+  ['tap', frameOf(LOAN, 'submit')],
+  ['tap', bar(36)], ['tap', bar(36, 3)], ['tap', bar(37)],
+  ['tap', frameOf(ALERTS, 'seen')],
+  ['air', bar(40), 0.8], ['bell', CLOSED, 0.35], ['air', bar(45, 4)], ['bell', FINAL_HIT, 1],
 ];
 const Sounds: React.FC = () => (
   <>{sounds.map(([name, at, volume], i) => (
@@ -259,52 +152,99 @@ export const Teaser: React.FC = () => (
   <AbsoluteFill style={{ background: C.surface, fontFamily: FONT }}>
     <Audio src={staticFile('audio/mix.wav')} />
     <Sounds />
-    <Span from={0} to={bar(5)}><Prologue /></Span>
 
-    <Title n={5} a="柜台办理，" b="快得漂亮。" />
-    <Span from={bar(6)} to={bar(17)}><Stage kind="ipad" width={IPAD} enter={bar(6)} segs={[DEPOSIT, WITHDRAW, EXCHANGE]} cam={counterCam} /></Span>
+    {/* Chapter 1: what Dolphin Cloud is (bars 1–8) */}
+    <Span from={0} to={bar(3)}><Brand /></Span>
+    <Span from={bar(3)} to={bar(5)}><Ledger /></Span>
+    <Span from={bar(5)} to={bar(7)}><Topology /></Span>
+    <Span from={bar(7)} to={bar(9)}><Roles /></Span>
 
-    <Title n={17} a="你的账户，" b="随时在线。" />
-    <Span from={bar(18)} to={bar(22)}><ThreeDevices /></Span>
-    <Span from={bar(22)} to={bar(26)}>
-      <Stage kind="ipad" width={IPAD} enter={bar(22)} segs={[BOOK]} cam={[{ at: bar(25), s: 1.22, nx: 0.36, ny: 0.4, dur: 40 }]} />
+    {/* Chapter 2: the counter and the student's account (bars 9–24) */}
+    <Card n={9}>
+      <div style={abs({ left: 420, top: CY - 360 })}>
+        <div><Chars text="柜台办理，" at={bar(9)} size={280} /></div>
+        <div style={{ display: 'inline-block', marginTop: 16 }}>
+          <Chars text="快得漂亮。" at={bar(9, 3)} size={280} color={C.brand} />
+          <Underline at={bar(9, 3) + 14} thick={24} style={{ marginTop: 14, width: '90%' }} />
+        </div>
+      </div>
+    </Card>
+    <Span from={bar(10)} to={bar(12)}><CounterCards /></Span>
+    <Span from={bar(12)} to={bar(15)}><Stage kind="ipad" width={IPAD} enter={bar(12)} segs={[DEPOSIT, WITHDRAW, EXCHANGE]} cam={counterCam} /></Span>
+
+    <Card n={15}>
+      <div style={abs({ left: 0, right: 0, top: CY - 170, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 30 })}>
+        <Chars text="你的账户，" at={bar(15)} size={230} />
+        <Highlight text="随时在线。" at={bar(15, 3)} size={230} />
+      </div>
+    </Card>
+    <Span from={bar(16)} to={bar(18)}><Everywhere /></Span>
+    <Span from={bar(18)} to={bar(21)}>
+      <Stage kind="ipad" width={IPAD} enter={bar(18)} segs={[BOOK]}
+        cam={[{ at: STAMP - 30, s: 1.28, nx: 0.27, ny: 0.55, dur: 36 }, { at: bar(19, 3), s: 1.24, nx: 0.72, ny: 0.62, dur: 44 }]} />
     </Span>
 
-    <Title n={26} a="不用登录，" b="抬手即用。" />
-    <Span from={bar(27)} to={bar(30)}>
-      <Stage kind="display" width={3000} enter={bar(27)} segs={[onBeat('board', bar(27), bar(30))]}
-        cam={[{ at: bar(28), s: 1.32, nx: 0.17, ny: 0.56, dur: 40 }, { at: bar(29), s: 1.32, nx: 0.45, ny: 0.56, dur: 40 }]} />
-    </Span>
-    <Span from={bar(30)} to={bar(31, 3)}>
-      <Stage kind="display" width={2800} enter={bar(30)} segs={[SEND]} cam={[{ at: bar(30, 4), s: 1.3, nx: 0.35, ny: 0.42, dur: 40 }]} />
-    </Span>
-    <Span from={bar(31, 3)} to={bar(33)}>
-      <Stage kind="display" width={2800} segs={[GET]} cam={[{ at: bar(31, 3) - 1, s: 1.3, nx: 0.33, ny: 0.4, dur: 1 }]} />
+    <Card n={21}>
+      <div style={abs({ right: 420, top: CY - 360, textAlign: 'right' })}>
+        <div><Chars text="不用登录，" at={bar(21)} size={170} color={C.inkSoft} step={2} /></div>
+        <div style={{ marginTop: 10 }}><Rise text="抬手即用。" at={bar(21, 3)} size={330} step={4} /></div>
+      </div>
+    </Card>
+    <Span from={bar(22)} to={bar(23)}><Tools /></Span>
+    <Span from={bar(23)} to={bar(25)}><Public /></Span>
+
+    {/* Chapter 3: savings that grow, credit, the bank's guard (bars 25–42) */}
+    <Card n={25}>
+      <div style={abs({ left: 420, top: CY - 420 })}>
+        <div><Chars text="存进来的钱，" at={bar(25)} size={220} /></div>
+        <div style={{ marginTop: 6 }}><Rise text="会自己生长。" at={bar(25, 3)} size={260} step={2} dur={30} stairs={28} /></div>
+      </div>
+    </Card>
+    <Span from={bar(26)} to={bar(28)}><Growth /></Span>
+    <Span from={bar(28)} to={bar(30)}>
+      <Stage kind="phone" width={640} x={780} enter={bar(28)} segs={[INTEREST]} />
+      <Stage kind="ipad" width={2000} x={2340} enter={bar(28) + 8} segs={[TERM]} cam={[{ at: bar(29), s: 1.2, nx: 0.36, ny: 0.62, dur: 40 }]} />
     </Span>
 
-    <Title n={33} a="存进来的钱，" b="会自己生长。" />
-    <Span from={bar(34)} to={bar(36)}><Stage kind="phone" width={PHONE} enter={bar(34)} segs={[onBeat('interest', bar(34), bar(36))]} /></Span>
-    <Span from={bar(36)} to={bar(38)}>
-      <Stage kind="ipad" width={IPAD} enter={bar(36)} segs={[TERM]} cam={[{ at: bar(36), s: 1.2, ...tapAt('term', 'w12'), dur: 40 }]} />
+    <Card n={30}>
+      <DividerCard />
+    </Card>
+    <Span from={bar(31)} to={bar(33)}><Gauge /></Span>
+    <Span from={bar(33)} to={bar(35)}>
+      <Stage kind="ipad" width={IPAD} enter={bar(33)} segs={[LOAN]} cam={[{ at: bar(34), s: 1.18, nx: 0.45, ny: 0.74, dur: 40 }]} />
     </Span>
 
-    <Title n={38} a="守信有分，" b="借钱有数。" />
-    <Span from={bar(39)} to={bar(41)}>
-      <Stage kind="phone" width={PHONE} enter={bar(39)} segs={[CREDIT]} cam={[{ at: bar(39, 3), s: 1.15, nx: 0.5, ny: 0.3, dur: 40 }]} />
+    <Card n={35}>
+      <div style={abs({ left: 0, right: 0, top: CY - 290, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 40 })}>
+        <Chars text="看得见的秩序，" at={bar(35)} size={220} step={2} />
+        <Focus text="看不见的守护。" at={bar(35, 3)} size={220} />
+      </div>
+    </Card>
+    <Span from={bar(36)} to={bar(38)}><Guard /></Span>
+    <Span from={bar(38)} to={bar(40)}>
+      <Stage kind="display" width={2800} enter={bar(38)} segs={[DASH, ALERTS]}
+        cam={[{ at: bar(38) + 4, s: 1.24, nx: 0.52, ny: 0.3, dur: 36 }, { at: bar(38, 3), s: 1, nx: 0.5, ny: 0.5, dur: 1 },
+          { at: bar(38, 3) + 4, s: 1.16, ...tapAt('alerts', 'seen'), dur: 36 }]} />
     </Span>
-    <Span from={bar(41)} to={bar(43)}><Stage kind="ipad" width={IPAD} enter={bar(41)} segs={[LOAN]} /></Span>
+    <Span from={bar(40)} to={DEEP}><Bento /></Span>
 
-    <Title n={43} a="看得见的秩序，" b="看不见的守护。" />
-    <Span from={bar(44)} to={bar(46)}>
-      <Stage kind="display" width={2800} enter={bar(44)} segs={[onBeat('dashboard', bar(44), bar(46), -40)]}
-        cam={[{ at: bar(44, 3), s: 1.3, nx: 0.52, ny: 0.26, dur: 40 }]} />
-    </Span>
-    <Span from={bar(46)} to={bar(48)}><Stage kind="display" width={2800} enter={bar(46)} segs={[ALERTS]} /></Span>
-    <Span from={bar(48)} to={SILENCE}><Bento /></Span>
-
-    <Span from={SILENCE} to={CHORUS}><Suspense /></Span>
-    <Span from={CHORUS} to={TOTAL}><Finale /></Span>
+    {/* Chapter 4: the ninth card (bars 43–45); chapter 5: the date and the credits (bar 46 to the end) */}
+    <Span from={DEEP} to={CHORUS}><Suspense /></Span>
+    <Span from={bar(45, 4)} to={TOTAL}><Tide /></Span>
+    <Span from={CHORUS} to={END}><Finale /></Span>
     <Span from={END - 8} to={TOTAL}><Credits /></Span>
   </AbsoluteFill>
 );
 
+// Bar 30: a rule grows down the middle; 守信有分， on its left, 借钱有数。 on its right.
+function DividerCard() {
+  const f = useCurrentFrame();
+  const g = ramp(f, bar(30), 36, EASE_SOFT);
+  return (
+    <>
+      <div style={abs({ left: CX - 7, top: CY - 230, width: 14, height: 460, borderRadius: 7, background: C.cloud300, transformOrigin: '50% 0', transform: `scaleY(${g})` })} />
+      <div style={abs({ right: CX + 90, top: CY - 150 })}><Chars text="守信有分，" at={bar(30)} size={250} /></div>
+      <div style={abs({ left: CX + 90, top: CY - 150 })}><Chars text="借钱有数。" at={bar(30, 3)} size={250} color={C.brand} /></div>
+    </>
+  );
+}
