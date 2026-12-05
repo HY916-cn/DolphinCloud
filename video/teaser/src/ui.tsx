@@ -77,26 +77,23 @@ export const Logo: React.FC<{ size: number }> = ({ size }) => (
 );
 
 type Mark = { label: string; t: number; x?: number; y?: number; tap?: boolean };
-// `blank`: spans where a page was still loading (capture/blanks.py); the teaser plays the clip without them.
+// `blank`: spans where a page was still loading (capture/blanks.py); the teaser holds the frame before each.
 export type ClipMeta = { name: string; width: number; height: number; duration: number; marks: Mark[]; blank?: [number, number][] };
 const metas: Record<string, ClipMeta> = {};
 export const meta = (name: string): ClipMeta => (metas[name] ??= require(`../public/clips/${name}.json`));
 
-// Clip time without the blank spans ("played" time) and back.
-const played = (m: ClipMeta, t: number) =>
-  t - (m.blank ?? []).reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0);
-const real = (m: ClipMeta, p: number) => {
-  let t = p;
-  for (const [a, b] of m.blank ?? []) if (t >= a) t += b - a;
+// While a page is still loading (a blank span), the screen keeps the last frame before it, as a slow page would.
+const shown = (m: ClipMeta, t: number) => {
+  for (const [a, b] of m.blank ?? []) if (t >= a && t < b) return Math.max(0, a - 1 / FPS);
   return t;
 };
 export const markT = (name: string, label: string, nth = 0) => {
   const m = meta(name).marks.filter((x) => x.label === label)[nth];
   if (!m) throw new Error(`${name}: no mark ${label}`);
-  return played(meta(name), m.t);
+  return m.t;
 };
 
-// One cut of a recorded clip: from composition frame `from` to `to`, the clip's played time `t0` at `from`, at `rate`.
+// One cut of a recorded clip: from composition frame `from` to `to`, the clip's time `t0` at `from`, at `rate`.
 export type Seg = { clip: string; from: number; to: number; t0: number; rate?: number };
 // Anchor a segment so the clip's mark lands on frame `at`.
 export const anchored = (clip: string, label: string, at: number, from: number, to: number, rate = 1, nth = 0): Seg =>
@@ -113,10 +110,10 @@ export const Screen: React.FC<{ segs: Seg[]; w: number; h: number }> = ({ segs, 
   const seg = segs.find((s) => f >= s.from && f < s.to) ?? (f < segs[0].from ? segs[0] : segs[segs.length - 1]);
   const m = meta(seg.clip);
   const rate = seg.rate ?? 1;
-  const t = Math.min(Math.max(real(m, seg.t0 + ((Math.min(f, seg.to - 1) - seg.from) / FPS) * rate), 0), m.duration - 1 / FPS);
+  const t = Math.min(Math.max(seg.t0 + ((Math.min(f, seg.to - 1) - seg.from) / FPS) * rate, 0), m.duration - 1 / FPS);
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: C.surface }}>
-      <Freeze frame={Math.round(t * FPS)}><OffthreadVideo src={staticFile(`clips/${seg.clip}.mp4`)} muted style={{ width: w, height: h }} /></Freeze>
+      <Freeze frame={Math.round(shown(m, t) * FPS)}><OffthreadVideo src={staticFile(`clips/${seg.clip}.mp4`)} muted style={{ width: w, height: h }} /></Freeze>
       {m.marks.filter((x) => x.tap && t >= x.t && t < x.t + 0.5 * rate).map((x, i) => {
         const age = (t - x.t) / rate; // seconds of screen time since the press
         const p = interpolate(age, [0, 0.45], [0, 1], { ...clamp, easing: EASE_OUT });

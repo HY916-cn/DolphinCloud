@@ -1,11 +1,11 @@
-# Builds public/audio/mix.wav (99.00 s) from 《Every Color》 (measured 125.1 BPM, first downbeat 2.072 s), eased to
+# Builds public/audio/mix.wav (110.52 s) from 《Every Color》 (measured 125.1 BPM, first downbeat 2.072 s), eased to
 # exactly 125 BPM so every bar of the film is 1.92 s:
-# - film bars 1–42 (0:00.00–1:20.64) are the song's bars 9–50, so film bar 9 (0:15.36) lands on the chorus drop. The
+# - film bars 1–48 (0:00.00–1:32.16) are the song's bars 9–56, so film bar 9 (0:15.36) lands on the chorus drop. The
 #   music swells in over the first bar while a low-pass opens over the first two, instead of starting at full level.
-# - bar 42 (1:18.72–1:20.64) sweeps a low-pass from 18 kHz to 350 Hz into a long reverb; that wash holds the three
-#   suspense bars (43–45) at about −26 dBFS, and a reversed swell of the chorus rises into bar 46.
-# - from bar 46 (1:26.40) the song's last chorus, its bar 115 (220.777 s), to its final chord (about 1:36.14) and the
-#   end of the recording, with a reverb tail that dies away by 1:39.00.
+# - bar 48 (1:30.24–1:32.16) sweeps a low-pass from 18 kHz to 350 Hz into a long reverb; that wash holds the three
+#   suspense bars (49–51) at about −26 dBFS, and a reversed swell of the chorus rises into bar 52.
+# - from bar 52 (1:37.92) the song's last chorus, its bar 115 (220.777 s), to its final chord (about 1:47.67) and the
+#   end of the recording, with a reverb tail that dies away by 1:50.52.
 # Usage: python3 capture/music.py "<…/Every Color.m4a>"   (needs numpy)
 import subprocess, sys, wave
 import numpy as np
@@ -15,7 +15,8 @@ OUT = __file__.rsplit('/', 2)[0] + '/public/audio/mix.wav'
 BAR = 4 * 60 / 125.1          # one bar of the song
 FBAR = 1.92                   # one bar of the film
 TEMPO = 125 / 125.1
-TOTAL = 99.0
+DRY = 48                      # film bars 1–48 are the song's bars 9–56
+TOTAL = (DRY + 3) * FBAR + 12.6
 rng = np.random.default_rng(3)
 
 def decode(start, dur):
@@ -67,12 +68,12 @@ S = lambda s: int(round(s * SR))
 out = np.zeros((S(TOTAL), 2))
 
 # ── Bars 1–42: the song's bars 9–50 ─────────────────────────────────────────────────────────────
-a = decode(2.072 + 8 * BAR, 42 * BAR + 0.5)[:S(42 * FBAR)]
+a = decode(2.072 + 8 * BAR, DRY * BAR + 0.5)[:S(DRY * FBAR)]
 # The opening: the level rises over the first bar and a low-pass opens from 600 Hz over the first two.
 n = S(FBAR); a[:n] *= (smooth(np.linspace(0, 1, n)) ** 1.6)[:, None]
 n = S(2 * FBAR); a[:n] = lowpass(a[:n], sweep(n, 600, 18000, bell))
 # Bar 42: the low-pass sweeps down to 350 Hz and the level eases off a little.
-s42 = S(41 * FBAR); n = len(a) - s42
+s42 = S((DRY - 1) * FBAR); n = len(a) - s42
 a[s42:] = lowpass(a[s42:], sweep(n, 18000, 350, bell)) * (1 - 0.3 * bell(np.linspace(0, 1, n)))[:, None]
 k = S(0.12); a[-k:] *= np.linspace(1, 0, k)[:, None] ** 2
 out[:len(a)] += a
@@ -83,8 +84,8 @@ send = a[s42 - S(FBAR):] * np.linspace(0, 1, len(a) - s42 + S(FBAR))[:, None] **
 send = lowpass(send, np.full(len(send), 2200.0))
 wash = conv(send, hall(10, 24, dark=12))
 w0 = s42 - S(FBAR)
-wash = wash[:S(46 * FBAR) + S(1.2) - w0]
-bed_from, bed_to = S(42 * FBAR) - w0, S(45 * FBAR + 3 * FBAR / 4) - w0
+wash = wash[:S((DRY + 3) * FBAR) + S(1.2) - w0]
+bed_from, bed_to = S(DRY * FBAR) - w0, S((DRY + 3) * FBAR - FBAR / 4) - w0
 # Held level: the wash's slow decay is evened out from the start of bar 43 with a smooth gain, then set to −26 dBFS.
 lvl = np.sqrt(np.convolve((wash ** 2).mean(1), np.ones(S(0.5)) / S(0.5), 'same')) + 1e-9
 gain = np.ones(len(wash)); ref = lvl[bed_from]
@@ -93,8 +94,8 @@ wash *= gain[:, None]
 wash *= 10 ** ((-26 - rms_db(wash[bed_from:bed_to])) / 20)
 # Into the wash from the sweep, held, then gone under the chorus.
 env = np.ones(len(wash))
-i0 = S(41 * FBAR) - w0; env[:i0] = 0; env[i0:bed_from] = bell(np.linspace(0, 1, bed_from - i0))
-o0 = S(46 * FBAR) - w0; o1 = len(wash); env[o0:o1] = 1 - bell(np.linspace(0, 1, o1 - o0))
+i0 = S((DRY - 1) * FBAR) - w0; env[:i0] = 0; env[i0:bed_from] = bell(np.linspace(0, 1, bed_from - i0))
+o0 = S((DRY + 3) * FBAR) - w0; o1 = len(wash); env[o0:o1] = 1 - bell(np.linspace(0, 1, o1 - o0))
 out[w0:w0 + len(wash)] += wash * env[:, None]
 
 # ── Bar 45, beat 4: a reversed swell of the chorus's first hit rises into bar 46 ───────────────
@@ -104,7 +105,7 @@ hit = c[:S(0.6)] * np.linspace(1, 0, S(0.6))[:, None]
 swell = conv(hit, hall(2.4, 1.8))[::-1]
 swell = swell[-S(1.1):] * smooth(np.linspace(0, 1, S(1.1)))[:, None] ** 2
 swell *= 10 ** ((-16 - rms_db(swell[-S(0.24):])) / 20)
-at = S(45 * FBAR) - len(swell)
+at = S((DRY + 3) * FBAR) - len(swell)
 out[at:at + len(swell)] += swell
 
 # ── Bars 46–50 and the tail: the last chorus to the end of the recording ───────────────────────
@@ -112,7 +113,7 @@ out[at:at + len(swell)] += swell
 send = c * np.clip((np.arange(len(c)) / SR - (len(c) / SR - 1.4)) / 0.8, 0, 1)[:, None]
 tail = conv(send, hall(2.6, 2.2)) * 0.35
 tail[:len(c)] += c
-at = S(45 * FBAR)
+at = S((DRY + 3) * FBAR)
 tail = tail[:len(out) - at]
 k = S(0.004); tail[:k] *= np.linspace(0, 1, k)[:, None]
 n = len(tail); k = S(0.9); tail[n - k:] *= np.linspace(1, 0, k)[:, None] ** 2  # silent at 1:39.00
@@ -124,4 +125,4 @@ if peak > 0.98: out *= 0.98 / peak
 pcm = (np.clip(out, -1, 1) * 32767).astype(np.int16)
 with wave.open(OUT, 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
-print(OUT, f'{len(out) / SR:.2f}s, recording ends at {45 * FBAR + len(c) / SR:.2f}s, peak {peak:.2f}')
+print(OUT, f'{len(out) / SR:.2f}s, recording ends at {(DRY + 3) * FBAR + len(c) / SR:.2f}s, peak {peak:.2f}')
