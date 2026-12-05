@@ -83,9 +83,11 @@ const metas: Record<string, ClipMeta> = {};
 export const meta = (name: string): ClipMeta => (metas[name] ??= require(`../public/clips/${name}.json`));
 
 // While a page is still loading (a blank span), the screen keeps the last frame before it, as a slow page would.
-const shown = (m: ClipMeta, t: number) => {
-  for (const [a, b] of m.blank ?? []) if (t >= a && t < b) return Math.max(0, a - 1 / FPS);
-  return t;
+// Compared in whole clip frames, so no frame at a span's edge slips through on rounding.
+const shownFrame = (m: ClipMeta, t: number) => {
+  const n = Math.round(t * FPS);
+  for (const [a, b] of m.blank ?? []) if (n >= Math.round(a * FPS) && n < Math.round(b * FPS)) return Math.max(0, Math.round(a * FPS) - 1);
+  return n;
 };
 export const markT = (name: string, label: string, nth = 0) => {
   const m = meta(name).marks.filter((x) => x.label === label)[nth];
@@ -113,7 +115,7 @@ export const Screen: React.FC<{ segs: Seg[]; w: number; h: number }> = ({ segs, 
   const t = Math.min(Math.max(seg.t0 + ((Math.min(f, seg.to - 1) - seg.from) / FPS) * rate, 0), m.duration - 1 / FPS);
   return (
     <div style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: C.surface }}>
-      <Freeze frame={Math.round(shown(m, t) * FPS)}><OffthreadVideo src={staticFile(`clips/${seg.clip}.mp4`)} muted style={{ width: w, height: h }} /></Freeze>
+      <Freeze frame={shownFrame(m, t)}><OffthreadVideo src={staticFile(`clips/${seg.clip}.mp4`)} muted style={{ width: w, height: h }} /></Freeze>
       {m.marks.filter((x) => x.tap && t >= x.t && t < x.t + 0.5 * rate).map((x, i) => {
         const age = (t - x.t) / rate; // seconds of screen time since the press
         const p = interpolate(age, [0, 0.45], [0, 1], { ...clamp, easing: EASE_OUT });

@@ -172,6 +172,9 @@ const scenes = {
     await page.getByPlaceholder('例如：买文具').fill('买画具');
     await settled(page);
     const periods = page.getByRole('group', { name: '期数' });
+    // 12 期 once first and back, so its repayment plan is cached and the table changes without a loading frame.
+    await periods.locator('label', { hasText: /^12 期$/ }).click(); await settled(page);
+    await periods.locator('label', { hasText: /^4 期$/ }).click(); await settled(page);
     await page.evaluate((y) => scrollTo(0, y), await top(periods, 330));
     await page.waitForTimeout(600);
     await record('loan', page, async (page, r) => {
@@ -193,10 +196,12 @@ const scenes = {
   // One take in the back office: 总览 with its cash and 12 weeks, then a risk alert marked as seen.
   async admin() {
     const { ctx, page } = await staff('admin', DESK);
-    // Each page once first, so its code is loaded and no blank frame shows while it loads.
-    for (const path of ['/admin', '/admin/alerts']) { await page.goto(path); await settled(page); }
-    await page.locator('.dc-list-link', { hasText: '库存不足' }).first().click(); await settled(page);
+    // Each page once first, inside the app (no reload), so its code is loaded and its data is cached: during the take
+    // every page appears with the app's own short rise instead of waiting on the network with an empty content area.
     await page.goto('/admin'); await settled(page);
+    await nav(page, '风险').click(); await settled(page);
+    await page.locator('.dc-list-link', { hasText: '库存不足' }).first().click(); await settled(page);
+    await nav(page, '总览').click(); await settled(page);
     await record('admin', page, async (page, r) => {
       r.start();
       await r.at(4.5); await r.tap(nav(page, '风险'), 'nav');

@@ -81,7 +81,7 @@ export const Everyday: React.FC = () => {
       </AbsoluteFill>
       <Leave end={2 * BAR + 2 * BAR} dur={12}>
         <Row style={{ top: LINE1 }}><Chars text="当手工表格，" at={s3 + 4} size={170} step={2} color={C.inkSoft} /></Row>
-        <Row style={{ top: LINE2 }}><Chars text="跟不上全校的脚步——" at={s4} size={170} step={2} /></Row>
+        <Row style={{ top: LINE2 }}><Chars text="跟不上全校的脚步，" at={s4} size={170} step={2} /></Row>
       </Leave>
     </AbsoluteFill>
   );
@@ -125,10 +125,10 @@ export const ToCloud: React.FC<{ s: number }> = ({ s }) => {
         );
       })}
       <AbsoluteFill style={{ opacity: 1 - out, filter: `blur(${out * 12}px)` }}>
-        <div style={{ position: 'absolute', left: CX - 280, top: CY - 280 - up * 470, opacity: icon, transform: `scale(${0.9 + 0.1 * icon})` }}><Logo size={560} /></div>
-        <Row style={{ top: 920 }}><Chars text="你好，" at={s7 + 2 * B + 6} size={170} step={3} color={C.inkSoft} /></Row>
-        <Row style={{ top: 1120 }}>
-          <div style={useSettle(s8, 0.92)}><span style={{ ...titleText(C.brand, 380), letterSpacing: '-0.02em' }}>海豚云。</span></div>
+        <div style={{ position: 'absolute', left: CX - 280, top: CY - 280 - up * 400, opacity: icon, transform: `scale(${0.9 + 0.1 * icon})` }}><Logo size={560} /></div>
+        <Row style={{ top: 1060 }}>
+          <Chars text="你好，" at={s7 + 2 * B + 6} size={250} step={3} />
+          <div style={{ ...useSettle(s8, 0.92), transformOrigin: '0 70%' }}><span style={{ ...titleText(C.brand, 330), letterSpacing: '-0.02em' }}>海豚云。</span></div>
         </Row>
       </AbsoluteFill>
     </AbsoluteFill>
