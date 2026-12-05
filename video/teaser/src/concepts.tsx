@@ -438,7 +438,7 @@ export const Glass: React.FC<{ dark: number; children?: React.ReactNode }> = ({ 
       background: `rgba(255,255,255,${0.5 - 0.44 * dark})`, border: `4px solid rgba(255,255,255,${0.95 - 0.75 * dark})`, boxSizing: 'border-box',
       boxShadow: `0 30px 90px rgba(${dark > 0.5 ? '0,0,0' : '19,40,92'},${0.12 + 0.2 * dark})`,
     }}>
-      <svg width={TW} height={TH} style={{ position: 'absolute', inset: 0, filter: 'blur(16px)', opacity: 0.42 + 0.18 * dark }}>
+      <svg width={TW} height={TH} style={{ position: 'absolute', inset: 0, filter: 'blur(38px) saturate(0.85)', opacity: 0.5 + 0.15 * dark }}>
         <g transform={`translate(${40 - drift} 20)`}>
           {CANDLES.map((k, i) => {
             const up = k.c < k.o, x = i * 38, color = up ? '#e0393e' : '#1aa36a';
