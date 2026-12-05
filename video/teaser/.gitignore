@@ -1,0 +1,6 @@
+node_modules/
+out/
+public/clips/
+public/audio/
+public/sfx/
+public/logo.png
