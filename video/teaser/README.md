@@ -13,6 +13,6 @@
 4. 音乐：`python3 capture/music.py "<…/Every Color.m4a>"`（需要 numpy）生成 `public/audio/mix.wav`。《Every Color》实测 125.1 BPM、首个重拍 2.072 秒，保持音高微调到 125 BPM：成片第 1～48 小节是原曲第 9～56 小节，第 9 小节正好落在副歌的 Drop；开头一小节音量渐起、两小节内低通从 600 Hz 打开；第 48 小节低通从 18 kHz 扫到 350 Hz 并送入长混响，混响余韵在第 49～51 小节保持约 −26 dBFS；第 51 小节第 4 拍用副歌首拍的反向混响托起；第 52 小节起接原曲最后的副歌（原曲第 115 小节，220.777 秒）直到结尾和弦，补一段混响尾音，在 1:50.52 收住。
 5. 音效：`python3 capture/sfx.py public/sfx`（需要 numpy），全部程序合成。
 6. 标志与图标：`cp ../../design-system/project/assets/Logos/dolphin-cloud-logo.png public/logo.png`；`mkdir -p public/icons && cp ../../design-system/project/assets/Icons/*.svg public/icons/`（概念动画用设计系统的图标）；片尾的学校与海豚银行标志在 `public/brand/`。
-7. 检查与渲染：`node capture/stills.mjs 0.25 <帧号…>` 出检查图；`npx remotion render Teaser out/teaser.mp4 --crf 14` 出成片。
+7. 检查与渲染：`node capture/stills.mjs 0.25 <帧号…>` 出检查图；`npx remotion render Teaser out/teaser.mp4 --crf 14` 出成片。片尾署名页可单独导出复用：`npx remotion render Outro out/outro.mp4 --crf 14`（4.92 秒，无声，实色底，与成片最后 295 帧相同）。
 
 时间全部由 `src/time.ts` 的 `bar(小节, 拍)` 给出；`onBeat()` 把录屏的第 0 拍对到小节起点，`frameOf()` 给出录屏里某个时刻在成片中的帧，音效就放在那一帧。
