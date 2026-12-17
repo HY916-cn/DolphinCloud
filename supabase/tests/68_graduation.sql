@@ -82,12 +82,12 @@ select is(tests.call(:'teacher', $$select set_student_status('s4', 'graduated')$
 select is(tests.call(:'teacher', $$select set_student_status('s4', 'normal')$$) ->> 'status', 'normal', 'and can be made normal again');
 
 -- 导入已毕业学生 ----------------------------------------------------------------------------------------------------
--- Rows write P4 / P7 / J7 / J10 for the cohorts now in 四年级 / past 六年级 / in 七年级 / past 九年级, P0 / J3 for ones not started.
+-- Rows write P4 / P7 / J7 / J10 for the cohorts now in 四年级 / past 六年级 / in 七年级 / past 九年级, P-1 / J3 for ones more than a year from starting.
 create function tests.roster(p_rows text) returns jsonb language sql as $$
   select tests.call((select id from profiles where login_id = 'teacher'), format('select import_roster(%L)',
     regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(p_rows,
       '"P4"', (app_private.grade_of('primary', 0) - 4)::text, 'g'), '"P7"', (app_private.grade_of('primary', 0) - 7)::text, 'g'),
-      '"P0"', app_private.grade_of('primary', 0)::text, 'g'), '"J7"', (app_private.grade_of('junior', 0) - 7)::text, 'g'),
+      '"P-1"', (app_private.grade_of('primary', 0) + 1)::text, 'g'), '"J7"', (app_private.grade_of('junior', 0) - 7)::text, 'g'),
       '"J10"', (app_private.grade_of('junior', 0) - 10)::text, 'g'), '"J3"', (app_private.grade_of('junior', 0) - 3)::text, 'g')))
 $$;
 select app_private.grade_of('primary', 0) - 4 as p4, app_private.grade_of('primary', 0) - 7 as p7,
@@ -108,8 +108,8 @@ select is((select count(*)::int from txns where type = 'opening' and student_no 
 select is((select after from audit_log where action = 'roster.import' order by id desc limit 1),
   '{"created": 3, "updated": 0, "graduated": 2}', 'the import audit entry counts them');
 
-select is(tests.roster($$[{"student_no":"x1","name":"未一","division":"primary","cohort":"P0","class_no":1}]$$) ->> 'detail',
-  '{"row": 1, "field": "cohort"}', 'a cohort not yet in 一年级 is refused');
+select is(tests.roster($$[{"student_no":"x1","name":"未一","division":"primary","cohort":"P-1","class_no":1}]$$) ->> 'detail',
+  '{"row": 1, "field": "cohort"}', 'a cohort two years from 一年级 is refused');
 select is(tests.roster($$[{"student_no":"x1","name":"未一","division":"junior","cohort":"J3","class_no":1}]$$) ->> 'detail',
   '{"row": 1, "field": "cohort"}', 'and a junior cohort not yet in 七年级');
 

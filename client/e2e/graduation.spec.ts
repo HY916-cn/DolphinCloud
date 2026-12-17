@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resetData, signIn } from './helpers';
 
-// Graduated students (design system data.md「名册导入（后台）」「已毕业学生」): a cohort not yet enrolled stops the import;
+// Graduated students (design system data.md「名册导入（后台）」「已毕业学生」): a cohort more than a year from enrolling stops the import;
 // one past its division's grades is imported as graduated, counted in the result, and shown with its cohort alone.
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(resetData);
@@ -19,8 +19,8 @@ test('a graduated student is imported, counted and listed with the cohort alone'
   await signIn(page, '工作人员', 'admin');
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto('/admin/students/import');
-  await page.getByLabel('选择名册文件').setInputFiles(roster([['20269101', '郑毕业', '小学部', schoolYear + 1, 1, '']]));
-  await expect(page.getByRole('list', { name: '需要修改的地方' })).toHaveText(`第 2 行：${schoolYear + 1} 届尚未入学，请核对学届。`);
+  await page.getByLabel('选择名册文件').setInputFiles(roster([['20269101', '郑毕业', '小学部', schoolYear + 2, 1, '']]));
+  await expect(page.getByRole('list', { name: '需要修改的地方' })).toHaveText(`第 2 行：${schoolYear + 2} 届尚未入学，请核对学届。`);
   await page.getByRole('button', { name: '重新选择文件' }).click();
 
   await page.getByLabel('选择名册文件').setInputFiles(roster([
