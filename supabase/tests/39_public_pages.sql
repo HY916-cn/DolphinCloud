@@ -180,10 +180,13 @@ select is(tests.anon(format('select finish_transfer(%L)', :'sent'::jsonb ->> 'id
 create table tests.codes as select tests.send() ->> 'code' as code from generate_series(1, 30);
 select is((select count(distinct code) from tests.codes), 30::bigint, '30 transfers, 30 codes');
 select ok((select count(*) from tests.codes where code < '0030') < 30, 'taken at random, not in order');
+-- Every code taken but one: one the sends above have not taken, whichever they took.
+select min(lpad(c::text, 4, '0')) as free from generate_series(0, 9999) c
+where not exists (select 1 from transfers t where t.code = lpad(c::text, 4, '0')) \gset
 insert into transfers (total, code, ready_at, expires_at)
 select 0, lpad(c::text, 4, '0'), now(), now() + interval '1 day' from generate_series(0, 9999) c
-where lpad(c::text, 4, '0') <> '0427' and not exists (select 1 from transfers t where t.code = lpad(c::text, 4, '0'));
-select is(tests.send() ->> 'code', '0427', 'the one code free');
+where lpad(c::text, 4, '0') <> :'free' and not exists (select 1 from transfers t where t.code = lpad(c::text, 4, '0'));
+select is(tests.send() ->> 'code', :'free', 'the one code free');
 select is(tests.send() ->> 'error', 'STORAGE_FULL', 'none free: STORAGE_FULL');
 delete from transfers where total = 0 and code is not null;
 
