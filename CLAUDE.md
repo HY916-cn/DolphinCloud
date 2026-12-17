@@ -99,6 +99,7 @@
 - 目录：`/home/mdsy/dolphin-certs/` 放 `fullchain.pem`、`privkey.pem`（`*.90016.top`），只读挂载到容器 `/certs`；`/home/mdsy/dolphincloud-temp/` 放导入用的名册，名册含真实姓名，导入后在服务器上删除，不拷回仓库。
 - Docker：`mdsy` 已在 `docker` 组，可直接用 `docker`；`sudo` 要密码，会话里不用。改 `/etc/docker/` 等需要 root 的操作，由用户执行，给出完整命令。Docker Hub 直连不通，靠 `/etc/docker/daemon.json` 的 `registry-mirrors`（4 个，最前面是 `1ms.run` 专属地址，拉 nginx 约 10 秒）；改镜像源用 `sudo systemctl reload docker`，不要 `restart`（未开 `live-restore`，会停掉生产容器）。`ghcr.io` 直连可用。
 - 现状：容器 `dolphin-cloud`，镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`（包已公开，服务器无需登录），挂载 `dolphin-data:/data`、PostgreSQL 匿名数据卷 `09ec5f50…`、`/etc/dolphin-cloud/Caddyfile`（比镜像自带的多一行 `dcl.90016.top`，镜像的 Caddyfile 变了要重新对比）、证书目录（只读）；端口 `127.0.0.1:18444`、`10.87.11.150:18444`、`10.87.11.150:443`；每天 02:00 自动备份到 `/data/backups`（age 加密）；证书到期 2027-01-26。
+- 访客真实 IP：公网用户经宿主机上的 Sakura FRP HTTPS 隧道 `dolphincloud`（#29684420，指向 `10.87.11.150:18444`）进入虚拟机，宿主机在虚拟机网络上的地址是 `10.87.11.68`。隧道在启动器的「专业用户模式」下加了自定义设置 `proxy_protocol_version = v2`，容器带 `DOLPHIN_PROXY_PROTOCOL=10.87.11.68/32`，重建容器时必须保留这个环境变量。核对方法：登录一次，`docker logs dolphin-cloud` 里 Auth 的 `remote_addr` 是访客公网 IP；业务日志 `audit_log.ip` 为 `10.87.11.68` 说明 PROXY 头没生效。
 - 拉镜像：服务器直连 ghcr 只有约 15～100 KB/s，不要在服务器上 `docker pull`。在本机 `docker pull --platform linux/amd64 ghcr.io/hy916-cn/dolphin-cloud:main`，再 `docker save <镜像> | gzip -1 | ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server mdsy@frp-lab.com 'gunzip | docker load'`（约 5 分钟）。拉取前先测速，慢就换路径，不要干等。
 - 部署流程：
   1. 确认 `main` 的 CI 全部通过、`ghcr.io/hy916-cn/dolphin-cloud:main` 已发布。

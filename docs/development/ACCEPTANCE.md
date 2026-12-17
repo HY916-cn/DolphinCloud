@@ -9,6 +9,7 @@
 - **替换**：`docker stop -t 120`，旧容器改名 `dolphin-cloud-old`（已停止，保留作回滚），新容器沿用 `DOLPHIN_DOMAIN=dc.90016.top`、`BACKUP_RECIPIENT`、`--restart unless-stopped`、停止超时 120 秒、数据卷 `dolphin-data`、PostgreSQL 数据卷、证书目录只读、`/etc/dolphin-cloud/Caddyfile`（与新镜像的 Caddyfile 只差 `dcl.90016.top` 一行）、端口 `127.0.0.1:18444`、`10.87.11.150:18444`、`10.87.11.150:443`。
 - **核对**：约 15 秒变为 healthy；`dolphin health`、`dolphin check` 通过，迁移与镜像一致，升级时自动备份 `dolphin-20261217-214601.tar.gz.age`；账户 1605、余额合计 0、学生 1605，与升级前一致；`dc.90016.top`、`dcl.90016.top` 在 443 与 18444 上的 `/config.js` 和登录页均返回 200。
 - **已确认的取舍**：新镜像首次每日任务会把超出年级的学生一次性改为毕业，写系统日志 `student.graduate`；升级时尚未运行（日志 0 条）。
+- **访客真实 IP**：升级前业务日志里所有来源 IP 都是宿主机的 `10.87.11.68`（近 3 天 3227 条）。容器加 `DOLPHIN_PROXY_PROTOCOL=10.87.11.68/32`（重建约 30 秒，数据与账户数不变，`dolphin health`、`check` 通过），宿主机 Sakura FRP 隧道加 `proxy_protocol_version = v2`；用手机流量登录一次，Auth 日志 `remote_addr` 为访客公网 IP，访问正常。`login.ok` 仍没有 IP（Auth 钩子拿不到请求头，PHASE-1.md 已写明）。
 - **待办**：确认次日 02:00 每日任务后毕业人数与预期相符；稳定后删除 `dolphin-cloud-old` 与镜像 `dolphin-cloud:local-amd64`。
 
 ## 2026-12-02 · 正式服务器升级到 89e0ab1
