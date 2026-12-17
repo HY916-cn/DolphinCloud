@@ -3,7 +3,7 @@
   "layout": "files",
   "createdOnFiles": {
     "v": 1,
-    "at": "2026-11-25T11:12:38Z"
+    "at": "2026-12-17T05:08:54Z"
   },
   "title": "海豚云",
   "namespace": "DolphinCloud",
@@ -23,7 +23,7 @@
       "files": {
         "dolphin-cloud-logo.png": {
           "name": "dolphin-cloud-logo.png",
-          "blob": "de0f44a90ef28768ca8b648bf19bb5b0",
+          "blob": "1f25d0b2bc0a1fb48194208112c34583",
           "size": 132998,
           "type": "image/png"
         }
@@ -93,337 +93,337 @@
       "files": {
         "home.svg": {
           "name": "home.svg",
-          "blob": "a8cb8a8e2473591a9110ba1b46427ca2",
+          "blob": "6375a3ebf76deb5ea7dbd9000e104ccb",
           "size": 400,
           "type": "image/svg+xml"
         },
         "coin.svg": {
           "name": "coin.svg",
-          "blob": "b21bdd60ca85c147c36b0bd133cce154",
+          "blob": "9a63c706d006a8d8e8cdd2beb11c3748",
           "size": 370,
           "type": "image/svg+xml"
         },
         "query.svg": {
           "name": "query.svg",
-          "blob": "e8dfedb8fff4cfd022088ed3e2c8af7c",
+          "blob": "b13c12fbbe8577db6575fb9053da6fdc",
           "size": 293,
           "type": "image/svg+xml"
         },
         "deposit.svg": {
           "name": "deposit.svg",
-          "blob": "1bbac7da417d1dc7f187a9496da1b188",
+          "blob": "392e94feec3b8251dbf9daafebd9a5e1",
           "size": 436,
           "type": "image/svg+xml"
         },
         "withdraw.svg": {
           "name": "withdraw.svg",
-          "blob": "c86f84944a990ea906f765b439734250",
+          "blob": "095d3549c4a37c3fd320872a3f57b029",
           "size": 435,
           "type": "image/svg+xml"
         },
         "savings.svg": {
           "name": "savings.svg",
-          "blob": "ca1e8789f0a12a2965b480217da87723",
+          "blob": "ee56996fda9d4bcea1753e1b9de59678",
           "size": 511,
           "type": "image/svg+xml"
         },
         "exchange.svg": {
           "name": "exchange.svg",
-          "blob": "2d2699ae1e02d908a43110c5ecffca8c",
+          "blob": "97213fa8d7859017136fd639d8aeb071",
           "size": 434,
           "type": "image/svg+xml"
         },
         "invest.svg": {
           "name": "invest.svg",
-          "blob": "53d4450f7571d3a3a5627bb1601d56d5",
+          "blob": "f36891295961ceffd24259e1b2c0bcba",
           "size": 294,
           "type": "image/svg+xml"
         },
         "loan.svg": {
           "name": "loan.svg",
-          "blob": "0763c34aff8eae668e8b664ae1edd1a1",
+          "blob": "48ea971e077625141fa3e7dee05870a1",
           "size": 483,
           "type": "image/svg+xml"
         },
         "transfer.svg": {
           "name": "transfer.svg",
-          "blob": "67d8c5d61cfd8a3f9b1a4269f995a313",
+          "blob": "416e7f97ecc9ddf806e89485296b4cd2",
           "size": 333,
           "type": "image/svg+xml"
         },
         "passbook.svg": {
           "name": "passbook.svg",
-          "blob": "3ceab20077249c831f2d32c9477dba31",
+          "blob": "ce4d9099d507ffb2d8370053a4a220fc",
           "size": 408,
           "type": "image/svg+xml"
         },
         "calendar.svg": {
           "name": "calendar.svg",
-          "blob": "77b98bab3911a7ebd8ce71283f5efdb5",
+          "blob": "246960c03dc80e3a854a545b4c5e990b",
           "size": 372,
           "type": "image/svg+xml"
         },
         "star.svg": {
           "name": "star.svg",
-          "blob": "ddf3e31e0aac38a81b4407b75fc9e2e5",
+          "blob": "30c42ac2604064f7a73d817378239403",
           "size": 608,
           "type": "image/svg+xml"
         },
         "me.svg": {
           "name": "me.svg",
-          "blob": "994c6f0432d7970076241f21027748e7",
+          "blob": "fdc009da761b575581418a68abfe53b4",
           "size": 315,
           "type": "image/svg+xml"
         },
         "parent.svg": {
           "name": "parent.svg",
-          "blob": "6dc8ed6d332c291d9a141162050a4dcb",
+          "blob": "99ae03eecd22a8942b53415ee291e7d2",
           "size": 392,
           "type": "image/svg+xml"
         },
         "teacher.svg": {
           "name": "teacher.svg",
-          "blob": "5c4642bc4b32fdb524176bd6d8feb529",
+          "blob": "c2836d66fda473347b06dd4bd745d5ce",
           "size": 336,
           "type": "image/svg+xml"
         },
         "lock.svg": {
           "name": "lock.svg",
-          "blob": "c193d8d41a3834c8c512084532dfaf01",
+          "blob": "5579edd1cada1ade220e5fd0bcfe44b8",
           "size": 325,
           "type": "image/svg+xml"
         },
         "bell.svg": {
           "name": "bell.svg",
-          "blob": "cb561827e94b4c16465b0f9c89dddddb",
+          "blob": "7d100075155951e727c7ddb73ca6d05d",
           "size": 409,
           "type": "image/svg+xml"
         },
         "help.svg": {
           "name": "help.svg",
-          "blob": "5d66206e2942fda09e548a8dd489a697",
+          "blob": "dbb67478efb0856e916fc6342a200805",
           "size": 341,
           "type": "image/svg+xml"
         },
         "success.svg": {
           "name": "success.svg",
-          "blob": "eb5f557683afbec3b93a9b5914a2c4e4",
+          "blob": "ce26cccedd9024af79162ac076fc25d4",
           "size": 302,
           "type": "image/svg+xml"
         },
         "warning.svg": {
           "name": "warning.svg",
-          "blob": "8d2584d67afcfdab1f2b6cb951cb6ba6",
+          "blob": "5905841055eeaa2c7834fb30f18746d4",
           "size": 367,
           "type": "image/svg+xml"
         },
         "ranking.svg": {
           "name": "ranking.svg",
-          "blob": "38403bd71979d0608557c354e6e5a250",
+          "blob": "a207419755401ed54aaa8c1ac93ad56b",
           "size": 556,
           "type": "image/svg+xml"
         },
         "plus.svg": {
           "name": "plus.svg",
-          "blob": "450202a09c1446aa6720e209e7cb5761",
+          "blob": "21ae38265c4f8485995bacd5bf8f80fb",
           "size": 272,
           "type": "image/svg+xml"
         },
         "minus.svg": {
           "name": "minus.svg",
-          "blob": "8d4c25b47cbbb515d7d0b6d0f47009d9",
+          "blob": "20fac2a1f0cbd48db644358b359861a0",
           "size": 253,
           "type": "image/svg+xml"
         },
         "back.svg": {
           "name": "back.svg",
-          "blob": "42df1aa95a62fea2e7d14a6e0fd68e18",
+          "blob": "0294040dfdf06e288dd5eb15bb8b2b63",
           "size": 266,
           "type": "image/svg+xml"
         },
         "close.svg": {
           "name": "close.svg",
-          "blob": "dbdea0cd6433d07edaff43201ab1ba23",
+          "blob": "0ad69e1c8992b7a9732a5b8cae23df25",
           "size": 273,
           "type": "image/svg+xml"
         },
         "check.svg": {
           "name": "check.svg",
-          "blob": "5459d9559a7e8ea0ab28dfe9078b43a3",
+          "blob": "edfc67c967296b8562e1508ed2df84d1",
           "size": 260,
           "type": "image/svg+xml"
         },
         "next.svg": {
           "name": "next.svg",
-          "blob": "fe9fa805c761867fa1de6e00027dfff9",
+          "blob": "663c7ad6518dbd263b764c6be92ecc52",
           "size": 266,
           "type": "image/svg+xml"
         },
         "expand.svg": {
           "name": "expand.svg",
-          "blob": "77a945a7853d7ed6e668ccdb8ef0b3d1",
+          "blob": "d7f4a056d4bf7af46430fc73c36eda0b",
           "size": 264,
           "type": "image/svg+xml"
         },
         "logout.svg": {
           "name": "logout.svg",
-          "blob": "da91be3aa16b151597f3a52324f8003b",
+          "blob": "fd2371f2c4c6f7b96bf49c8ad8980869",
           "size": 332,
           "type": "image/svg+xml"
         },
         "inbox.svg": {
           "name": "inbox.svg",
-          "blob": "0c507b936e85124adb0689c5d3f3af86",
+          "blob": "f9b3d72d37222de63eb1fdc4930bd788",
           "size": 405,
           "type": "image/svg+xml"
         },
         "settings.svg": {
           "name": "settings.svg",
-          "blob": "6a54009f0e737c6c150442931710d42a",
+          "blob": "4a3db36edf591634376e4be8154339f6",
           "size": 606,
           "type": "image/svg+xml"
         },
         "clock.svg": {
           "name": "clock.svg",
-          "blob": "946f8ebfe3759cb6f542e03bc81fddf8",
+          "blob": "66a20e1221df8d27d41ee84d993f5c49",
           "size": 288,
           "type": "image/svg+xml"
         },
         "person.svg": {
-          "blob": "8f3fed2676546c153c5c2926a76901f4",
+          "blob": "a7560d831859a859d6eea6f27d14806f",
           "name": "person.svg",
           "size": 301,
           "type": "image/svg+xml"
         },
         "student.svg": {
-          "blob": "970b869c58be41eb2af267b883b7231d",
+          "blob": "23f3ab351bc588e1c253003a0b86f613",
           "name": "student.svg",
           "size": 434,
           "type": "image/svg+xml"
         },
         "teller.svg": {
-          "blob": "02c297ff5ca971c79e209b1e6f9725ba",
+          "blob": "12ae829bf138a2b55996bd8e71de41e1",
           "name": "teller.svg",
           "size": 347,
           "type": "image/svg+xml"
         },
         "accountant.svg": {
-          "blob": "1ce302ea85e533a959e0cb1d482625b6",
+          "blob": "14f0a61f3a8dcc9e0f8c262c4b7fcb05",
           "name": "accountant.svg",
           "size": 438,
           "type": "image/svg+xml"
         },
         "storekeeper.svg": {
-          "blob": "f836431bedb3ab04265790bab9f7272d",
+          "blob": "5fc6db3a11a0e661d7d5c27f1a074036",
           "name": "storekeeper.svg",
           "size": 416,
           "type": "image/svg+xml"
         },
         "president.svg": {
-          "blob": "cf7657d2f696ebe9afc77689c91cd565",
+          "blob": "fb95924536d7b6933998b0c02809e9f7",
           "name": "president.svg",
           "size": 436,
           "type": "image/svg+xml"
         },
         "sysadmin.svg": {
-          "blob": "d182d6408f04be81b3bed8b3a422b10f",
+          "blob": "95177597ae0fb3ba27c9227ebb5fe707",
           "name": "sysadmin.svg",
           "size": 439,
           "type": "image/svg+xml"
         },
         "gauge.svg": {
           "name": "gauge.svg",
-          "blob": "49074c7d9c2c16e454e3bed80ac0b2f3",
+          "blob": "4bb5ddf8ca34b0c14704fdd1240e8120",
           "size": 295,
           "type": "image/svg+xml"
         },
         "school.svg": {
           "name": "school.svg",
-          "blob": "420190b322fbd40a88213a4bda3b812a",
+          "blob": "a3280d0692a26590dc0cebe9d311f866",
           "size": 506,
           "type": "image/svg+xml"
         },
         "rate.svg": {
           "name": "rate.svg",
-          "blob": "26129c273de8958bda75d26e81dd1130",
+          "blob": "1ed4ee34c0b34e680a91557f345f8f6c",
           "size": 475,
           "type": "image/svg+xml"
         },
         "balance.svg": {
           "name": "balance.svg",
-          "blob": "8ee8ec9f174785a355c80a8c263a73a0",
+          "blob": "9c526e8c0c0040369720aa28ca42b5b3",
           "size": 400,
           "type": "image/svg+xml"
         },
         "apps.svg": {
           "name": "apps.svg",
-          "blob": "19b9dd5a5f04481704e8ecb63bd0025e",
+          "blob": "ea7842f2329943a04d95e33135cc302c",
           "size": 505,
           "type": "image/svg+xml"
         },
         "upload.svg": {
           "name": "upload.svg",
-          "blob": "d5967b0fd0a2aa9c6026a72efc7b62e7",
+          "blob": "689beb785381e7c643d89f203ca86629",
           "size": 332,
           "type": "image/svg+xml"
         },
         "download.svg": {
           "name": "download.svg",
-          "blob": "4bf05340064244abf593197f6209dd25",
+          "blob": "b5af3eb3327af0722f7477dbc6b9b6ef",
           "size": 334,
           "type": "image/svg+xml"
         },
         "file.svg": {
           "name": "file.svg",
-          "blob": "2ade1e9073f5bead88e9598f96467f46",
+          "blob": "9fd2e64980add3f40cc5cd08fc4b4c00",
           "size": 389,
           "type": "image/svg+xml"
         },
         "fullscreen.svg": {
           "name": "fullscreen.svg",
-          "blob": "c018c115379225a7916c886f33665c75",
+          "blob": "3243577fefceee0cc1b464d48f2da1aa",
           "size": 378,
           "type": "image/svg+xml"
         },
         "retry.svg": {
           "name": "retry.svg",
-          "blob": "e7cb096842e331346e0a4a56fbdd8fab",
+          "blob": "c2db108b2ee590f264753a3819e659e5",
           "size": 320,
           "type": "image/svg+xml"
         },
         "file-text.svg": {
           "name": "file-text.svg",
-          "blob": "f8667082ee05239d8ad06bbd653cffce",
+          "blob": "30e575024f51ad35aceeb34f13e76d24",
           "size": 453,
           "type": "image/svg+xml"
         },
         "file-sheet.svg": {
           "name": "file-sheet.svg",
-          "blob": "8c65690e2dbf59719e48674819279bc0",
+          "blob": "e4c3fa3adc8598f065b711c5f25f1003",
           "size": 479,
           "type": "image/svg+xml"
         },
         "file-image.svg": {
           "name": "file-image.svg",
-          "blob": "419c58e5143fc176373ea248cd2b0e82",
+          "blob": "cecd27d6e22b799ff39418992d676fdb",
           "size": 485,
           "type": "image/svg+xml"
         },
         "file-video.svg": {
           "name": "file-video.svg",
-          "blob": "03e3dff44afd680c03f731342e1aaff9",
+          "blob": "5284b3fe8fa6d6e57350ffd9d317d8a5",
           "size": 511,
           "type": "image/svg+xml"
         },
         "file-audio.svg": {
           "name": "file-audio.svg",
-          "blob": "7af821504f2ce65ece12321869e96a39",
+          "blob": "ac47e3afbf84bd937ee80da29cc77866",
           "size": 450,
           "type": "image/svg+xml"
         },
         "file-archive.svg": {
           "name": "file-archive.svg",
-          "blob": "5dfbccc6f2d061694b765f57c9f72548",
+          "blob": "c056e210c0fe0a847e17ea82d8dbd9af",
           "size": 482,
           "type": "image/svg+xml"
         }
@@ -441,8 +441,8 @@
   },
   "lastChange": {
     "by": "HY916",
-    "at": "2026-12-02T05:45:33Z",
+    "at": "2026-12-17T05:08:54Z",
     "via": "Claude Code",
-    "note": "磁贴读取中样式、告知类轻提示"
+    "note": "从仓库 design-system/ 重新发布"
   }
 }
