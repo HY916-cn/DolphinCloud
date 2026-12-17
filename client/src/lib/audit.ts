@@ -229,7 +229,7 @@ export const ACTIONS: Record<string, string> = {
   'salary.pay': '发放工资', 'salary.bind': '绑定工资账户', 'payroll.wrong_password': '绑定工资账户密码错误',
   'term.close': '学期结转', 'backup.create': '创建备份', 'backup.restore': '恢复备份', 'check.mismatch': '余额自检不一致',
   'job.failed': '定时任务失败', 'transfer.delete': '提前删除文件传输', 'transfer.cleanup': '清理文件传输',
-  'student.graduate': '自动毕业',
+  'student.graduate': '自动毕业', 'ledger.openings': '迁入期初余额',
 };
 // A transaction (txns, and txn_result / manual_result).
 const TXN: Fields = {
@@ -279,6 +279,8 @@ const ACTION_FIELDS: Record<string, Fields> = {
   'job.failed': { job: ['任务', words({ daily: '每日任务', weekly: '每周任务' })], day: '日期', error: null },
   'transfer.delete': { id: null, created_at: '上传时间', expires_at: '到期时间', total: null, files: ['文件', count('个')], reason: '原因' },
   'student.graduate': { day: '日期', count: ['毕业学生', unit('名')], student_nos: ['涉及学生', count('名')] },
+  // Run on the server by `dolphin import-openings`, with no actor: one 期初余额 entry per student.
+  'ledger.openings': { students: ['迁入学生', unit('名')], total: ['合计', amount], skipped: '跳过的学号' },
   'transfer.cleanup': { expired: ['到期的取件', unit('个')], unfinished: ['没传完的发送', unit('个')], orphans: ['多余的文件', unit('个')] },
 };
 
@@ -311,7 +313,7 @@ export const knownColumn = (table: string, column: string) => !!TABLE_FIELDS[tab
 export const GROUPS: Record<string, [string, string[]]> = {
   account: ['账号与登录', ['profiles.', 'user_roles.', 'user.', 'login.', 'staff.']],
   student: ['学生', ['students.', 'student.', 'roster.']],
-  txn: ['流水', ['txn.']],
+  txn: ['流水', ['txn.', 'ledger.']],
   product: ['商品', ['products.']],
   settings: ['参数', ['settings.']],
   credit: ['信用分与利率', ['credit.', 'interest.', 'savings_interest_switches.']],
