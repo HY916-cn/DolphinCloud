@@ -98,7 +98,8 @@
 - 登录：`ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server -o IdentitiesOnly=yes mdsy@frp-lab.com`，只用密钥。不在会话里输入密码，不把密码、私钥、数据库口令写进仓库或回复。
 - 目录：`/home/mdsy/dolphin-certs/` 放 `fullchain.pem`、`privkey.pem`（`*.90016.top`），只读挂载到容器 `/certs`；`/home/mdsy/dolphincloud-temp/` 放导入用的名册，名册含真实姓名，导入后在服务器上删除，不拷回仓库。
 - Docker：`mdsy` 已在 `docker` 组，可直接用 `docker`；`sudo` 要密码，会话里不用。改 `/etc/docker/` 等需要 root 的操作，由用户执行，给出完整命令。Docker Hub 直连不通，靠 `/etc/docker/daemon.json` 的 `registry-mirrors`（4 个，最前面是 `1ms.run` 专属地址，拉 nginx 约 10 秒）；改镜像源用 `sudo systemctl reload docker`，不要 `restart`（未开 `live-restore`，会停掉生产容器）。`ghcr.io` 直连可用。
-- 现状：容器 `dolphin-cloud`，镜像 `dolphin-cloud:local-amd64`（本机构建，尚未换成 ghcr 的 `main`），挂载 `dolphin-data:/data`、PostgreSQL 匿名数据卷、`/etc/dolphin-cloud/Caddyfile`、证书目录（只读）；每天 02:00 自动备份到 `/data/backups`（age 加密）；证书到期 2027-01-26。
+- 现状：容器 `dolphin-cloud`，镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`（包已公开，服务器无需登录），挂载 `dolphin-data:/data`、PostgreSQL 匿名数据卷 `09ec5f50…`、`/etc/dolphin-cloud/Caddyfile`（比镜像自带的多一行 `dcl.90016.top`，镜像的 Caddyfile 变了要重新对比）、证书目录（只读）；端口 `127.0.0.1:18444`、`10.87.11.150:18444`、`10.87.11.150:443`；每天 02:00 自动备份到 `/data/backups`（age 加密）；证书到期 2027-01-26。
+- 拉镜像：服务器直连 ghcr 只有约 15～100 KB/s，不要在服务器上 `docker pull`。在本机 `docker pull --platform linux/amd64 ghcr.io/hy916-cn/dolphin-cloud:main`，再 `docker save <镜像> | gzip -1 | ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server mdsy@frp-lab.com 'gunzip | docker load'`（约 5 分钟）。拉取前先测速，慢就换路径，不要干等。
 - 部署流程：
   1. 确认 `main` 的 CI 全部通过、`ghcr.io/hy916-cn/dolphin-cloud:main` 已发布。
   2. 替换容器前检查：当前镜像与摘要、环境变量、端口、挂载（`dolphin-data:/data`、证书只读）、健康状态，并先触发备份、确认备份文件存在。

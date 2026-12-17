@@ -2,6 +2,15 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-17 · 正式服务器升级到 bd5f2d9（`main`）
+
+- **本次运行**：线上镜像由本机构建的 `dolphin-cloud:local-amd64` 换成 `ghcr.io/hy916-cn/dolphin-cloud:main`，摘要 `sha256:5721f7cc9e81be6201ee258ba7db9f189a79b2a3267d211538dbab3e7d7dc03f`（amd64），版本 `bd5f2d97f934e10b1c7dd072e93dfa6ce03c2c8a`；`9f632da` 只改文档，镜像相同。包设为公开。服务器直接拉取 ghcr 只有约 15～100 KB/s，改为在本机拉取 amd64 镜像，`docker save | gzip | ssh docker load` 传到服务器（约 5 分钟）。
+- **升级前**：旧镜像上 `dolphin health`、`dolphin check` 通过；手动备份 `dolphin-20261217-212245.tar.gz.age`，容器内与服务器 `~/backup-pre-upgrade/` 各一份；1605 个账户、余额合计 0、学生 1605 人。
+- **替换**：`docker stop -t 120`，旧容器改名 `dolphin-cloud-old`（已停止，保留作回滚），新容器沿用 `DOLPHIN_DOMAIN=dc.90016.top`、`BACKUP_RECIPIENT`、`--restart unless-stopped`、停止超时 120 秒、数据卷 `dolphin-data`、PostgreSQL 数据卷、证书目录只读、`/etc/dolphin-cloud/Caddyfile`（与新镜像的 Caddyfile 只差 `dcl.90016.top` 一行）、端口 `127.0.0.1:18444`、`10.87.11.150:18444`、`10.87.11.150:443`。
+- **核对**：约 15 秒变为 healthy；`dolphin health`、`dolphin check` 通过，迁移与镜像一致，升级时自动备份 `dolphin-20261217-214601.tar.gz.age`；账户 1605、余额合计 0、学生 1605，与升级前一致；`dc.90016.top`、`dcl.90016.top` 在 443 与 18444 上的 `/config.js` 和登录页均返回 200。
+- **已确认的取舍**：新镜像首次每日任务会把超出年级的学生一次性改为毕业，写系统日志 `student.graduate`；升级时尚未运行（日志 0 条）。
+- **待办**：确认次日 02:00 每日任务后毕业人数与预期相符；稳定后删除 `dolphin-cloud-old` 与镜像 `dolphin-cloud:local-amd64`。
+
 ## 2026-12-02 · 正式服务器升级到 89e0ab1
 
 带上后台理财「更正」入口（`7499a0b`）、2026-12-01 审查的前端修复（`490680f`、`eb759b5`，新提示文案见 PHASE-1 §7.4、§7.6、§7.7 与 PHASE-2 §15、§16.4）、恢复测试的修正（`dc8b893`）和 `ws` 升级（`89e0ab1`）；CI 46862255677 全部通过并已发布。没有新迁移。12月2日（周三）18:46 开始。
