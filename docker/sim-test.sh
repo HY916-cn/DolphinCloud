@@ -13,7 +13,7 @@ set -euo pipefail
 IMAGE=${1:-dolphin-cloud:dev}
 NAME=dolphin-sim-$$  # unique per run: parallel runs never touch each other's container or volume
 
-remove() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
+remove() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
 [ "${KEEP:-}" = 1 ] || trap remove EXIT
 docker run -d --name "$NAME" -v "$NAME-data:/data" -e DOLPHIN_DOMAIN=localhost "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do

@@ -12,7 +12,7 @@ NAME=dolphin-upgrade-$$  # unique per run: parallel runs never touch each other'
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK=$(mktemp -d)
 
-remove() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+remove() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; }
 # Before another image takes the volume, stop as docker compose does; start() checks Postgres shut down cleanly.
 stop() { docker stop "$NAME" >/dev/null; remove; }
 trap 'remove; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; docker rmi "$OLD_IMAGE" >/dev/null 2>&1 || true; rm -rf "$WORK"' EXIT

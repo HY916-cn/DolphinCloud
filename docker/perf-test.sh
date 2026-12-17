@@ -8,7 +8,7 @@ IMAGE=${1:-dolphin-cloud:dev}
 NAME=dolphin-perf-$$  # unique per run: parallel runs never touch each other's container or volume
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-remove() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
+remove() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
 [ "${KEEP:-}" = 1 ] || trap remove EXIT
 docker run -d --name "$NAME" -p 127.0.0.1::443 -v "$NAME-data:/data" -e DOLPHIN_DOMAIN=localhost "$IMAGE" >/dev/null
 BASE="https://localhost:$(docker port "$NAME" 443/tcp | head -1 | sed 's/.*://')" # Docker picks a free host port

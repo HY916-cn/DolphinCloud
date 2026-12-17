@@ -11,7 +11,7 @@ NAME=dolphin-smoke-$$  # unique per run: parallel runs never touch each other's 
 WORK=$(mktemp -d)
 LOGO="$(cd "$(dirname "$0")/.." && pwd)/design-system/project/assets/Logos/dolphin-cloud-logo.png"
 
-remove() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
+remove() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
 trap 'remove; rm -rf "$WORK"' EXIT
 fail() { echo "FAIL: $*" >&2; docker logs --tail 40 "$NAME" >&2 || true; exit 1; }
 pass() { echo "PASS: $*"; }

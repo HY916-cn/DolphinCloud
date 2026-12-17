@@ -12,7 +12,7 @@ IMAGE=${1:-dolphin-cloud:dev}
 NAME=dolphin-restore-$$  # unique per run: parallel runs never touch each other's container or volume
 MARK=/data/storage/files/restore-test/mark # stands for an uploaded file
 
-remove() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" "$NAME-secrets" >/dev/null 2>&1 || true; }
+remove() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" "$NAME-secrets" >/dev/null 2>&1 || true; }
 trap remove EXIT
 fail() { echo "FAIL: $*" >&2; docker exec "$NAME" supervisorctl status >&2 || true; exit 1; }
 pass() { echo "PASS: $*"; }

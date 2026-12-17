@@ -21,7 +21,7 @@ WORK=$(mktemp -d)
 started=$(date +%s)
 
 remove() {
-  for c in "$A" "$B"; do docker rm -f "$c" >/dev/null 2>&1 || true; docker volume rm "$c-data" >/dev/null 2>&1 || true; done
+  for c in "$A" "$B"; do docker rm -f -v "$c" >/dev/null 2>&1 || true; docker volume rm "$c-data" >/dev/null 2>&1 || true; done
   rm -rf "$WORK"
 }
 [ "${KEEP:-}" = 1 ] || trap remove EXIT

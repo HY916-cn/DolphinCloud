@@ -22,7 +22,7 @@ NAME=dolphin-e2e-$$  # unique per run: parallel runs never touch each other's co
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MIGRATIONS=$(ls "$ROOT"/supabase/migrations/*.sql | wc -l | tr -d ' ') # the seed needs every migration applied
 
-remove() { docker rm -f "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
+remove() { docker rm -f -v "$NAME" >/dev/null 2>&1 || true; docker volume rm "$NAME-data" >/dev/null 2>&1 || true; }
 trap remove EXIT
 # backup-schedule backs up at start when there is no backup within a day; its backup.create would land in audit_log
 # after the snapshot, while a spec runs. A stand-in backup from today keeps it from backing up.
