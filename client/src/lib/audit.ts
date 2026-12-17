@@ -229,6 +229,7 @@ export const ACTIONS: Record<string, string> = {
   'salary.pay': '发放工资', 'salary.bind': '绑定工资账户', 'payroll.wrong_password': '绑定工资账户密码错误',
   'term.close': '学期结转', 'backup.create': '创建备份', 'backup.restore': '恢复备份', 'check.mismatch': '余额自检不一致',
   'job.failed': '定时任务失败', 'transfer.delete': '提前删除文件传输', 'transfer.cleanup': '清理文件传输',
+  'student.graduate': '自动毕业',
 };
 // A transaction (txns, and txn_result / manual_result).
 const TXN: Fields = {
@@ -242,7 +243,7 @@ const TXN: Fields = {
 };
 const LOGIN: Fields = { valid: '密码正确', failures: ['15 分钟内密码错误', unit('次')], locked_until: '锁定到' };
 const ACTION_FIELDS: Record<string, Fields> = {
-  'roster.import': { created: ['新开账户', unit('个')], updated: ['更新学生', unit('名')] },
+  'roster.import': { created: ['新开账户', unit('个')], updated: ['更新学生', unit('名')], graduated: ['其中已毕业', unit('名')] },
   'user.reset_password': {},
   'user.reissue_passwords': { student_nos: ['涉及学生', count('名')] },
   'user.close': { closed: ['注销账号', count('个')], cleared: ['清零金额', amount] },
@@ -277,6 +278,7 @@ const ACTION_FIELDS: Record<string, Fields> = {
   // error is the database's own message, in English.
   'job.failed': { job: ['任务', words({ daily: '每日任务', weekly: '每周任务' })], day: '日期', error: null },
   'transfer.delete': { id: null, created_at: '上传时间', expires_at: '到期时间', total: null, files: ['文件', count('个')], reason: '原因' },
+  'student.graduate': { day: '日期', count: ['毕业学生', unit('名')], student_nos: ['涉及学生', count('名')] },
   'transfer.cleanup': { expired: ['到期的取件', unit('个')], unfinished: ['没传完的发送', unit('个')], orphans: ['多余的文件', unit('个')] },
 };
 
@@ -308,7 +310,7 @@ export const knownColumn = (table: string, column: string) => !!TABLE_FIELDS[tab
 // The type chips: each a group of actions, by prefix (13, design system 日志（后台） 分类).
 export const GROUPS: Record<string, [string, string[]]> = {
   account: ['账号与登录', ['profiles.', 'user_roles.', 'user.', 'login.', 'staff.']],
-  student: ['学生', ['students.', 'roster.']],
+  student: ['学生', ['students.', 'student.', 'roster.']],
   txn: ['流水', ['txn.']],
   product: ['商品', ['products.']],
   settings: ['参数', ['settings.']],
