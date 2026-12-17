@@ -9,6 +9,7 @@
 | 💻后端开发 | `supabase/`、`docker/`、`.github/workflows/ci.yml`、`docs/development/`、README 的运维与测试部分；`client/e2e/` 只加用例或改测试基础设施（如 `helpers.ts` 的 `resetData()`） | `client/src/`、`design-system/` |
 | 🎨前端设计 | `design-system/` 全部内容（本会话直接改）；`client/` 的界面实现（经子会话完成，由本会话验收提交） | `supabase/`、`docker/`、后端脚本；PHASE 文档的文案与后端约定后由后端改 |
 | 🔀仓库管理 | 仓库整理、本文件、跨会话规范 | 业务代码 |
+| 🚀部署 | 生产服务器的部署、升级、回滚、巡检（见“远程部署”） | 业务代码、`design-system/` |
 
 - 主会话负责拆分、派单、验收和小的文档改动，开发在子会话里做。
 - 同一批文件同一时间只有一个写入者。主检出目录由多个会话共用：只用 pathspec 提交自己改的文件，不用 `git add -A`，不在别人未提交的工作区上 rebase 或提交。
@@ -89,6 +90,21 @@
 - 后端 → 前端：后端推送并核对后，用 SendMessage 发给🎨前端设计，写明提交号、文档章节、函数签名、JSON 返回示例、错误码及建议文案、界面要体现的规则、要做的页面和要补的 e2e，并注明“先改 design-system，再应用到 client”。纯设计系统的工作可以在后端完成前先发。
 - 前端 → 后端：完成后回复设计系统版本号、提交号和设计系统的改动；发现后端问题时带证据发给后端。后端再核对客户端调用是否符合接口约定，并看 CI。
 - 转达用户的同意时附上用户原话。用户说过不做的事，不主动转交。
+
+## 远程部署
+
+- 会话分工新增 🚀部署：负责生产服务器上的部署、升级、回滚、备份恢复和巡检，不改业务代码；发现应用问题带证据转给对应会话。
+- 服务器：VMware 上的 Ubuntu 24.04，x86_64，2 核、3.8 GiB 内存、38 GiB 磁盘，用户 `mdsy`，内网地址 `10.87.11.150`（以 `ip -4 -br a` 实际输出为准）。生产容器监听 `10.87.11.150:443` 和 `:18444`，域名 `dc.90016.top`（公网）与 `dcl.90016.top`（内网）。
+- 登录：`ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server -o IdentitiesOnly=yes mdsy@frp-lab.com`，只用密钥。不在会话里输入密码，不把密码、私钥、数据库口令写进仓库或回复。
+- 目录：`/home/mdsy/dolphin-certs/` 放 `fullchain.pem`、`privkey.pem`（`*.90016.top`），只读挂载到容器 `/certs`；`/home/mdsy/dolphincloud-temp/` 放导入用的名册，名册含真实姓名，导入后在服务器上删除，不拷回仓库。
+- Docker：`mdsy` 不在 `docker` 组，需要 `sudo docker`，而 `sudo` 要密码，会话里无法执行。需要容器操作时请用户先把 `mdsy` 加入 `docker` 组（`sudo usermod -aG docker mdsy`，重新登录生效）或自己执行命令；在此之前只做只读检查（系统、磁盘、端口、日志文件、证书有效期）。
+- 部署流程：
+  1. 确认 `main` 的 CI 全部通过、`ghcr.io/hy916-cn/dolphin-cloud:main` 已发布。
+  2. 替换容器前检查：当前镜像与摘要、环境变量、端口、挂载（`dolphin-data:/data`、证书只读）、健康状态，并先触发备份、确认备份文件存在。
+  3. 新容器保持原有配置：`DOLPHIN_DOMAIN`、`BACKUP_RECIPIENT`（age 公钥，缺它会产生未加密备份）、`--restart unless-stopped`、停止超时 120 秒。
+  4. 启动后核对健康状态、`/config.js` 和登录页，以及公网与内网两个域名；失败按 PHASE-1.md §9.5 回滚到上一镜像。
+- 巡检：磁盘余量（20 GiB 以下要处理）、容器健康、证书到期日、最近一次备份时间。
+- 变更记录：每次部署在 ACCEPTANCE.md 当天一节写明镜像摘要、时间、核对结果。
 
 ## 经验
 
