@@ -97,7 +97,8 @@
 - 服务器：VMware 上的 Ubuntu 24.04，x86_64，2 核、3.8 GiB 内存、38 GiB 磁盘，用户 `mdsy`，内网地址 `10.87.11.150`（以 `ip -4 -br a` 实际输出为准）。生产容器监听 `10.87.11.150:443` 和 `:18444`，域名 `dc.90016.top`（公网）与 `dcl.90016.top`（内网）。
 - 登录：`ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server -o IdentitiesOnly=yes mdsy@frp-lab.com`，只用密钥。不在会话里输入密码，不把密码、私钥、数据库口令写进仓库或回复。
 - 目录：`/home/mdsy/dolphin-certs/` 放 `fullchain.pem`、`privkey.pem`（`*.90016.top`），只读挂载到容器 `/certs`；`/home/mdsy/dolphincloud-temp/` 放导入用的名册，名册含真实姓名，导入后在服务器上删除，不拷回仓库。
-- Docker：`mdsy` 不在 `docker` 组，需要 `sudo docker`，而 `sudo` 要密码，会话里无法执行。需要容器操作时请用户先把 `mdsy` 加入 `docker` 组（`sudo usermod -aG docker mdsy`，重新登录生效）或自己执行命令；在此之前只做只读检查（系统、磁盘、端口、日志文件、证书有效期）。
+- Docker：`mdsy` 已在 `docker` 组，可直接用 `docker`；`sudo` 要密码，会话里不用。改 `/etc/docker/` 等需要 root 的操作，由用户执行，给出完整命令。Docker Hub 直连不通，靠 `/etc/docker/daemon.json` 的 `registry-mirrors`（4 个，最前面是 `1ms.run` 专属地址，拉 nginx 约 10 秒）；改镜像源用 `sudo systemctl reload docker`，不要 `restart`（未开 `live-restore`，会停掉生产容器）。`ghcr.io` 直连可用。
+- 现状：容器 `dolphin-cloud`，镜像 `dolphin-cloud:local-amd64`（本机构建，尚未换成 ghcr 的 `main`），挂载 `dolphin-data:/data`、PostgreSQL 匿名数据卷、`/etc/dolphin-cloud/Caddyfile`、证书目录（只读）；每天 02:00 自动备份到 `/data/backups`（age 加密）；证书到期 2027-01-26。
 - 部署流程：
   1. 确认 `main` 的 CI 全部通过、`ghcr.io/hy916-cn/dolphin-cloud:main` 已发布。
   2. 替换容器前检查：当前镜像与摘要、环境变量、端口、挂载（`dolphin-data:/data`、证书只读）、健康状态，并先触发备份、确认备份文件存在。
