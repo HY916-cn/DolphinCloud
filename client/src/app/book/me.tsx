@@ -1,6 +1,7 @@
 import { BookPages, DIVISIONS, Icon, link, PassbookPage, SaveLogin, signed, SignOut, useCloseBook, useTerm, ViewSwitch } from '@/components';
 import { nameChop } from '@/lib/chop';
 import { formatAmount } from '@/lib/format';
+import { classOf } from '@/lib/search';
 import { useMe } from '@/lib/session';
 
 const STATUS = { normal: '在读', frozen: '已冻结', graduated: '已毕业' } as const;
@@ -20,7 +21,7 @@ export default function BookMe() {
         <dl className="dc-pb-fields">
           <dt>户名</dt><dd>{s.name}</dd>
           <dt>账号</dt><dd>{s.student_no}</dd>
-          <dt>班级</dt><dd>{s.class_label ?? `${s.class_no} 班`}</dd>
+          <dt>班级</dt><dd>{classOf(s)}</dd>
           <dt>学部</dt><dd>{DIVISIONS[s.division]}</dd>
           <dt>学届</dt><dd>{s.cohort} 届</dd>
           <dt>账户状态</dt><dd>{term ? STATUS[term.status] : '…'}</dd>

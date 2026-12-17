@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Desk, Icon, Notice, noticePages, OutputSheet, Summary, today, type NoticeAccount } from '@/components';
@@ -7,15 +7,15 @@ import { formatAmount } from '@/lib/format';
 import { formatSize } from '@/lib/public';
 import { checkRoster, HEADER, MAX_ROSTER_BYTES, MAX_ROSTER_ROWS, rosterRows, type RosterProblem, type RosterRow } from '@/lib/roster';
 import { call } from '@/lib/rpc';
-import { supabase } from '@/lib/supabase';
+import { usePromotion } from '@/lib/students';
 
 type Failure = { title: string; text: string };
 type Stage =
   | { kind: 'pick'; error?: Failure }
   | { kind: 'checked'; file: string; rows: RosterRow[]; problems: RosterProblem[]; hints: RosterProblem[] }
   | { kind: 'importing'; done: number; total: number }
-  | { kind: 'done'; created: NoticeAccount[]; updated: number; error?: Failure };
-type Imported = { created: number; updated: number; accounts: NoticeAccount[] };
+  | { kind: 'done'; created: NoticeAccount[]; updated: number; graduated: number; error?: Failure };
+type Imported = { created: number; updated: number; graduated: number; accounts: NoticeAccount[] };
 
 const BATCH = 100;
 const xlsx = () => import('xlsx'); // SheetJS loads only on this page
@@ -35,14 +35,7 @@ export default function ImportRoster() {
   const [stage, setStage] = useState<Stage>({ kind: 'pick' });
   const [saving, setSaving] = useState(false);
   const [reading, setReading] = useState(false);
-  const promotion = useQuery({
-    queryKey: ['setting', 'promotion_date'],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('settings').select('value').eq('key', 'promotion_date').single();
-      if (error) throw error;
-      return data.value as string;
-    },
-  });
+  const promotion = usePromotion();
 
   // At most 5 MB, looked at before reading; at most 5,000 students, counted before checking (design system data.md
   // 「名册导入」). Only the first 5,000 rows past the header are parsed, so a long sheet is not read whole. While it is
@@ -80,26 +73,28 @@ export default function ImportRoster() {
   async function run(rows: RosterRow[]) {
     const created: NoticeAccount[] = [];
     let updated = 0;
+    let graduated = 0;
     for (let i = 0; i < rows.length; i += BATCH) {
       setStage({ kind: 'importing', done: i, total: rows.length });
       try {
         const r = await call<Imported>('import_roster', { p_rows: rows.slice(i, i + BATCH) }, 60_000);
         created.push(...r.accounts);
         updated += r.updated;
+        graduated += r.graduated;
       } catch (err) {
         const e = err instanceof AppError ? err : new AppError('');
         const at = typeof e.detail.row === 'number' ? rows[i + e.detail.row - 1] : null;
-        const { title, text } = explain(e.code, { ...e.detail, row: undefined });
+        const { title, text } = explain(e.code, { ...e.detail, row: undefined, cohort: at?.cohort });
         const error = { title, text: `${at ? `学号 ${at.student_no}：` : ''}${text}前 ${i} 人已导入${created.length ? `，其中新开户 ${created.length} 人，请先保存这些人的开户通知单` : ''}；改好名册后再导入一次即可，已导入的学号只更新信息，不会重复开户。` };
         // Batches already imported have passwords shown nowhere else: keep their notices within reach.
-        setStage(created.length ? { kind: 'done', created, updated, error } : { kind: 'pick', error });
+        setStage(created.length ? { kind: 'done', created, updated, graduated, error } : { kind: 'pick', error });
         return;
       } finally {
         queryClient.invalidateQueries({ queryKey: ['admin-students'] });
         queryClient.invalidateQueries({ queryKey: ['roster'] }); // the counter on this device finds the new students at once
       }
     }
-    setStage({ kind: 'done', created, updated });
+    setStage({ kind: 'done', created, updated, graduated });
   }
 
   return (
@@ -141,7 +136,7 @@ export default function ImportRoster() {
         </section>
       ) : (
         <section className="dc-stack dc-enter">
-          {stage.hints.map((h) => <Notice key={h.row} icon="warning" title={`第 ${h.row} 行：${h.text}`} />)}
+          {stage.hints.map((h, i) => <Notice key={i} icon="warning" title={`第 ${h.row} 行：${h.text}`} />)}
           <div className="dc-card">
             <h2 className="heading">核对名册</h2>
             <Summary rows={[
@@ -176,7 +171,7 @@ export default function ImportRoster() {
             <span className="dc-result-badge dc-pop"><Icon name={stage.error ? 'warning' : 'success'} /></span>
             <h1 className="display dc-enter" style={{ '--i': 1 } as React.CSSProperties}>{stage.error ? '导入中断' : '导入完成'}</h1>
             <p className="dc-result-lead dc-enter" style={{ '--i': 2 } as React.CSSProperties}>
-              新开户 <b>{stage.created.length}</b> 人，更新 <b>{stage.updated}</b> 人
+              新开户 <b>{stage.created.length}</b> 人{stage.graduated > 0 && <>（其中已毕业 <b>{stage.graduated}</b> 人）</>}，更新 <b>{stage.updated}</b> 人
             </p>
             {stage.created.length > 0 && (
               <p className="dc-top-sub dc-enter" style={{ '--i': 3 } as React.CSSProperties}>请打印开户通知单（每人一页），发给学生本人，提醒尽快登录并设置新密码。</p>

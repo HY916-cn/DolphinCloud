@@ -2,8 +2,11 @@ import { pinyin } from 'pinyin-pro';
 
 // Finding a student at the counter (PHASE-1.md §7.5): by student number, name, full pinyin, pinyin initials or class.
 // Each roster entry is indexed once; a query matches when it starts or appears in one of these keys.
-export type Searchable = { student_no: string; name: string; class_label: string | null; class_no: number };
+export type Searchable = { student_no: string; name: string; class_label: string | null; cohort: number; class_no: number };
 export type Indexed<T> = { row: T; keys: string[] };
+// Where a student's class is written (design system data.md「已毕业学生」): the class, or for a graduated or closed
+// student (and one past their division's grades), who has none, only the cohort.
+export const classOf = (s: { class_label: string | null; cohort: number }) => s.class_label ?? `${s.cohort} 届`;
 
 const norm = (s: string) => s.toLowerCase().replace(/[\s()（）·]/g, '');
 
@@ -14,7 +17,7 @@ export function indexRoster<T extends Searchable>(rows: T[]): Indexed<T>[] {
       row,
       // Order is rank: number, name, initials, pinyin, class.
       keys: [row.student_no, row.name, syllables.map((s) => s[0]).join(''), syllables.join(''),
-        norm(row.class_label ?? `${row.class_no}班`)].map(norm),
+        norm(classOf(row))].map(norm),
     };
   });
 }
@@ -24,7 +27,7 @@ export type Scope =
   | { kind: 'division'; division: 'primary' | 'junior'; label: string; note: string }
   | { kind: 'class'; division: 'primary' | 'junior'; cohort: number; class_no: number; label: string; note: string }
   | { kind: 'student'; student_no: string; label: string; note: string };
-type ScopeRow = Searchable & { division: 'primary' | 'junior'; cohort: number };
+type ScopeRow = Searchable & { division: 'primary' | 'junior' };
 const DIVISIONS = [['primary', '小学部', 'xxb'], ['junior', '初中部', 'czb']] as const;
 
 // The 学部 and classes whose names match the query (as 搜索 matches a class), then the students searchRoster finds.
@@ -44,7 +47,7 @@ export function findScopes<T extends ScopeRow>(index: Indexed<T>[], query: strin
     }
   }
   const students: Scope[] = searchRoster(index, query, limit).map((r) => ({
-    kind: 'student', student_no: r.student_no, label: r.name, note: `${r.class_label ?? `${r.class_no}班`} · 学号 ${r.student_no}`,
+    kind: 'student', student_no: r.student_no, label: r.name, note: `${classOf(r)} · 学号 ${r.student_no}`,
   }));
   return [...divisions, ...classes.values(), ...students];
 }

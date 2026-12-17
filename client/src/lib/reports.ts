@@ -2,7 +2,7 @@ import { NO_FILTER, type Filter } from '@/components/Filter';
 import type { LedgerRow } from '@/components/Ledger';
 import { renderDoc, type Block } from './doc';
 import { formatAmount, formatTime, maskName } from './format';
-import type { Scope } from './search';
+import { classOf, type Scope } from './search';
 import { readAll, supabase } from './supabase';
 
 // 报表 (PHASE-1.md §6.8, §7.9): the shape bank_report returns and the arguments it is read with; the report printed
@@ -77,7 +77,7 @@ export async function ledgerSheet(select: string, f: LedgerFilter, fullNames: bo
     // formatTime against 1970 always writes the year.
     ...rows.map((r) => [
       r.txn_no, formatTime(r.created_at, new Date(0)), r.student_no, shownName(r, fullNames),
-      r.students?.class_label ?? '', TYPE[r.type], r.amount, r.payment && r.type !== 'opening' ? PAYMENT[r.payment] : '', r.balance_delta,
+      r.students ? classOf(r.students) : '', TYPE[r.type], r.amount, r.payment && r.type !== 'opening' ? PAYMENT[r.payment] : '', r.balance_delta,
       r.balance_after, r.txn_items?.map((i) => `${i.name} × ${i.qty}`).join('、') ?? '', r.operator?.display_name ?? '',
       r.status === 'reversed' ? '已冲正' : '正常', r.reason ?? '',
     ]),
@@ -94,7 +94,7 @@ export async function ledgerPages(select: string, f: LedgerFilter, fullNames: bo
     { kind: 'stats', items: [['存款', `${formatAmount(sum('deposit'))} HTB`], ['取款', `${formatAmount(sum('withdraw'))} HTB`],
       ['兑换', `${formatAmount(sum('purchase'))} HTB`], ['已冲正', `${rows.filter((r) => r.status === 'reversed').length} 笔`]] },
     { kind: 'table', head: ['时间', '交易号', '学生', '班级', '业务', '金额', '余额变动', '经办人', '状态'],
-      rows: rows.map((r) => [formatTime(r.created_at, new Date(0)), r.txn_no, shownName(r, fullNames), r.students?.class_label ?? '', business(r),
+      rows: rows.map((r) => [formatTime(r.created_at, new Date(0)), r.txn_no, shownName(r, fullNames), r.students ? classOf(r.students) : '', business(r),
         r.amount, r.balance_delta, r.operator?.display_name ?? '', r.status === 'reversed' ? '已冲正' : '正常']) },
   ]);
 }

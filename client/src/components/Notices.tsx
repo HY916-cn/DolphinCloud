@@ -2,6 +2,7 @@ import { renderDoc, type Block } from '@/lib/doc';
 import { formatAmount, shanghai } from '@/lib/format';
 import { A4, type PdfPage } from '@/lib/pdf';
 import { PAID_ROLES } from '@/lib/salary';
+import { classOf } from '@/lib/search';
 import { ROLES, type Role } from '@/lib/session';
 import { icons, type IconName } from '@/theme/icons';
 import { today } from './DatePicker';
@@ -10,8 +11,6 @@ import { OutputSheet } from './Output';
 export type NoticeStudent = { student_no: string; name: string; class_label: string | null; cohort: number; class_no: number };
 // A student with the initial password the server gave them (import_roster, reissue_passwords, reset_password).
 export type NoticeAccount = NoticeStudent & { password: string };
-
-const classOf = (s: NoticeStudent) => s.class_label ?? `${s.cohort} 届 ${s.class_no} 班`;
 
 // The students by class (newest cohort first), each class in student-number order.
 function byClass<T extends NoticeStudent>(students: T[]) {

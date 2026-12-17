@@ -11,12 +11,14 @@ import { formatAmount, formatTime } from '@/lib/format';
 import { useNewRows } from '@/lib/motion';
 import { call } from '@/lib/rpc';
 import { bankAdmin, managesLogins, useMe } from '@/lib/session';
-import { DIVISION, STATUS, useStudent, type AdminStudent } from '@/lib/students';
+import { pastGrades } from '@/lib/roster';
+import { DIVISION, STATUS, usePromotion, useStudent, type AdminStudent } from '@/lib/students';
 import { supabase } from '@/lib/supabase';
 import { toTxn, type TxnRow } from '@/lib/txns';
 
 type Status = Exclude<AdminStudent['status'], 'closed'>;
-// The changes open from each status (set_student_status): a frozen account is unfrozen; a graduate can be restored.
+// The changes open from each status (set_student_status): a frozen account is unfrozen; a graduate can be restored,
+// unless their cohort is past the division's grades: such a student only stays graduated (design system data.md「已毕业学生」).
 const NEXT: Record<Status, Status[]> = { normal: ['frozen', 'graduated'], frozen: ['normal'], graduated: ['normal'] };
 type Change = { label: (s: AdminStudent) => string; title: (s: AdminStudent) => string; text: (s: AdminStudent) => string; done: string };
 const CHANGE: Record<Status, Change> = {
@@ -46,6 +48,7 @@ export default function Student() {
   const manages = managesLogins(me);
   const queryClient = useQueryClient();
   const student = useStudent(no);
+  const promotion = usePromotion();
   const txns = useQuery({
     queryKey: ['admin-student-txns', no],
     enabled: money,
@@ -61,6 +64,7 @@ export default function Student() {
   const [result, setResult] = useState<{ tone: 'success' | 'danger'; title: string; text: string } | null>(null);
   const [notice, setNotice] = useState<{ account: NoticeAccount; at: Date } | null>(null);
   const s = student.data;
+  const past = !!s && !!promotion.data && pastGrades(s.division, s.cohort, promotion.data);
 
   async function run(action: 'reset' | Status) {
     setConfirm(null);
@@ -95,7 +99,7 @@ export default function Student() {
                   {s.name}
                   {s.status !== 'normal' && <> <span className="dc-tag dc-tag-danger"><Icon name="warning" />{STATUS[s.status]}</span></>}
                 </div>
-                <div className="dc-person-meta"><span>{classOf(s)}</span> · <span>{s.cohort} 届</span> · <span>学号 {s.student_no}</span></div>
+                <div className="dc-person-meta"><span>{classOf(s)}</span>{s.class_label && <> · <span>{s.cohort} 届</span></>} · <span>学号 {s.student_no}</span></div>
               </div>
               {s.accounts && <div className="dc-person-side">{formatAmount(s.accounts.balance)}<small>当前余额 HTB</small></div>}
             </div>
@@ -108,8 +112,9 @@ export default function Student() {
                 ['开户时间', formatTime(s.opened_at)],
               ]} />
             </div>
+            {past && s.status !== 'closed' && <p className="dc-caption">已超出本学部年级，只能保持毕业。</p>}
             {manages && s.status !== 'closed' && <button className="dc-btn dc-btn-secondary" type="button" onClick={() => { setResult(null); setConfirm('reset'); }}>重置密码</button>}
-            {teacher && s.status !== 'closed' && NEXT[s.status].map((to) => (
+            {teacher && s.status !== 'closed' && NEXT[s.status].filter((to) => !past || to === 'graduated').map((to) => (
               <button key={to} className={`dc-btn dc-btn-ghost ${to === 'normal' ? '' : 'is-danger'}`} type="button"
                 onClick={() => { setResult(null); setConfirm(to); }}>{CHANGE[to].label(s)}</button>
             ))}

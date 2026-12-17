@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { formatAmount, niceMax } from '@/lib/format';
-import { findScopes, type Scope } from '@/lib/search';
+import { classOf, findScopes, type Scope } from '@/lib/search';
 import { useStudents } from '@/lib/students';
 import { ListLoading } from './Skeleton';
 import { TimePicker } from './TimePicker';
@@ -17,7 +17,7 @@ export function ScopePicker({ value, onChange }: { value: Scope | null; onChange
   const found = useMemo(() => findScopes(students.data?.index ?? [], query), [students.data, query]);
   const pick = (s: Scope | null) => { onChange(s); setQuery(''); };
   const row = value?.kind === 'student' ? students.data?.rows.find((r) => r.student_no === value.student_no) : undefined;
-  const shown = row ? `${row.name} · ${row.class_label ?? `${row.class_no}班`} · 学号 ${row.student_no}` : value && `${value.label} · ${value.note}`;
+  const shown = row ? `${row.name} · ${classOf(row)} · 学号 ${row.student_no}` : value && `${value.label} · ${value.note}`;
 
   return (
     <div className="dc-stack" role="group" aria-label="学生范围">

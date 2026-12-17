@@ -5,6 +5,7 @@ import {
 } from '@/components';
 import { heldValue } from '@/lib/wealth';
 import { formatAmount, formatCenti, greeting } from '@/lib/format';
+import { classOf } from '@/lib/search';
 import { useRecent } from '@/lib/ledger';
 import { homeLoanLine, openLoan } from '@/lib/loans';
 import { pendingNote } from '@/lib/rates';
@@ -48,7 +49,7 @@ export default function BookAccount() {
         <dl className="dc-pb-fields">
           <dt>户名</dt><dd>{student.name}</dd>
           <dt>账号</dt><dd>{student.student_no}</dd>
-          <dt>班级</dt><dd>{student.class_label ?? `${student.class_no} 班`}</dd>
+          <dt>班级</dt><dd>{classOf(student)}</dd>
           <dt>学部</dt><dd>{DIVISIONS[student.division]}</dd>
           <dt>储种</dt><dd>活期储蓄 · 海豚币（HTB）</dd>
         </dl>

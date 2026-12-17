@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { savedAccounts } from '@/lib/accounts';
 import { useDuty } from '@/lib/duty';
 import { formatAmount } from '@/lib/format';
+import { classOf } from '@/lib/search';
 import { PAID_ROLES, type PaidRole } from '@/lib/salary';
 import { roleOf, ROLES, type Me, type Student } from '@/lib/session';
 import { Avatar } from './Avatar';
@@ -56,7 +57,7 @@ export function MeView({ me }: { me: Me }) {
         <div className="dc-person-main">
           <div className="dc-person-name">{me.profile.display_name}</div>
           <div className="dc-person-meta">
-            {s ? <><span>{s.class_label ?? `${s.class_no} 班`}</span> · <span>学号 {s.student_no}</span></>
+            {s ? <><span>{classOf(s)}</span> · <span>学号 {s.student_no}</span></>
               : <><span>{me.roles.map((r) => ROLES[r]).join('、') || '未分配身份'}</span> · <span>账号 {me.profile.login_id}</span></>}
           </div>
         </div>

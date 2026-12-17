@@ -58,7 +58,7 @@ export const offlineQueue = createQueue({ get, set });
 
 // The roster a teller account last read, so names and classes can be checked while offline. Removed when that
 // account signs out on this device.
-export type RosterEntry = { student_no: string; name: string; class_label: string | null; class_no: number; status: string };
+export type RosterEntry = { student_no: string; name: string; class_label: string | null; cohort: number; class_no: number; status: string };
 export const saveRoster = (accountId: string, rows: RosterEntry[]) => set(`roster:${accountId}`, rows);
 export const cachedRoster = async (accountId: string) => ((await get(`roster:${accountId}`)) as RosterEntry[] | undefined) ?? [];
 export const dropRoster = (accountId: string) => del(`roster:${accountId}`);

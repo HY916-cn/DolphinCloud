@@ -4,6 +4,7 @@ import {
 } from '@/components';
 import { heldValue } from '@/lib/wealth';
 import { formatAmount, formatCenti, greeting } from '@/lib/format';
+import { classOf } from '@/lib/search';
 import { useRecent } from '@/lib/ledger';
 import { homeLoanLine, openLoan } from '@/lib/loans';
 import { useNewRows } from '@/lib/motion';
@@ -32,7 +33,7 @@ export default function StudentHome() {
   const loan = loans.data && homeLoanLine(openLoan(loans.data));
 
   return (
-    <Page title={`${greeting()}，${student.name}`} sub={`${student.class_label ?? `${student.class_no} 班`} · 学号 ${student.student_no}`}>
+    <Page title={`${greeting()}，${student.name}`} sub={`${classOf(student)} · 学号 ${student.student_no}`}>
       {term.error || txns.error ? (
         <Notice tone="danger" title="暂时无法读取账户">请检查网络后刷新页面。</Notice>
       ) : (

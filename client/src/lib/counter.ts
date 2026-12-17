@@ -53,7 +53,7 @@ export const repayLoan = (id: string, loanId: string, amount: number, payment: '
 export const reverseTxn = (id: string, originalId: string, reason: string) =>
   call<TxnResult>('reverse_txn', { p_id: id, p_original_id: originalId, p_reason: reason });
 
-export const classOf = (s: Pick<Student, 'class_label' | 'class_no'>) => s.class_label ?? `${s.class_no} 班`;
+export { classOf } from './search';
 
 // Counter settings. The last copy read is kept on the device so the offline counter still knows the faces.
 export type Settings = { denominations: number[]; single: Record<string, number>; daily: Record<string, number> };
@@ -103,7 +103,7 @@ export function useRoster(accountId: string) {
     retry: false,
     queryFn: async () => {
       const data = await withTimeout(5000, (signal) => readAll((from, to) => supabase.from('students')
-        .select('student_no,name,class_no,class_label,status').neq('status', 'closed').order('student_no').range(from, to).abortSignal(signal).retry(false))).catch(() => null);
+        .select('student_no,name,class_no,class_label,status,cohort').neq('status', 'closed').order('student_no').range(from, to).abortSignal(signal).retry(false))).catch(() => null);
       if (data) await saveRoster(accountId, data);
       const roster = data ?? await cachedRoster(accountId);
       if (!data && !roster.length) throw new Error('no roster on this device');
@@ -119,7 +119,7 @@ export const newId = () => crypto.randomUUID();
 export type DayTxn = {
   id: string; txn_no: string; type: 'deposit' | 'withdraw' | 'purchase' | 'reversal' | 'term_open' | 'term_close' | 'wealth_buy' | 'wealth_close' | 'loan' | 'repay'; amount: number; balance_delta: number; payment: 'account' | 'cash' | null;
   status: 'normal' | 'reversed'; reason: string | null; created_at: string; student_no: string;
-  students: { name: string; class_no: number; class_label: string | null; status: string } | null;
+  students: { name: string; cohort: number; class_no: number; class_label: string | null; status: string } | null;
   txn_items: { name: string; qty: number }[];
 };
 export function useMyDay(operatorId: string, enabled = true) {
@@ -128,7 +128,7 @@ export function useMyDay(operatorId: string, enabled = true) {
     enabled,
     queryFn: async () => {
       const { data, error } = await supabase.from('txns')
-        .select('id,txn_no,type,amount,balance_delta,payment,status,reason,created_at,student_no,students(name,class_no,class_label,status),txn_items(name,qty)')
+        .select('id,txn_no,type,amount,balance_delta,payment,status,reason,created_at,student_no,students(name,cohort,class_no,class_label,status),txn_items(name,qty)')
         .eq('operator_id', operatorId).in('type', ['deposit', 'withdraw', 'purchase', 'reversal', 'term_open', 'term_close', 'wealth_buy', 'wealth_close', 'loan', 'repay']).order('seq', { ascending: false });
       if (error) throw error;
       return data as unknown as DayTxn[];

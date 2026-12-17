@@ -6,6 +6,8 @@ assert.deepEqual(explain('STALE_DUTY', { started_at: '2026-11-08T23:45:00Z' }),
 assert.equal(explain('TERM_NOT_ENDED', { ends_on: '2027-01-20' }).text, '1月20日 之后才能结转。');
 assert.equal(explain('TERM_OVERLAP', { term: '2026 学年第一学期' }).text, '和「2026 学年第一学期」的日期重叠，请调整开始日或结束日。');
 assert.equal(explain('INVALID_INPUT', { field: 'starts_on' }).text, '请检查开始日。');
+assert.equal(explain('INVALID_INPUT', { row: 3, field: 'cohort', cohort: 2027 }).text, '2027 届尚未入学，请核对学届。');
+assert.equal(explain('INVALID_INPUT', { field: 'status' }).title, '该学生已超出本学部年级，只能保持毕业。');
 assert.equal(explain('INVALID_INPUT', { field: 'term_rates' }).text, '请检查定期周利率。');
 
 // 冲正 of an 开户, 调账, 定期转回 or 理财转回 by anyone but the bank admin.

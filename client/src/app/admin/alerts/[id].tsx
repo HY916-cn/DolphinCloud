@@ -50,7 +50,7 @@ function Handle({ a, handles, onDone }: { a: Alert; handles: boolean; onDone: ()
     queryKey: ['students', a.student_no, 'class'],
     enabled: !!a.student_no && a.kind !== 'credit_switch',
     queryFn: async () => {
-      const { data, error } = await supabase.from('students').select('class_label,class_no').eq('student_no', a.student_no!).maybeSingle();
+      const { data, error } = await supabase.from('students').select('class_label,cohort').eq('student_no', a.student_no!).maybeSingle();
       if (error) throw error;
       return data;
     },

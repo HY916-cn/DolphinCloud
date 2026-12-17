@@ -157,6 +157,10 @@ export function explain(code: string, d: Detail = {}): { title: string; text: st
       if (d.wealth && d.field === 'close') return { title: '收盘价有误', text: '收盘价要大于 0，与前一收盘价相比涨跌在 −50% 到 50% 之间。' };
       if (d.wealth && d.field === 'day') return { title: '日期有误', text: '只能登记已经过去的工作日。' };
       if (d.wealth && d.field === 'note') return { title: '说明有误', text: '请写明数据从哪里来，最多 200 字。' };
+      // Graduation (design system data.md「名册导入（后台）」「已毕业学生」): `cohort` is the import page's own, from the row the
+      // server names; set_student_status refuses to bring a student past the grades back to 在读 or 冻结.
+      if (d.field === 'cohort' && d.cohort) return { title: '填写有误', text: `${d.cohort} 届尚未入学，请核对学届。` };
+      if (d.field === 'status') return { title: '该学生已超出本学部年级，只能保持毕业。', text: '' };
       if (d.field === 'loan_id' && d.status) return { title: '这笔贷款不能还款', text: d.status === 'closed' ? '这笔贷款已经结清。' : '这笔贷款已经作废。' };
       return { title: '填写有误', text: `请检查${d.row ? `第 ${d.row} 行的` : ''}${FIELDS[String(d.field)] ?? '填写的内容'}。` };
     case 'ALREADY_EXISTS':

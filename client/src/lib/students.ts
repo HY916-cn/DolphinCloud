@@ -27,6 +27,18 @@ export function useStudents() {
   });
 }
 
+// The day each school year starts (参数「升年级日期」, MM-DD), which grades are counted from (lib/roster.ts gradeOf).
+export function usePromotion() {
+  return useQuery({
+    queryKey: ['setting', 'promotion_date'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('settings').select('value').eq('key', 'promotion_date').single();
+      if (error) throw error;
+      return data.value as string;
+    },
+  });
+}
+
 export function useStudent(no: string) {
   return useQuery({
     queryKey: ['admin-students', no],
