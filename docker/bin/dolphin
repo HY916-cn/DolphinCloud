@@ -1,5 +1,5 @@
 #!/bin/bash
-# Operations CLI: dolphin create-admin <login> | reset-admin | backup | backups | restore <file> | check | jobs [run|fetch|clean] | status | health | ready
+# Operations CLI: dolphin create-admin <login> | reset-admin | backup | backups | restore <file> | check | import-openings [--check] | jobs [run|fetch|clean] | status | health | ready
 # With BACKUP_RECIPIENT (an age public key) backups are encrypted to it (.tar.gz.age); restoring one reads the
 # matching private key from stdin: docker exec -i dolphincloud dolphin restore <file> < backup-key.txt
 set -euo pipefail
@@ -278,6 +278,45 @@ check() {
   [ -n "${BACKUP_RECIPIENT:-}" ] || echo "Warning: BACKUP_RECIPIENT is not set, so backups are not encrypted" >&2
 }
 
+# 迁入期初余额 (PHASE-1.md §6.5): stdin is a CSV of two columns, student number and amount (HTB), one student per line;
+# a first line whose amount is text with no digit is a header (said on stderr), blank lines are skipped. Each student gets one `opening`
+# (app_private.import_openings); with --check nothing is written. A bad row refuses the whole batch, named by its line.
+import_openings() {
+  local check=false json lines out row
+  case "${1:-}" in --check) check=true ;; '') ;; *) echo "usage: dolphin import-openings [--check] < file.csv" >&2; exit 2 ;; esac
+  [ -t 0 ] && { echo "usage: dolphin import-openings [--check] < file.csv (docker exec -i)" >&2; exit 2; }
+  # Each row as "<line>\t<student_no>\t<amount as JSON>": a whole number stays a number, anything else goes as text
+  # for the function to refuse. Quotes around a field, spaces, a BOM and CR line ends are dropped.
+  out=$(sed '1s/^\xEF\xBB\xBF//; s/\r$//' | awk -F',' '
+    { line = $0; gsub(/^[ \t]+|[ \t]+$/, "", line) }
+    line == "" { next }
+    NF != 2 { printf "line %d: expected 2 columns (student number, amount), found %d\n", NR, NF > "/dev/stderr"; bad = 1; next }
+    { no = $1; amt = $2
+      gsub(/^[ \t"]+|[ \t"]+$/, "", no); gsub(/^[ \t"]+|[ \t"]+$/, "", amt)
+      if (!seen++ && amt != "" && amt !~ /[0-9]/) { printf "line %d is taken as the header: %s\n", NR, line > "/dev/stderr"; next }
+      gsub(/[\\"]/, "\\\\&", no)
+      if (amt ~ /^[+-]?[0-9]+$/) { sub(/^\+/, "", amt); neg = sub(/^-/, "", amt); sub(/^0+/, "", amt); if (amt == "") amt = "0"; else if (neg) amt = "-" amt }
+      else { gsub(/[\\"]/, "\\\\&", amt); amt = "\"" amt "\"" }
+      printf "%d\t%s\t%s\n", NR, no, amt }
+    END { exit bad }') || { echo "Nothing was written." >&2; exit 1; }
+  [ -n "$out" ] || { echo "No rows on stdin; nothing was written." >&2; exit 1; }
+  lines=$(cut -f1 <<<"$out")
+  json="[$(awk -F'\t' '{ printf "%s{\"student_no\":\"%s\",\"amount\":%s}", (NR > 1 ? "," : ""), $2, $3 }' <<<"$out")]"
+  ready
+  if ! out=$(psql_ -qAt -v rows="$json" -v check="$check" 2>&1 <<'SQL'
+\set SHOW_CONTEXT never
+select jsonb_pretty(app_private.import_openings(:'rows'::jsonb, :'check'::boolean));
+SQL
+); then
+    echo "$out" >&2
+    row=$(sed -n 's/^DETAIL: .*"row": *\([0-9][0-9]*\).*/\1/p' <<<"$out")
+    [ -n "$row" ] && echo "Row $row is line $(sed -n "${row}p" <<<"$lines") of the input." >&2
+    echo "Nothing was written." >&2
+    exit 1
+  fi
+  echo "$out"
+}
+
 # The scheduled jobs (PHASE-2.md §13): how far each has got, its last success and its last failure, and the current term.
 jobs_show() {
   ready
@@ -410,6 +449,7 @@ case "${1:-}" in
   create-admin) create_admin "${2:-}" ;;
   reset-admin) reset_admin ;;
   check)   check ;;
+  import-openings) import_openings "${2:-}" ;;
   jobs)    case "${2:-}" in run) jobs_run ;; fetch) jobs_fetch ;; clean) jobs_clean ;; *) jobs_show ;; esac ;;
   storage-key) storage_key ;;
   backup)  backup ;;
@@ -422,5 +462,5 @@ case "${1:-}" in
            if [ -n "${BACKUP_RECIPIENT:-}" ]; then echo "backups encrypted to: $BACKUP_RECIPIENT"; else echo "backups encrypted: no (set BACKUP_RECIPIENT)"; fi
            jobs_status ;;
   health)  health ;;
-  *) echo "usage: dolphin create-admin <login> | backup | backups | restore <file> | check | jobs [run|fetch|clean] | status | health | ready" >&2; exit 2 ;;
+  *) echo "usage: dolphin create-admin <login> | backup | backups | restore <file> | check | import-openings [--check] < file.csv | jobs [run|fetch|clean] | status | health | ready" >&2; exit 2 ;;
 esac

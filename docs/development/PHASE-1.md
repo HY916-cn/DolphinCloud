@@ -451,6 +451,7 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 | `public.hook_password_verification_attempt(event)` | Auth 登录钩子 | 每次密码校验后调用：同一账号从同一 IP（事件的 `metadata.ip_address`）15 分钟内输错 5 次，即在该 IP 锁定 15 分钟（期间从该 IP 密码正确也拒绝，返回 `LOGIN_LOCKED`；其他 IP 照常），登录成败记入 `audit_log`（`login.ok` / `login.failed` / `login.locked`，后两种带 `ip`）；只授予 `supabase_auth_admin`；事件里没有 `user_id` 时交给 Auth 自行处理 |
 | `note_login()` | 已登录的任何账号 | 登录成功后由前端调用：为本人最近 5 分钟内最新的一条 `login.ok` 补上设备号、IP 和 User-Agent；这条已有设备信息或找不到时不改动，返回 `{"noted": true / false}`；重复调用无副作用。只授予 `authenticated` |
 | `app_private.create_admin(p_login_id)` | `dolphin create-admin` | 创建银行管理员账号，显示名为「银行管理员」，返回随机初始密码；已有银行管理员时拒绝；不经 API 开放。运维员和其他工作账号由银行管理员在后台创建 |
+| `app_private.import_openings(p_rows, p_check)` | `dolphin import-openings` | 已开户学生的旧台账余额迁入，每人一笔 `opening`，见 6.5「迁入期初余额」；不经 API 开放 |
 
 ### 6.5 名册导入与账号创建
 
@@ -469,6 +470,16 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 3. 新学号：创建 `auth.users` + `auth.identities`、`profiles`、`students`、`accounts`；期初余额 > 0 时写一笔 `opening` 流水；每人生成随机初始密码，随结果返回一次。学届已超出本学部年级的学生状态为 `graduated`（已毕业，用于迁入旧账本），其余为 `normal`。学届 = 当前学年 + 1（小学部推算年级为 0、初中部为 6）的是下一学年的新生，任何时候都可以导入，状态 `normal`，`promotion_date` 之前 `class_label` 为 null；比这更晚的学届 `INVALID_INPUT`（`{"row","field":"cohort"}`）。
 4. 已存在的学号：更新姓名、学部、学届、班号，不改密码、不重复写期初流水。状态：导入行已超出本学部年级时，`normal`、`frozen` 改为 `graduated`；导入行在年级内（含下一学年的学届）、原状态为 `graduated` 且学部或学届有变化（如小学毕业后以初中部学届继续用同一学号）时改回 `normal`；学部和学届都没变时不改状态（手动标记的毕业保持）；`closed` 不变。六年级学生在升级前以同一学号、初中部下一学年的学届重新导入，保持 `normal`，`promotion_date` 前一天的每日任务不会让他毕业，从 `promotion_date` 起显示七年级。
 5. 返回 `{"created","updated","graduated","accounts"}`：`graduated` 是这批新开户中已毕业的人数；`accounts` 每人为 `{"student_no","name","division","cohort","class_no","class_label","status","password"}`，已毕业的 `class_label` 为 null。导入结束显示「新开户 N 人，更新 M 人」（有已毕业的写「新开户 N 人（其中已毕业 K 人），更新 M 人」），并提供「开户通知单」（打印或下载 PDF）：每人一页 A4 的 PDF，按班、按学号排列，每页含姓名、班级、学号、本人的初始密码、登录网址，并提示「首次登录后请立即设置新密码」。
+
+迁入期初余额（已开户的学生）：名册导入只给新开户的学生写期初；学生已经开户、旧台账的余额要迁入时，由运维在容器里执行 `dolphin import-openings`（9.3），不经界面和 API。
+
+- 输入：CSV 两列「学号,金额」，每位学生一行，金额是旧台账按学号合计的净额（1～1,000,000 HTB 的整数）。第一行的金额是不含数字的文字时作为表头跳过（在标准错误里说明），空行跳过，字段两边的空格和双引号、UTF-8 BOM、Windows 换行都去掉；列数不是 2 的行报错，什么都不写。
+- 函数 `app_private.import_openings(p_rows jsonb, p_check boolean default false)`，`p_rows` 为 `[{"student_no","amount"}]`，只有 postgres 能调用。一个事务完成，开头先锁 `job_runs` 的 `daily` 行，与 `run_daily`、补录互相等待。
+- 整批先校验，任一行不合格整批拒绝、什么都不写：学号缺失、不是文字或批内重复 `INVALID_INPUT`（`{"row","field":"student_no"}`）；金额不是 1～1,000,000 的整数 `INVALID_INPUT`（`{"row","field":"amount"}`）；学号不存在 `STUDENT_NOT_FOUND`（`{"row"}`）；已注销 `ACCOUNT_CLOSED`（`{"row"}`）。`p_rows` 不是数组 `INVALID_INPUT`（`{"field":"rows"}`）。`row` 从 1 起，按数据行计（不含表头和空行），`dolphin import-openings` 报错时同时写出它是输入的第几行。学号去掉两边空格后比较。
+- 已有 `opening` 流水的学生（不论金额、是否已冲正）跳过，不再写；同一份文件再执行一次全部跳过，账上不变。
+- 写入：其余每人一笔 `opening`，`amount = balance_delta = 金额`，`balance_after` 为当前余额加金额，`cash_delta = 0`，记在执行时刻，经办人为系统账号（`app_private.system_user()`），设备号为空；`accounts` 的 `balance`、`total_in` 同步增加。在读、冻结、毕业的账户都写入。按学号顺序写。
+- 效果：不动现金、不进任何一次上班，计入累计存入；在读学生的活期从当天起计息（当天结束时的余额含期初，冻结、毕业的照常不计息），不产生利息更正，不生成风险提醒（系统账号不是柜员，也不是补录）。货币监控里不算电子币新增、不改变银行应有现金，账户余额合计增加，兑付能力随之下降，低于 `payout_ratio_min` 时看板照常提示；看板的业务笔数不计它，当天的银行报表计入「开户」的笔数和金额。
+- `p_check = true` 时只校验并计数，不写任何东西。返回 `{"check","written","skipped","total","skipped_student_nos"}`：`written` 写入（检查时为将写入）的人数，`total` 其金额合计，`skipped_student_nos` 按输入顺序列出跳过的学号。正式执行写一条日志 `ledger.openings`（`actor_id` 为空，after 为 `{"students","total","skipped"}`），全部跳过时也写。
 
 账号写入方式：Supabase Auth 不开放注册（`GOTRUE_DISABLE_SIGNUP=true`），账号由 `security definer` 函数直接写入 `auth` schema：
 
@@ -926,6 +937,7 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 | `dolphin backups` | 列出备份文件 |
 | `dolphin restore <文件名>` | 恢复指定备份：同一时间只能有一个恢复（另一个在进行时直接拒绝），正在备份时等它结束（最多 10 分钟）→ 解包并检查（必须有 `db.dump` 和 `storage/`，`db.dump` 读不出迁移记录也拒绝）→ 比对备份的迁移（`app_migrations`）与本镜像的迁移文件，不完全相同就拒绝、什么都不动：备份来自较早的版本时提示用那个版本的镜像恢复（见 9.5「恢复其他版本的备份」），来自较新的版本时提示用那个版本的镜像，消息里写出备份时的镜像版本 → 再备份一次当前数据（失败即停止，不动任何数据）→ 停止 API 进程和定时任务 → 把备份恢复到新库 → 把图片换成备份里的 → 在一个事务里把原库改名为 `dolphin_old`、新库改名为 `postgres`，再删除 `dolphin_old` → 启动。替换前任何一步失败，库和图片保持原样；无论成功失败，停掉的服务都重新启动（已经 FATAL 的服务不影响恢复）。备份之后新增的表、函数等不会留下。恢复中途被强行终止（`kill -9`、容器被停）时，`postgres` 库总是完整的；容器重新启动时入口脚本把换到一半的图片放回原处（见 9.2）；只杀了 `dolphin` 进程、容器还在运行时服务可能停着，重新执行 `dolphin restore`：它先停下服务，把上次换到一半的图片放回原处、删除上次留下的库，再照常恢复。加密备份从标准输入读私钥：`docker exec -i dolphin-cloud dolphin restore <文件名> < backup-key.txt` |
 | `dolphin check` | 运行 `app_private.check_balances()` 并输出结果；有不一致时退出码为 1 |
+| `dolphin import-openings [--check] < 文件.csv` | 已开户学生的旧台账余额迁入（6.5「迁入期初余额」）：从标准输入读「学号,金额」两列，每人一笔 `opening`，已有期初的跳过，打印 `{"check","written","skipped","total","skipped_student_nos"}`；`--check` 只校验不写入。任一行不合格整批不写，报错写出数据行号和输入的行号，退出码为 1。要加 `-i`：`docker exec -i dolphin-cloud dolphin import-openings --check < ledger.csv` |
 | `dolphin jobs` | 定时任务（PHASE-2.md §13）每个任务处理到哪天、最后成功时间、最近一次失败，以及当前学期 |
 | `dolphin jobs run` | 立即补跑定时任务到昨天（周任务到今天的周一）；有任务失败时停在那天，退出码为 1 |
 | `dolphin jobs fetch` | 立即取理财六个品种（品种列表读不出或为空时报错、写日志 `wealth.fetch_failed`，退出码为 1）最近 10 个交易日的日线写入 `wealth_days`（PHASE-2.md §10.10），每个品种依次试腾讯、新浪（只有 A 股）、东方财富；每个品种的某一天过了它的收盘后可写入时刻（A 股 15:30、恒生指数 16:40、纳斯达克 100 次日 06:00）才写入，写入后计入净值；某个品种都取不到时写日志 `wealth.fetch_failed`，其他品种照常，有取不到的退出码为 1。`dolphin-jobs` 每天 00:05 补跑前执行它，之后每 30 分钟执行一次 |

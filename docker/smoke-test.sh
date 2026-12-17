@@ -115,6 +115,24 @@ sql "update public.settings set value = '$PARAMS' where key = 'wealth_params'"
   || fail "the failed fetches are not in audit_log (before: $LOGGED)"
 pass "dolphin jobs fetch fails and logs wealth.fetch_failed when the products cannot be read"
 
+# dolphin import-openings (PHASE-1.md §6.5): a CSV as Excel saves it (BOM, header, CRLF, quotes) into one opening; a bad
+# line refuses the batch and is named; --check writes nothing; a second run skips the student.
+sql "do \$\$ declare v uuid := app_private.create_login('smoke1@student.dolphin.internal', 'Smoke-pass-9'); begin
+  insert into public.profiles (id, login_kind, login_id, display_name, must_change_password) values (v, 'student', 'smoke1', '冒烟', false);
+  insert into public.students (student_no, user_id, name, division, cohort, class_no) values ('smoke1', v, '冒烟', 'primary', app_private.grade_of('primary', 0) - 4, 1);
+  insert into public.accounts (student_no) values ('smoke1'); end \$\$"
+CSV=$'\xEF\xBB\xBF学号,金额\r\n"smoke1", 25\r\n'
+OUT=$(printf '%s\nnobody,5\n' "$CSV" | docker exec -i "$NAME" dolphin import-openings 2>&1) && fail "import-openings passed a missing student: $OUT"
+grep -q 'STUDENT_NOT_FOUND' <<<"$OUT" && grep -q 'Row 2 is line 4 of the input' <<<"$OUT" || fail "import-openings with a missing student: $OUT"
+OUT=$(printf '%s' "$CSV" | docker exec -i "$NAME" dolphin import-openings --check 2>&1) && grep -q '"written": 1' <<<"$OUT" \
+  && grep -q '"total": 25' <<<"$OUT" || fail "import-openings --check: $OUT"
+[ "$(sql "select count(*) from public.txns where student_no = 'smoke1'")" = 0 ] || fail "import-openings wrote without being asked"
+OUT=$(printf '%s' "$CSV" | docker exec -i "$NAME" dolphin import-openings 2>&1) && grep -q '"written": 1' <<<"$OUT" || fail "import-openings: $OUT"
+OUT=$(printf '%s' "$CSV" | docker exec -i "$NAME" dolphin import-openings 2>&1) && grep -q '"skipped": 1' <<<"$OUT" || fail "import-openings again: $OUT"
+[ "$(sql "select balance || ' ' || total_in from public.accounts where student_no = 'smoke1'")" = '25 25' ] || fail "import-openings balance"
+docker exec "$NAME" dolphin check >/dev/null 2>&1 || fail "dolphin check after import-openings"
+pass "dolphin import-openings reads a CSV into one opening per student, refuses a bad batch, and runs again harmlessly"
+
 USER_ID=$(sql "select app_private.create_login('admin@staff.dolphin.internal', 'Smoke-pass-1')")
 TOKEN=$(login admin@staff.dolphin.internal Smoke-pass-1)
 [ -n "$TOKEN" ] || fail "login: $(cat "$WORK/body")"
