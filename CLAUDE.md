@@ -9,7 +9,7 @@
 | 💻后端开发 | `supabase/`、`docker/`、`.github/workflows/ci.yml`、`docs/development/`、README 的运维与测试部分；`client/e2e/` 只加用例或改测试基础设施（如 `helpers.ts` 的 `resetData()`） | `client/src/`、`design-system/` |
 | 🎨前端设计 | `design-system/` 全部内容（本会话直接改）；`client/` 的界面实现（经子会话完成，由本会话验收提交） | `supabase/`、`docker/`、后端脚本；PHASE 文档的文案与后端约定后由后端改 |
 | 🔀仓库管理 | 仓库整理、本文件、跨会话规范 | 业务代码 |
-| 🚀部署 | 生产服务器的部署、升级、回滚、巡检（见“远程部署”） | 业务代码、`design-system/` |
+| 🛠️远程部署 | 生产服务器的部署、升级、回滚、巡检（见“远程部署”） | 业务代码、`design-system/` |
 
 - 主会话负责拆分、派单、验收和小的文档改动，开发在子会话里做。
 - 同一批文件同一时间只有一个写入者。主检出目录由多个会话共用：只用 pathspec 提交自己改的文件，不用 `git add -A`，不在别人未提交的工作区上 rebase 或提交。
@@ -93,7 +93,7 @@
 
 ## 远程部署
 
-- 会话分工新增 🚀部署：负责生产服务器上的部署、升级、回滚、备份恢复和巡检，不改业务代码；发现应用问题带证据转给对应会话。
+- 会话分工新增 🛠️远程部署：负责生产服务器上的部署、升级、回滚、备份恢复和巡检，不改业务代码；发现应用问题带证据转给对应会话。
 - 服务器：VMware 上的 Ubuntu 24.04，x86_64，2 核、3.8 GiB 内存、38 GiB 磁盘，用户 `mdsy`，内网地址 `10.87.11.150`（以 `ip -4 -br a` 实际输出为准）。生产容器监听 `10.87.11.150:443` 和 `:18444`，域名 `dc.90016.top`（公网）与 `dcl.90016.top`（内网）。
 - 登录：`ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server -o IdentitiesOnly=yes mdsy@frp-lab.com`，只用密钥。不在会话里输入密码，不把密码、私钥、数据库口令写进仓库或回复。
 - 目录：`/home/mdsy/dolphin-certs/` 放 `fullchain.pem`、`privkey.pem`（`*.90016.top`），只读挂载到容器 `/certs`；`/home/mdsy/dolphincloud-temp/` 放导入用的名册，名册含真实姓名，导入后在服务器上删除，不拷回仓库。
