@@ -2,6 +2,14 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-17 · 正式服务器升级到 2069c50（`main`）
+
+- **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，摘要 `sha256:6de1d1911b457923bcf1fb8532feb597ba3805d953811dcce33d87d4a129f445`（amd64），版本 `2069c50a761736ec2c6a959e4a87027d7db91b41`；`bca4b30` 只改文档，镜像相同。本次带上新迁移 `20261230000100_next_cohort`（开学前导入下一学年新生，只改 `import_roster` 的学届校验）。镜像在本机拉取后 `docker save | gzip | ssh docker load` 传到服务器（约 5 分钟）。
+- **升级前**：`dolphin health`、`dolphin check` 通过；手动备份 `dolphin-20261217-230243.tar.gz.age`；1605 个账户、余额合计 0；旧镜像在服务器上打了回滚标签 `dolphin-cloud:prev-bd5f2d9`。
+- **替换**：沿用全部参数，包括 `DOLPHIN_PROXY_PROTOCOL=10.87.11.68/32`、`BACKUP_RECIPIENT`、`--restart unless-stopped`、停止超时 120 秒、定制 Caddyfile（与镜像的差别仍只有 `dcl.90016.top` 一行）、端口与挂载。
+- **核对**：约 10 秒变为 healthy；`dolphin health`、`dolphin check` 通过，迁移与镜像一致，升级时自动备份 `dolphin-20261217-230737.tar.gz.age`；账户 1605、余额合计 0、学生 1605，与升级前一致；`proxy.caddy` 已写入 `allow 10.87.11.68/32`；`dc.90016.top`、`dcl.90016.top` 在 443 与 18444 上 `/config.js`、登录页均 200，公网 `https://dc.90016.top/` 返回 200。
+- **待办**：自动毕业尚未运行（`student.graduate` 日志 0 条），次日 02:00 每日任务后核对人数；稳定后删除 `dolphin-cloud-old`、镜像 `dolphin-cloud:local-amd64` 与回滚标签。
+
 ## 2026-12-17 · 正式服务器升级到 bd5f2d9（`main`）
 
 - **本次运行**：线上镜像由本机构建的 `dolphin-cloud:local-amd64` 换成 `ghcr.io/hy916-cn/dolphin-cloud:main`，摘要 `sha256:5721f7cc9e81be6201ee258ba7db9f189a79b2a3267d211538dbab3e7d7dc03f`（amd64），版本 `bd5f2d97f934e10b1c7dd072e93dfa6ce03c2c8a`；`9f632da` 只改文档，镜像相同。包设为公开。服务器直接拉取 ghcr 只有约 15～100 KB/s，改为在本机拉取 amd64 镜像，`docker save | gzip | ssh docker load` 传到服务器（约 5 分钟）。
