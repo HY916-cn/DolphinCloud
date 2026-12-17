@@ -362,8 +362,10 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 
 - 数据库只保存学届（入学年份）和班号，统计、筛选都按学届；年级由学届推算，不存储。
 - 学年从参数 `promotion_date`（默认 9 月 1 日）开始。小学部年级 = 当前学年 − 学届 + 1（一至六年级），初中部年级 = 当前学年 − 学届 + 7（七至九年级）。
-- 显示时以年级班级为主、学届为辅：主文字「四年级(1)班」，旁边弱化显示「2023 届」。学届超出本学部年级范围时（已升出或尚未入学）只显示学届。
-- `app_private.grade_of(学部, 学届[, 日期])`、`app_private.class_label(学部, 学届, 班号[, 日期])` 负责推算；表查询可直接取计算列 `students?select=*,grade,class_label`。
+- 显示时以年级班级为主、学届为辅：主文字「四年级(1)班」，旁边弱化显示「2023 届」。已毕业（`graduated`）、已注销（`closed`）或学届超出本学部年级范围的学生只显示学届。
+- `app_private.grade_of(学部, 学届[, 日期])`、`app_private.class_label(学部, 学届, 班号[, 日期])` 按学届推算；`app_private.student_grade(学部, 学届, 状态[, 日期])`、`app_private.student_class_label(学部, 学届, 班号, 状态[, 日期])` 再按状态判断，已毕业、已注销时为 null。返回给客户端的学生年级和班级都按状态判断：计算列 `students?select=*,grade,class_label`、`lookup_student`、`import_roster` 和 `reissue_passwords` 的 `accounts`、`deposit_ranking`；`cohort` 照常返回。`bank_report` 的 `classes` 是班级的行，班级名只按学届和班号推算，班里已毕业、已注销的学生仍计入本班。按学部、学届、班号的筛选不看状态。
+- 自动毕业：每日任务最后一步 `app_private.graduate_students(当天)`，把 `normal`、`frozen` 且第二天的年级超出本学部（小学部过了六年级、初中部过了九年级）的学生改为 `graduated`；`closed` 不动。`promotion_date` 前一天的任务让六年级、九年级毕业；升级后第一次运行就让已经超出的学生一并毕业，补跑多天的结果与按时运行相同。有学生毕业时写一条系统日志 `student.graduate`（`{"day","count","student_nos"}`），`students` 的审计触发器照常逐行记录。毕业账户的业务规则见 PHASE-2.md。
+- 学届超出本学部年级范围的学生只能是 `graduated`：`set_student_status` 不能把他们改为 `normal` 或 `frozen`（`INVALID_INPUT`，`{"field":"status"}`）。
 
 ### 5.3 参数
 
@@ -437,7 +439,7 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 | `set_role(p_user_id, p_role)` | teacher / sysadmin | 更正工作账号的角色（仍只有一个）；学生账号不能设置角色；不能改成或改掉 `teacher`（`ONE_BANK_ADMIN`） |
 | `reset_password(p_user_id)` | teacher / sysadmin | 生成新的随机初始密码并返回（`must_change_password` 随之为 `true`），结束该账号的所有会话并解除登录锁定 |
 | `reissue_passwords(p_student_nos)` | teacher / sysadmin | 重印开户通知单：为其中还未设置新密码的学生各生成新的初始密码并返回（同 `import_roster` 的 `accounts`），旧通知单随即失效 |
-| `set_student_status(p_student_no, p_status)` | teacher | 账户状态改为 `normal`（在读）、`frozen`（冻结）或 `graduated`（毕业）；非在读账户不能办理业务（`STUDENT_INACTIVE`）；已注销的账户不能再改（`ACCOUNT_CLOSED`） |
+| `set_student_status(p_student_no, p_status)` | teacher | 账户状态改为 `normal`（在读）、`frozen`（冻结）或 `graduated`（毕业）；非在读账户不能办理业务（`STUDENT_INACTIVE`）；已注销的账户不能再改（`ACCOUNT_CLOSED`）；学届已超出本学部年级的学生只能是毕业，改为 `normal` 或 `frozen` 时 `INVALID_INPUT`（`{"field":"status"}`）。每日任务也会自动把超出年级的学生改为毕业（5.2） |
 | `set_user_disabled(p_user_id, p_disabled)` | teacher / sysadmin | 停用后无法登录（同时设置 `auth.users.banned_until`），登录时提示「账号已停用」；停用柜员同时退出考勤，不发工资，也不再出现在各处名单里，只留在记录中；已注销的账号不能再启用（`ACCOUNT_CLOSED`） |
 | `close_accounts(p_user_ids)` | teacher / sysadmin | 注销账号，不能撤销：学生账户的余额由一笔 `closing`（注销清零）流水清零，状态为 `closed`；账号永久停用（`profiles.closed_at`）、结束会话，从所有名单里消失，交易、考勤与日志保留；用作工资账户的学生账户解除绑定并让该柜员退出考勤。不能注销自己和银行管理员。返回注销人数和清零金额。至少保留一个在用的运维员：最后一个不能停用、注销或改为其他身份（`LAST_SYSADMIN`，数据库触发器检查） |
 | `upsert_product(...)`、`stock_in(p_product_id, p_qty, p_note)` | storekeeper / teacher | 新增或编辑商品（`p_listed` 必填；价格 1～1,000,000 HTB，超出时 `INVALID_INPUT`（`{"field":"price","min":1,"max":1000000}`）；`p_safety_stock` 新商品默认 5，编辑时不传则保持原值）；单件商品入库。兑换的合计按 `bigint` 累加，再大也只会是 `INSUFFICIENT_BALANCE` 或 `CASH_NOT_ENOUGH` |
@@ -456,16 +458,16 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 
 | 学号 | 姓名 | 学部 | 学届 | 班号 | 期初余额 |
 | --- | --- | --- | --- | --- | --- |
-| 必填，唯一 | 必填 | 必填，小学部 / 初中部 | 必填，入学年份，如 2023；须使学生当前处在本学部的年级内 | 必填，1–99 的整数 | 可空，整数 ≥ 0 |
+| 必填，唯一 | 必填 | 必填，小学部 / 初中部 | 必填，入学年份，如 2023；学生当前在本学部的年级内，或已超出本学部年级（作为已毕业学生导入）；尚未入学的学届报错 | 必填，1–99 的整数 | 可空，整数 ≥ 0 |
 
 流程：
 
 1. 前端用 SheetJS 读取文件，校验表头、必填项、学号重复、学部（「小学部」「初中部」，提交时转为 `primary` / `junior`）、余额格式，错误行标出行号，全部通过才允许导入。
    - 学号按单元格显示的文字读。设了数字格式或日期格式的学号单元格算错误（Excel 可能已去掉前导 0 或改成日期）；格式为「常规」的数字不算错，显示的文字与数值相同。纯数字学号比名册里其他学号都短的只提示核对，不挡导入。
 2. 每 100 行调用一次 `import_roster`，界面显示进度；每批一个事务。函数声明 `set statement_timeout = '60s'`。
-3. 新学号：创建 `auth.users` + `auth.identities`、`profiles`、`students`、`accounts`；期初余额 > 0 时写一笔 `opening` 流水；每人生成随机初始密码，随结果返回一次。
-4. 已存在的学号：只更新姓名、学部、学届、班号，不改密码、不重复写期初流水。
-5. 导入结束显示「新开户 N 人、更新 M 人」，并提供「开户通知单」（打印或下载 PDF）：每人一页 A4 的 PDF，按班、按学号排列，每页含姓名、班级、学号、本人的初始密码、登录网址，并提示「首次登录后请立即设置新密码」。
+3. 新学号：创建 `auth.users` + `auth.identities`、`profiles`、`students`、`accounts`；期初余额 > 0 时写一笔 `opening` 流水；每人生成随机初始密码，随结果返回一次。学届已超出本学部年级的学生状态为 `graduated`（已毕业，用于迁入旧账本），其余为 `normal`；尚未入学的学届 `INVALID_INPUT`（`{"row","field":"cohort"}`）。
+4. 已存在的学号：更新姓名、学部、学届、班号，不改密码、不重复写期初流水。状态：导入行已超出本学部年级时，`normal`、`frozen` 改为 `graduated`；导入行在年级内、原状态为 `graduated` 且学部或学届有变化（如小学毕业后以初中部学届继续用同一学号）时改回 `normal`；学部和学届都没变时不改状态（手动标记的毕业保持）；`closed` 不变。
+5. 返回 `{"created","updated","graduated","accounts"}`：`graduated` 是这批新开户中已毕业的人数；`accounts` 每人为 `{"student_no","name","division","cohort","class_no","class_label","status","password"}`，已毕业的 `class_label` 为 null。导入结束显示「新开户 N 人、更新 M 人」（有已毕业的写「新开户 N 人（其中已毕业 K 人）」），并提供「开户通知单」（打印或下载 PDF）：每人一页 A4 的 PDF，按班、按学号排列，每页含姓名、班级、学号、本人的初始密码、登录网址，并提示「首次登录后请立即设置新密码」。
 
 账号写入方式：Supabase Auth 不开放注册（`GOTRUE_DISABLE_SIGNUP=true`），账号由 `security definer` 函数直接写入 `auth` schema：
 

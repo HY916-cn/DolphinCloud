@@ -19,8 +19,8 @@ select tests.roster(:'teacher', $$[
   {"student_no":"20260002","name":"李四","division":"primary","cohort":"P4","class_no":4},
   {"student_no":"20260003","name":"王五","division":"junior","cohort":"J7","class_no":1,"opening_balance":0}]$$) as roster \gset
 select is((:'roster'::jsonb -> 'accounts' -> 2) - 'password', jsonb_build_object('name', '王五', 'cohort', :j7, 'class_no', 1,
-  'division', 'junior', 'student_no', '20260003', 'class_label', '七年级(1)班'), 'the result shows grade and class from the cohort');
-select is((:'roster'::jsonb - 'accounts'), '{"created":3,"updated":0}', 'three new accounts');
+  'division', 'junior', 'student_no', '20260003', 'class_label', '七年级(1)班', 'status', 'normal'), 'the result shows grade and class from the cohort');
+select is((:'roster'::jsonb - 'accounts'), '{"created":3,"updated":0,"graduated":0}', 'three new accounts');
 select ok((select bool_and(a ->> 'password' ~ '^[0-9]{8}$') and count(distinct a ->> 'password') = 3
   from jsonb_array_elements(:'roster'::jsonb -> 'accounts') a), 'each new student gets their own random 8-digit password');
 select ok((select bool_and(u.encrypted_password = crypt(a ->> 'password', u.encrypted_password))
@@ -35,7 +35,7 @@ select ok((select bool_and(must_change_password) from profiles where login_id li
 select is(tests.roster(:'teacher', $$[
   {"student_no":"20260001","name":"张晓明","division":"primary","cohort":"P4","class_no":2,"opening_balance":99},
   {"student_no":"20260004","name":"赵六","division":"primary","cohort":"P4","class_no":4},
-  {"student_no":"20260004","name":"赵六","division":"primary","cohort":"P4","class_no":4}]$$) - 'accounts', '{"created":1,"updated":2}',
+  {"student_no":"20260004","name":"赵六","division":"primary","cohort":"P4","class_no":4}]$$) - 'accounts', '{"created":1,"updated":2,"graduated":0}',
   'existing and repeated student numbers are updated, not opened again');
 select is((select row(s.name, s.class_no, p.display_name, a.balance)::text from students s join profiles p on p.id = s.user_id
   join accounts a using (student_no) where student_no = '20260001'), '(张晓明,2,张晓明,30)', 'name and class updated, balance kept');
@@ -47,8 +47,8 @@ select is(tests.roster(:'teacher', $$[{"student_no":"20260012","name":"丙","div
   'INVALID_INPUT', 'division is primary or junior');
 select is(tests.roster(:'teacher', $$[{"student_no":"20260012","name":"丙","division":"primary","cohort":"P4","class_no":"4班"}]$$) ->> 'error',
   'INVALID_INPUT', 'the class is a number');
-select is(tests.roster(:'teacher', $$[{"student_no":"20260012","name":"丙","division":"junior","cohort":"P4","class_no":4}]$$) ->> 'detail',
-  '{"row": 1, "field": "cohort"}', 'the cohort must give a grade of the division (a junior cohort past 九年级 is refused)');
+select is(tests.roster(:'teacher', $$[{"student_no":"20260012","name":"丙","division":"junior","cohort":2100,"class_no":4}]$$) ->> 'detail',
+  '{"row": 1, "field": "cohort"}', 'a cohort not yet started is refused (one past the grades imports as graduated: 68_graduation.sql)');
 select is(tests.roster(:'teacher', $$[{"student_no":"20260011","name":"乙","division":"primary","cohort":"P4","class_no":4,"opening_balance":-1}]$$) ->> 'error',
   'INVALID_INPUT', 'negative opening balance');
 
