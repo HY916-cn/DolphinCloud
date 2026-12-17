@@ -35,8 +35,9 @@ const int = (v: string) => (/^\d+$/.test(v) ? Number(v) : NaN);
 // `table` is the sheet as rows of cells (SheetJS sheet_to_json with header: 1 and cellDates), `shown` the same cells as
 // the sheet shows them (raw: false); 学号 is read as shown (design system data.md 名册导入). A 学号 cell Excel holds as a
 // date, or as a number shown otherwise than its digits (a number format), is a problem: Excel may have changed it. Empty
-// rows are skipped. `hints` (a 纯数字 学号 shorter than all the others: a lost leading 0, perhaps; a cohort past the
-// division's grades, imported as graduated) do not stop the import; a cohort not yet enrolled does.
+// rows are skipped. `hints` (a 纯数字 学号 shorter than all the others: a lost leading 0, perhaps; next school year's
+// cohort, enrolled on `promotion`; a cohort past the division's grades, imported as graduated) do not stop the import; a
+// cohort later than next school year's does.
 export function checkRoster(table: unknown[][], promotion: string, on = new Date(), shown: unknown[][] = table):
   { rows: RosterRow[]; problems: RosterProblem[]; hints: RosterProblem[] } {
   const head = (table[0] ?? []).map(text);
@@ -71,7 +72,11 @@ export function checkRoster(table: unknown[][], promotion: string, on = new Date
     if (!(cohort >= 2000 && cohort <= 2100)) say('学届请填写入学年份，如 2023。');
     else if (division) {
       const g = gradeOf(division, cohort, promotion, on);
-      if (g < GRADES[division][0]) say(`${cohort} 届尚未入学，请核对学届。`);
+      if (g < GRADES[division][0] - 1) say(`${cohort} 届尚未入学，请核对学届。`);
+      else if (g < GRADES[division][0]) {
+        const day = `${Number(promotion.slice(0, 2))}月${Number(promotion.slice(3))}日`;
+        hints.push({ row, text: `${cohort} 届将于 ${day} 升入${division === 'junior' ? '七' : '一'}年级。` });
+      }
       else if (g > GRADES[division][1]) hints.push({ row, text: `${cohort} 届已超出${get('学部')}的年级，将作为已毕业学生导入。` });
     }
     if (!(classNo >= 1 && classNo <= 99)) say('班号请填写 1–99 的整数。');

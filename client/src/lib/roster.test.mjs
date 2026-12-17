@@ -24,15 +24,24 @@ assert.match(bad.problems[3].text, /与第 2 行重复/);
 assert.equal(bad.problems[4].text, '班号请填写 1–99 的整数。', 'a cohort past the grades is no problem');
 assert.equal(bad.rows.length, 0);
 
-// Cohorts by the grade on the day: not yet enrolled stops the import; past the grades is imported as graduated, with a hint.
-const cohorts = checkRoster([head, ['20260101', '赵一', '小学部', 2027, 1, ''], ['20260102', '钱二', '初中部', 2027, 1, ''],
-  ['20260103', '孙三', '小学部', 2018, 1, 50], ['20260104', '李四', '初中部', 2023, 1, ''], ['20260105', '周五', '小学部', 2021, 1, '']], '09-01', on);
-assert.deepEqual(cohorts.problems, [{ row: 2, text: '2027 届尚未入学，请核对学届。' }, { row: 3, text: '2027 届尚未入学，请核对学届。' }]);
+// Cohorts by the grade on the day: next school year's is imported with a hint, a later one stops the import; past the
+// grades is imported as graduated, with a hint.
+const cohorts = checkRoster([head, ['20260101', '赵一', '小学部', 2028, 1, ''], ['20260102', '钱二', '初中部', 2028, 1, ''],
+  ['20260103', '孙三', '小学部', 2018, 1, 50], ['20260104', '李四', '初中部', 2023, 1, ''], ['20260105', '周五', '小学部', 2021, 1, ''],
+  ['20260106', '吴六', '小学部', 2027, 1, ''], ['20260107', '郑七', '初中部', 2027, 2, 20]], '09-01', on);
+assert.deepEqual(cohorts.problems, [{ row: 2, text: '2028 届尚未入学，请核对学届。' }, { row: 3, text: '2028 届尚未入学，请核对学届。' }]);
 assert.deepEqual(cohorts.hints, [
   { row: 4, text: '2018 届已超出小学部的年级，将作为已毕业学生导入。' },
   { row: 5, text: '2023 届已超出初中部的年级，将作为已毕业学生导入。' },
+  { row: 7, text: '2027 届将于 9月1日 升入一年级。' },
+  { row: 8, text: '2027 届将于 9月1日 升入七年级。' },
 ]);
-assert.deepEqual(cohorts.rows.map((r) => r.student_no), ['20260103', '20260104', '20260105']);
+assert.deepEqual(cohorts.rows.map((r) => r.student_no), ['20260103', '20260104', '20260105', '20260106', '20260107']);
+// The day is the promotion date without leading zeros; before it, this school year's new cohort is next year's.
+assert.deepEqual(checkRoster([head, ['1', '赵一', '小学部', 2026, 1, '']], '08-25', new Date('2026-08-20T04:00:00Z')).hints,
+  [{ row: 2, text: '2026 届将于 8月25日 升入一年级。' }]);
+assert.equal(pastGrades('primary', 2027, '09-01', on), false);
+assert.equal(pastGrades('junior', 2027, '09-01', on), false);
 assert.equal(pastGrades('primary', 2020, '09-01', on), true);
 assert.equal(pastGrades('primary', 2021, '09-01', on), false);
 assert.equal(pastGrades('junior', 2024, '09-01', on), false);
