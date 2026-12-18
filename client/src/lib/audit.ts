@@ -129,7 +129,7 @@ export const TABLES: Record<string, string> = {
   students: '学生', profiles: '账号', user_roles: '身份', products: '商品', currency_issues: '发行', settings: '参数',
   attendance: '考勤', staff_payroll: '考勤设置', duty: '上下班', salary_rates: '工资标准', currency_moves: '货币登记',
   risk_alerts: '风险提醒', loans: '贷款', loan_periods: '还款计划', term_deposits: '定期', terms: '学期', wealth_holdings: '理财',
-  cash_counts: '轧账', savings_interest_switches: '活期计息开关记录', float_adds: '补拿备用金',
+  cash_counts: '轧账', savings_interest_switches: '活期计息开关记录', float_adds: '补拿备用金', legacy_entries: '旧台账明细',
 };
 const TERM: Fields = {
   id: null, name: '学期名称', starts_on: '开始日期', ends_on: '结束日期', closed_at: '结转时间', closed_by: ['结转人', person],
@@ -217,6 +217,11 @@ const TABLE_FIELDS: Record<string, Fields> = {
   },
   savings_interest_switches: { id: null, at: '时间', enabled: '活期计息', actor_id: ['操作人', person] },
   float_adds: { id: null, duty_id: null, notes: ['面额', cash], total: ['金额', amount], operator_id: ['操作人', person], created_at: '时间' },
+  // One line of the old paper ledger, imported by `dolphin import-history`; read only, never counted in the balance.
+  legacy_entries: {
+    id: null, student_no: '学号', occurred_on: '日期', kind: ['类型', words({ deposit: '存款', withdraw: '取款' })], amount: ['金额', amount],
+    handler: '经办人', book_no: '册号', source_row: '台账行号', created_at: null,
+  },
 };
 
 // ---- Function logs and what they record ----
@@ -229,7 +234,7 @@ export const ACTIONS: Record<string, string> = {
   'salary.pay': '发放工资', 'salary.bind': '绑定工资账户', 'payroll.wrong_password': '绑定工资账户密码错误',
   'term.close': '学期结转', 'backup.create': '创建备份', 'backup.restore': '恢复备份', 'check.mismatch': '余额自检不一致',
   'job.failed': '定时任务失败', 'transfer.delete': '提前删除文件传输', 'transfer.cleanup': '清理文件传输',
-  'student.graduate': '自动毕业', 'ledger.openings': '迁入期初余额',
+  'student.graduate': '自动毕业', 'ledger.openings': '迁入期初余额', 'ledger.history': '迁入旧台账明细',
 };
 // A transaction (txns, and txn_result / manual_result).
 const TXN: Fields = {
@@ -281,6 +286,8 @@ const ACTION_FIELDS: Record<string, Fields> = {
   'student.graduate': { day: '日期', count: ['毕业学生', unit('名')], student_nos: ['涉及学生', count('名')] },
   // Run on the server by `dolphin import-openings`, with no actor: one 期初余额 entry per student.
   'ledger.openings': { students: ['迁入学生', unit('名')], total: ['合计', amount], skipped: '跳过的学号' },
+  // Run on the server by `dolphin import-history`: each line is also logged as a 新增旧台账明细 row.
+  'ledger.history': { students: ['迁入学生', unit('名')], rows: ['明细', unit('笔')], skipped: '跳过的学号' },
   'transfer.cleanup': { expired: ['到期的取件', unit('个')], unfinished: ['没传完的发送', unit('个')], orphans: ['多余的文件', unit('个')] },
 };
 
@@ -313,7 +320,7 @@ export const knownColumn = (table: string, column: string) => !!TABLE_FIELDS[tab
 export const GROUPS: Record<string, [string, string[]]> = {
   account: ['账号与登录', ['profiles.', 'user_roles.', 'user.', 'login.', 'staff.']],
   student: ['学生', ['students.', 'student.', 'roster.']],
-  txn: ['流水', ['txn.', 'ledger.']],
+  txn: ['流水', ['txn.', 'ledger.', 'legacy_entries.']],
   product: ['商品', ['products.']],
   settings: ['参数', ['settings.']],
   credit: ['信用分与利率', ['credit.', 'interest.', 'savings_interest_switches.']],
