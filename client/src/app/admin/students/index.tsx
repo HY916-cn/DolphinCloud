@@ -9,9 +9,13 @@ import { classOf } from '@/lib/counter';
 import { AppError, explain } from '@/lib/errors';
 import { formatAmount } from '@/lib/format';
 import { call } from '@/lib/rpc';
+import { gradeOf } from '@/lib/roster';
 import { searchRoster } from '@/lib/search';
 import { bankAdmin, managesLogins, useMe } from '@/lib/session';
-import { STATUS, useStudents, type AdminStudent } from '@/lib/students';
+import { STATUS, usePromotion, useStudents, type AdminStudent } from '@/lib/students';
+import {
+  classOptions, filtering, filterStudents, gradeOptions, NO_STUDENT_FILTER, TAGS, type GradeOf, type StudentFilter, type Tag,
+} from '@/lib/students-filter';
 import { readAll, supabase } from '@/lib/supabase';
 
 const SHOWN = 100; // more with 「显示更多」
@@ -23,17 +27,20 @@ type Result = { tone: 'success' | 'danger' | 'info'; title: string; text: string
 type Step = { kind: 'status'; to: Status } | { kind: 'reset' } | { kind: 'close' } | { kind: 'reissue' } | { kind: 'busy' }
   | { kind: 'notices'; accounts: NoticeAccount[]; resetAt?: Date } | { kind: 'opening' };
 
-// 学生: find any student by name, pinyin, class or number, or only those who have not set a new password
-// (?filter=waiting, linked from 总览); import the roster (teacher) and print the opening balance check sheet; print the
-// notices of the students who have not signed in yet, with new initial passwords. 选择 acts on many students at once:
-// freeze, restore or graduate them (teacher), reset their passwords, or close their accounts (注销).
+// 学生: find any student by name, pinyin, class or number, narrowed by 年级, 班级 and tags (design system data.md
+// 「学生名单（后台）」); ?filter=waiting, linked from 总览, starts with 未设置密码 picked. Import the roster (teacher) and
+// print the opening balance check sheet; print the notices of the students who have not signed in yet, with new initial
+// passwords. 选择 acts on many of the students listed at once: freeze, restore or graduate them (teacher), reset their
+// passwords, or close their accounts (注销).
 export default function Students() {
   const me = useMe().data!;
   const students = useStudents();
   const queryClient = useQueryClient();
+  const promotion = usePromotion();
   const [query, setQuery] = useState('');
   const { filter } = useLocalSearchParams<{ filter?: string }>();
-  const [onlyWaiting, setOnlyWaiting] = useState(filter === 'waiting');
+  const [conditions, setConditions] = useState<StudentFilter>(
+    filter === 'waiting' ? { ...NO_STUDENT_FILTER, tags: ['waiting'] } : NO_STUDENT_FILTER);
   const [limit, setLimit] = useState(SHOWN);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -41,11 +48,21 @@ export default function Students() {
   const [result, setResult] = useState<Result | null>(null);
   const all = useMemo(() => students.data?.rows ?? [], [students.data]);
   const waiting = all.filter((s) => s.profiles?.must_change_password);
-  const list = useMemo(() => {
-    const found = query.trim() ? searchRoster(students.data?.index ?? [], query, onlyWaiting ? all.length : limit) : all;
-    return (onlyWaiting ? found.filter((s) => s.profiles?.must_change_password) : found).slice(0, limit);
-  }, [students.data, all, query, onlyWaiting, limit]);
-  const shown = onlyWaiting ? waiting : all;
+  const grade = useMemo<GradeOf>(() => {
+    const on = new Date();
+    return (s) => (promotion.data ? gradeOf(s.division, s.cohort, promotion.data, on) : null);
+  }, [promotion.data]);
+  const grades = useMemo(() => gradeOptions(all, grade), [all, grade]);
+  // A 年级 or 班级 no longer on the list (graduated meanwhile) falls back to 全部, as the select then shows.
+  const f = { ...conditions, grade: grades.some(([k]) => k === conditions.grade) ? conditions.grade : '' };
+  const classes = classOptions(all, f.grade, grade);
+  if (!classes.some(([k]) => k === f.classNo)) f.classNo = '';
+  const searching = filtering(query, f);
+  // Search first, over the whole roster, then filter, then cut to `limit`: so 显示更多 and the count are right.
+  const found = useMemo(() => filterStudents(query.trim() ? searchRoster(students.data?.index ?? [], query, Infinity) : all, f, grade),
+    [students.data, all, query, f.grade, f.classNo, f.tags, grade]); // eslint-disable-line react-hooks/exhaustive-deps -- `f` is new every render
+  const list = found.slice(0, limit);
+  const balances = all.some((s) => s.accounts);
   const teacher = me.roles.includes('teacher');
   const manages = managesLogins(me);
   const chosen = list.filter((s) => picked.has(s.student_no));
@@ -53,6 +70,17 @@ export default function Students() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin-students'] });
   const notice = (s: AdminStudent, password: string): NoticeAccount =>
     ({ student_no: s.student_no, name: s.name, class_label: s.class_label, cohort: s.cohort, class_no: s.class_no, password });
+
+  // Any change of conditions drops what was picked; 选择 itself stays.
+  function narrow(next: Partial<StudentFilter>) {
+    setConditions({ ...f, ...next });
+    setPicked(new Set());
+  }
+  const toggle = (t: Tag) => narrow({ tags: f.tags.includes(t) ? f.tags.filter((x) => x !== t) : [...f.tags, t] });
+  function clear() {
+    setQuery('');
+    narrow(NO_STUDENT_FILTER);
+  }
 
   function done(r: Result) {
     setResult(r);
@@ -119,10 +147,32 @@ export default function Students() {
           {query && <button className="dc-search-clear" type="button" aria-label="清除" onClick={() => { setQuery(''); setPicked(new Set()); }}><Icon name="close" /></button>}
         </label>
         <div className="dc-filter-row">
+          <span className="dc-filter-pair">
+            <label className="dc-field">
+              <span className="dc-field-label">年级</span>
+              <span className="dc-select">
+                <select value={f.grade} onChange={(e) => narrow({ grade: e.target.value, classNo: '' })}>
+                  {grades.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </span>
+            </label>
+            <label className="dc-field">
+              <span className="dc-field-label">班级</span>
+              <span className="dc-select">
+                <select value={f.classNo} disabled={!f.grade.startsWith('g')} onChange={(e) => narrow({ classNo: e.target.value })}>
+                  {classes.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </span>
+            </label>
+          </span>
+        </div>
+        <div className="dc-filter-row">
           <div className="dc-chips" role="group" aria-label="筛选">
-            <button className="dc-chip" type="button" aria-pressed={onlyWaiting} onClick={() => { setOnlyWaiting(!onlyWaiting); setPicked(new Set()); }}>
-              <Icon name="check" />未设置密码{students.data && ` ${waiting.length}`}
-            </button>
+            {TAGS.filter(([t]) => balances || (t !== 'balance' && t !== 'zero')).map(([t, label]) => (
+              <button key={t} className="dc-chip" type="button" aria-pressed={f.tags.includes(t)} onClick={() => toggle(t)}>
+                <Icon name="check" />{label}
+              </button>
+            ))}
             {manages && all.length > 0 && (
               <button className="dc-chip" type="button" aria-pressed={picking} onClick={() => { setPicking(!picking); setPicked(new Set()); }}>
                 <Icon name="check" />选择
@@ -130,6 +180,7 @@ export default function Students() {
             )}
           </div>
           <span className="dc-filter-actions">
+            {searching && <button className="dc-btn dc-btn-ghost dc-btn-sm" type="button" onClick={clear}>清除条件</button>}
             {manages && waiting.length > 0 && (
               <button className={`dc-btn dc-btn-ghost dc-btn-sm ${busy ? 'is-loading' : ''}`} type="button" disabled={busy}
                 onClick={() => setStep({ kind: 'reissue' })}>开户通知单</button>
@@ -141,7 +192,8 @@ export default function Students() {
       </form>
       {students.isError && <Notice tone="danger" title="暂时无法读取名册">请检查网络后刷新页面。</Notice>}
       {result && <Notice tone={result.tone} title={result.title}>{result.text}</Notice>}
-      <p className="dc-top-sub">{students.data && <>共 {all.length} 名学生{waiting.length > 0 && `，${waiting.length} 人还未设置新密码`}</>}</p>
+      <p className="dc-top-sub">{students.data && (searching ? `找到 ${found.length} 名学生，共 ${all.length} 名`
+        : <>共 {all.length} 名学生{waiting.length > 0 && `，${waiting.length} 人还未设置新密码`}</>)}</p>
       {students.isPending ? <ListLoading rows={6} label="正在加载学生" />
         : list.length ? (
           <ul className="dc-list" aria-label="学生">
@@ -157,14 +209,15 @@ export default function Students() {
           </ul>
         ) : students.data && (
           <div className="dc-empty">
-            <span className="dc-empty-icon"><MorphIcon name={query ? 'query' : 'me'} /></span>
-            <h3>{query ? `没有找到「${query.trim()}」` : onlyWaiting ? '所有学生都已设置新密码' : '还没有学生'}</h3>
-            <p>{query ? '换个写法试试：姓名、拼音首字母、班级或学号。' : onlyWaiting ? '取消「未设置密码」筛选可以查看全部学生。' : '导入名册后，这里会列出全部学生。'}</p>
+            <span className="dc-empty-icon"><MorphIcon name={searching ? 'query' : 'me'} /></span>
+            <h3>{searching ? '没有符合条件的学生' : '还没有学生'}</h3>
+            <p>{searching ? '换个条件试试，或清除条件。' : '导入名册后，这里会列出全部学生。'}</p>
+            {searching && <button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={clear}>清除条件</button>}
           </div>
         )}
-      {!query && shown.length > limit && (
+      {found.length > limit && (
         <button className="dc-btn dc-btn-secondary dc-btn-block" type="button" onClick={() => setLimit(limit + SHOWN)}>
-          显示更多（已显示 {limit} / {shown.length} 人）
+          显示更多（已显示 {limit} / {found.length} 人）
         </button>
       )}
       {picking && (

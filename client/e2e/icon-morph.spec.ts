@@ -38,7 +38,6 @@ async function morphs(page: Page, icon: Locator, shot: Locator, name: string) {
 }
 
 test('a status tag and the empty-state icons morph when their state changes', async ({ page }) => {
-  sql("update profiles set must_change_password = false"); // 未设置密码 then lists nobody: the empty state with `me`
   await page.clock.install();
   await signIn(page, '工作人员', 'admin');
   await expect(page).toHaveURL(/\/admin$/);
@@ -75,14 +74,15 @@ test('a status tag and the empty-state icons morph when their state changes', as
   await expect.poll(() => d(staffIcon)).toBe(teacher);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // 学生: 未设置密码 lists nobody, so the empty state draws `me`; a search turns it into `query`.
+  // 学生: an empty roster draws `me`; a search with no match turns it into `query`.
   await page.clock.resume();
+  await page.route((url) => url.pathname.endsWith('/rest/v1/students') && !!url.searchParams.get('select')?.startsWith('student_no,name,division'),
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.goto('/admin/students');
-  await page.getByRole('button', { name: /^未设置密码/ }).click();
-  await expect(empty.locator('h3')).toHaveText('所有学生都已设置新密码');
+  await expect(empty.locator('h3')).toHaveText('还没有学生');
   const studentIcon = empty.locator('.dc-empty-icon svg');
   await pause(page, 1000);
   await page.getByLabel('搜索学生').fill('zz');
-  await until(page, async () => (await empty.locator('h3').allTextContents())[0] === '没有找到「zz」');
+  await until(page, async () => (await empty.locator('h3').allTextContents())[0] === '没有符合条件的学生');
   await morphs(page, studentIcon, empty, 'student-empty');
 });
