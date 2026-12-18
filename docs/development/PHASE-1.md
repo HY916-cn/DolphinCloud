@@ -452,6 +452,7 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 | `note_login()` | 已登录的任何账号 | 登录成功后由前端调用：为本人最近 5 分钟内最新的一条 `login.ok` 补上设备号、IP 和 User-Agent；这条已有设备信息或找不到时不改动，返回 `{"noted": true / false}`；重复调用无副作用。只授予 `authenticated` |
 | `app_private.create_admin(p_login_id)` | `dolphin create-admin` | 创建银行管理员账号，显示名为「银行管理员」，返回随机初始密码；已有银行管理员时拒绝；不经 API 开放。运维员和其他工作账号由银行管理员在后台创建 |
 | `app_private.import_openings(p_rows, p_check)` | `dolphin import-openings` | 已开户学生的旧台账余额迁入，每人一笔 `opening`，见 6.5「迁入期初余额」；不经 API 开放 |
+| `app_private.import_history(p_rows, p_check)` | `dolphin import-history` | 旧台账的存取明细只读迁入 `legacy_entries`，合计须等于各人的期初，见 6.5「迁入旧台账明细」；不经 API 开放 |
 
 ### 6.5 名册导入与账号创建
 
@@ -481,6 +482,16 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 - 效果：不动现金、不进任何一次上班，计入累计存入；在读学生的活期从当天起计息（当天结束时的余额含期初，冻结、毕业的照常不计息），不产生利息更正，不生成风险提醒（系统账号不是柜员，也不是补录）。货币监控里不算电子币新增、不改变银行应有现金，账户余额合计增加，兑付能力随之下降，低于 `payout_ratio_min` 时看板照常提示；看板的业务笔数不计它，当天的银行报表计入「开户」的笔数和金额。
 - `p_check = true` 时只校验并计数，不写任何东西。返回 `{"check","written","skipped","total","skipped_student_nos"}`：`written` 写入（检查时为将写入）的人数，`total` 其金额合计，`skipped_student_nos` 按输入顺序列出跳过的学号。正式执行写一条日志 `ledger.openings`（`actor_id` 为空，after 为 `{"students","total","skipped"}`），全部跳过时也写。
 
+迁入旧台账明细：期初只有一笔；旧纸质台账里当年真实的每笔存取由运维在期初迁入之后执行 `dolphin import-history`（9.3）迁入 `legacy_entries`（PHASE-2.md §14.2），只作显示，不经界面和 API。
+
+- 输入：CSV，第一行必须是表头 `source_row,student_no,kind,date,amount,handler,book_no`（台账行号、学号、存或取、日期、金额、经办人、册号），之后每行一笔。`kind` 写 `存` / `取`（也接受 `deposit` / `withdraw`），日期写 `YYYY-MM-DD`，金额是 1～1,000,000 HTB 的整数（1 元记 1 HTB，定期按本金），经办人和册号原样保存，可空、至多 50 字。空行跳过，字段两边的空格和双引号、UTF-8 BOM、Windows 换行都去掉；表头不对或列数不是 7 的行报错，什么都不写。
+- 函数 `app_private.import_history(p_rows jsonb, p_check boolean default false)`，`p_rows` 为 `[{"source_row","student_no","kind","date","amount","handler","book_no"}]`，只有 postgres 能调用。一个事务完成，开头锁 `job_runs` 的 `daily` 行和 `legacy_entries`，与 `import_openings`、`run_daily` 和另一次导入互相等待。
+- 整批先校验，任一行不合格整批拒绝、什么都不写：台账行号不是正整数或批内重复、学号缺失或不是文字、`kind` 不是 `deposit` / `withdraw`、日期不是有效的 `YYYY-MM-DD`、金额不是 1～1,000,000 的整数、经办人或册号不是文字或超过 50 字，`INVALID_INPUT`（`{"row","field"}`，`field` 为对应的键）；学号不存在 `STUDENT_NOT_FOUND`（`{"row"}`）；日期晚于这位学生 `opening` 的日期（上海时间；没有期初的学生晚于今天）`INVALID_INPUT`（`field: date`）；台账行号已是另一位学生的明细 `INVALID_INPUT`（`field: source_row`）。`p_rows` 不是数组 `INVALID_INPUT`（`{"field":"rows"}`）。`row` 从 1 起，按数据行计，`dolphin import-history` 报错时同时写出它是输入的第几行。
+- 合计必须等于期初：每位学生的存款合计减取款合计等于他 `opening` 的金额；没有期初、或期初已冲正的按 0 算，所以净额为负的学生被拒绝，净额为 0 的没有期初的学生可以导入。只要有一位不相等就整批拒绝，返回 `LEGACY_TOTAL_MISMATCH`（`{"students":[{"student_no","total","opening"}]}`，按学号列出全部不相等的学生）。不检查逐笔余额是否为负。
+- 已有明细的学生整人跳过（只校验格式和学号，不比合计）；同一份文件再执行一次全部跳过。注销的学生也可以迁入。
+- 写入：其余每行一条 `legacy_entries`，经办人去掉两边空格，空的经办人和册号为 null。不写流水，不改余额，不动现金，不产生风险提醒，不重算利息和信用分。
+- `p_check = true` 时只校验并计数，不写任何东西。返回 `{"check","students","rows","skipped","skipped_student_nos"}`：`students`、`rows` 为写入（检查时为将写入）的人数和行数，`skipped` 为跳过的人数，`skipped_student_nos` 按输入顺序列出跳过的学号。正式执行写一条日志 `ledger.history`（`actor_id` 为空，after 为 `{"students","rows","skipped"}`，`skipped` 为跳过的学号），每行另有审计触发器写的 `legacy_entries.insert`。
+
 账号写入方式：Supabase Auth 不开放注册（`GOTRUE_DISABLE_SIGNUP=true`），账号由 `security definer` 函数直接写入 `auth` schema：
 
 - 登录名映射为内部邮箱：学生 `<学号>@student.dolphin.internal`，工作人员 `<账号>@staff.dolphin.internal`；`email_confirmed_at = now()`。
@@ -503,6 +514,7 @@ create table salary_rates (                    -- 工资标准：参与考勤的
 | `students` | 本人 | 全部 | 全部 | — |
 | `accounts` | 本人 | 全部 | 全部 | — |
 | `txns`、`txn_items` | 本人 | 本人办理的当天流水 | 全部 | — |
+| `legacy_entries`（旧台账明细） | 本人 | 经 `legacy_entries_of` 读任何人的 | 全部 | — |
 | `products`（不含 `cost`） | 已上架 | 已上架 | 全部 | 全部 |
 | `currency_issues`、`currency_moves` | — | — | 全部 | — |
 | `audit_log` | — | — | 银行管理员 | — |
@@ -938,6 +950,7 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 | `dolphin restore <文件名>` | 恢复指定备份：同一时间只能有一个恢复（另一个在进行时直接拒绝），正在备份时等它结束（最多 10 分钟）→ 解包并检查（必须有 `db.dump` 和 `storage/`，`db.dump` 读不出迁移记录也拒绝）→ 比对备份的迁移（`app_migrations`）与本镜像的迁移文件，不完全相同就拒绝、什么都不动：备份来自较早的版本时提示用那个版本的镜像恢复（见 9.5「恢复其他版本的备份」），来自较新的版本时提示用那个版本的镜像，消息里写出备份时的镜像版本 → 再备份一次当前数据（失败即停止，不动任何数据）→ 停止 API 进程和定时任务 → 把备份恢复到新库 → 把图片换成备份里的 → 在一个事务里把原库改名为 `dolphin_old`、新库改名为 `postgres`，再删除 `dolphin_old` → 启动。替换前任何一步失败，库和图片保持原样；无论成功失败，停掉的服务都重新启动（已经 FATAL 的服务不影响恢复）。备份之后新增的表、函数等不会留下。恢复中途被强行终止（`kill -9`、容器被停）时，`postgres` 库总是完整的；容器重新启动时入口脚本把换到一半的图片放回原处（见 9.2）；只杀了 `dolphin` 进程、容器还在运行时服务可能停着，重新执行 `dolphin restore`：它先停下服务，把上次换到一半的图片放回原处、删除上次留下的库，再照常恢复。加密备份从标准输入读私钥：`docker exec -i dolphin-cloud dolphin restore <文件名> < backup-key.txt` |
 | `dolphin check` | 运行 `app_private.check_balances()` 并输出结果；有不一致时退出码为 1 |
 | `dolphin import-openings [--check] < 文件.csv` | 已开户学生的旧台账余额迁入（6.5「迁入期初余额」）：从标准输入读「学号,金额」两列，每人一笔 `opening`，已有期初的跳过，打印 `{"check","written","skipped","total","skipped_student_nos"}`；`--check` 只校验不写入。任一行不合格整批不写，报错写出数据行号和输入的行号，退出码为 1。要加 `-i`：`docker exec -i dolphin-cloud dolphin import-openings --check < ledger.csv` |
+| `dolphin import-history [--check] < 文件.csv` | 旧台账存取明细的只读迁入（6.5「迁入旧台账明细」），在 `import-openings` 之后执行：从标准输入读表头为 `source_row,student_no,kind,date,amount,handler,book_no` 的 CSV，每位学生的明细合计须等于他的期初，已有明细的学生跳过，打印 `{"check","students","rows","skipped","skipped_student_nos"}`；`--check` 只校验不写入。任一行不合格或有学生合计不符整批不写，报错写出数据行号和输入的行号（合计不符时列出学号、明细合计和期初），退出码为 1。要加 `-i`：`docker exec -i dolphin-cloud dolphin import-history --check < history.csv` |
 | `dolphin jobs` | 定时任务（PHASE-2.md §13）每个任务处理到哪天、最后成功时间、最近一次失败，以及当前学期 |
 | `dolphin jobs run` | 立即补跑定时任务到昨天（周任务到今天的周一）；有任务失败时停在那天，退出码为 1 |
 | `dolphin jobs fetch` | 立即取理财六个品种（品种列表读不出或为空时报错、写日志 `wealth.fetch_failed`，退出码为 1）最近 10 个交易日的日线写入 `wealth_days`（PHASE-2.md §10.10），每个品种依次试腾讯、新浪（只有 A 股）、东方财富；每个品种的某一天过了它的收盘后可写入时刻（A 股 15:30、恒生指数 16:40、纳斯达克 100 次日 06:00）才写入，写入后计入净值；某个品种都取不到时写日志 `wealth.fetch_failed`，其他品种照常，有取不到的退出码为 1。`dolphin-jobs` 每天 00:05 补跑前执行它，之后每 30 分钟执行一次 |
@@ -1073,7 +1086,7 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 
 | 层级 | 工具 | 覆盖内容 |
 | --- | --- | --- |
-| 数据库 | pgTAP（`supabase/tests/`） | 每个函数的角色校验；禁止透支；单笔 / 单日限额；每个账号一种身份；幂等重复提交；库存不足与并发兑换（两个会话同时买最后一件，只有一个成功）；冲正的四条规则；流水不可删改；`check_balances()` 能发现人为制造的不一致；导入重复学号不重复开户；柜台查询翻页与经办人，报表各项数字（不含已冲正的、期初 + 变动 = 期末、库存期初 + 入库 − 出库 − 兑出 = 期末）、时段、学部 / 班级 / 学生范围与以前的期间；上班才能办理、跨天未下班不能办理（下班后重新上班可办理）、上下班记下班次（一个班次只记一次）、下班总结笔数核对、补签与审核的权限（审查一次）、参与考勤前须绑定工资账户、工资账户的密码与锁定计数、不能为工资账户办理业务、有待审班次时不能发放、停用柜员不发放、按周发放与不重复发放（两台设备同时发放也只发一次）、`salary` 流水不能冲正且不破坏余额自检；8 位数字初始密码；注销账号（余额清零、不能注销自己和银行管理员、余额自检一致）；跨午夜的下班总结、最后一个运维员、工资账户须在读、发行登记日期不晚于今天；行长（多个、有银行管理员的业务权限、管理账号的函数和登记发行全部拒绝）；柜台查询按类型、商品和日期筛选；登录后补记设备与 IP（只改本人最近一次登录，重复调用不改动）；报表统计已注销人数。运行：`docker/db-test.sh [镜像]`，在临时容器中逐个执行 `supabase/tests/*.sql` |
+| 数据库 | pgTAP（`supabase/tests/`） | 每个函数的角色校验；禁止透支；单笔 / 单日限额；每个账号一种身份；幂等重复提交；库存不足与并发兑换（两个会话同时买最后一件，只有一个成功）；冲正的四条规则；流水不可删改；`check_balances()` 能发现人为制造的不一致；导入重复学号不重复开户；柜台查询翻页与经办人，报表各项数字（不含已冲正的、期初 + 变动 = 期末、库存期初 + 入库 − 出库 − 兑出 = 期末）、时段、学部 / 班级 / 学生范围与以前的期间；上班才能办理、跨天未下班不能办理（下班后重新上班可办理）、上下班记下班次（一个班次只记一次）、下班总结笔数核对、补签与审核的权限（审查一次）、参与考勤前须绑定工资账户、工资账户的密码与锁定计数、不能为工资账户办理业务、有待审班次时不能发放、停用柜员不发放、按周发放与不重复发放（两台设备同时发放也只发一次）、`salary` 流水不能冲正且不破坏余额自检；8 位数字初始密码；注销账号（余额清零、不能注销自己和银行管理员、余额自检一致）；跨午夜的下班总结、最后一个运维员、工资账户须在读、发行登记日期不晚于今天；行长（多个、有银行管理员的业务权限、管理账号的函数和登记发行全部拒绝）；柜台查询按类型、商品和日期筛选；登录后补记设备与 IP（只改本人最近一次登录，重复调用不改动）；报表统计已注销人数；旧台账明细只读迁入（合计等于期初、整批校验、不影响流水与余额，PHASE-2.md §17）。运行：`docker/db-test.sh [镜像]`，在临时容器中逐个执行 `supabase/tests/*.sql` |
 | 前端单元 | `npm --prefix client test` | `cash.ts` 合计、配钞与找零；`search.ts` 按学号、姓名、拼音、首字母、班级搜索与排序，学生范围里的班级与学部；离线队列按柜员、按时间上传，失败保留并标记，断网停止；`format.ts` 金额、时间、报表期间（周一起算）、姓名脱敏与班次（13:30 分界）；`roster.ts` 名册模板逐行校验与年级推算 |
 | 端到端 | Playwright（`docker/e2e-test.sh`），对构建好的生产镜像运行 | 柜员存款、取款、账户兑换、现金兑换，办理单与今日业务里冲正 → 学生看到余额与明细；离线存款后恢复网络上传；新设备读到上班状态前断网仍能离线登记；断网重新打开柜台；银行管理员导入名册（含逐行报错）→ 新学生首次登录设置新密码 → 银行管理员重置密码；新增工作账号、改身份、停用，运维员不能管理银行管理员；商品新增、出入库、上下架；流水按搜索（学生、柜员、交易号）、时段、类型筛选与冲正、流水导出；报表数字、标签页、时段与 PDF 导出；柜台查询全部交易记录与筛选；柜员上班才能办理、下班打印总结；柜员绑定工资账户 → 银行管理员开启考勤 → 上下班记下班次 → 审查、全部确认、补签、发放工资 → 柜员看到已发工资、学生明细里有工资；批量管理学生与工作人员、注销账号；我的页与在此设备保存登录（未保存的账号重新打开后须登录）；行长看到全部业务页面、学生与工作人员只读；总览待办、页面间跳转、参数开关、日志；学生明细（按类型、搜索）与排名。备份恢复由 `smoke-test.sh` 和 `restore-test.sh` 覆盖 |
 | 性能 | `docker/perf-test.sh`：新容器经 `import_roster` 导入 2000 名学生、写入 10 万笔流水后计时，并以各身份直接请求修改余额、库存和流水 | 2000 名学生、10 万笔流水下：账务函数 < 1 秒，学生首页 < 2 秒，全校一年的报表 < 5 秒，流水导出每页 1000 行 < 2 秒；直接修改全部被拒，`dolphin check` 一致 |

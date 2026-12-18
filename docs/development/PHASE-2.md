@@ -1194,6 +1194,27 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 
 `attendance`（P1 §5.2）新增可空字段 `voided_at timestamptz`、`voided_by uuid references profiles(id)`：班次被作废（`void_attendance`）时记下时间和作废人，状态仍为 `rejected`；审查未通过的这两项为空。两项同时为空或同时有值，有值时状态必为 `rejected`。前端以 `voided_at is not null` 判断「已作废」，`status = 'rejected'` 且 `voided_at` 为空为「未通过」。迁移前作废的班次按审计日志回填（把有效改为未通过的那次更新，取其 `reviewed_at`、`reviewed_by`）；找不到这样记录的不动。
 
+旧台账明细（`dolphin import-history`，P1 §6.5「迁入旧台账明细」）：
+
+```sql
+create table legacy_entries (                 -- 旧台账的存取明细，只作显示
+  id          uuid primary key default gen_random_uuid(),
+  student_no  text not null references students(student_no),
+  occurred_on date not null,                  -- 台账上的日期（上海时间，只有日期）
+  kind        text not null check (kind in ('deposit','withdraw')),
+  amount      integer not null check (amount > 0), -- HTB，1 元记 1 HTB；定期按本金
+  handler     text,                           -- 台账上的经办人，原样，不对应系统账号
+  book_no     text,                           -- 册号
+  source_row  integer not null unique check (source_row > 0), -- 台账行号
+  created_at  timestamptz not null default now()
+);
+-- 只增不改（append_only），逐行审计（legacy_entries.insert）；RLS 与 txns 相同：学生读本人的，财务、行长、银行管理员读全部，
+-- 柜员经 legacy_entries_of 读。
+```
+
+- 明细不是流水：不写 `txns`、不改 `accounts`，余额、现金、利息、风险提醒、信用分、报表、看板、排名、流水导出和 `dolphin check` 都不读它。学生的余额仍只由流水推出，旧台账在账上只有那一笔 `opening`。
+- 每位学生的明细存款合计减取款合计等于他那笔 `opening` 的金额（没有期初、或期初已冲正的学生为 0），由导入时校验，所以明细展开后正好说明期初是怎么来的。台账上的顺序不保证逐笔余额不为负，界面不显示逐笔余额。
+
 ### 14.3 新增参数
 
 | key | 默认值 | 说明 |
@@ -1219,6 +1240,7 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | 函数 | 角色 | 说明 |
 | --- | --- | --- |
 | `import_staff(p_rows)` | teacher / sysadmin | 5.1；返回每人的初始密码（只在新建时） |
+| `legacy_entries_of(p_student_no default null)` | 学生本人；teller / accountant / president / teacher | 14.2 旧台账明细：`[{"source_row","occurred_on","kind","amount","handler","book_no"}]`，按日期、再按台账行号排列，没有时 `[]`。`p_student_no` 为空或是本人学号时读本人的（不是学生账号 `FORBIDDEN`）；读别人的要柜员、财务、行长或银行管理员（`FORBIDDEN`），学生不存在 `STUDENT_NOT_FOUND`。例：`[{"source_row":5,"occurred_on":"2018-10-09","kind":"deposit","amount":134,"handler":null,"book_no":"3"}]` |
 | `bind_salary_account(p_user_id, p_student_no, p_password)` | 改动 | teacher / sysadmin 为他人绑定时 `p_password` 可为空；柜员、财务、库管、行长可以绑定本人的（须密码）；目标是银行管理员或运维员时 `INVALID_INPUT`（`field: user_id`） |
 | `unbind_salary_account(p_user_id)` | 改动 | 各身份可以解除本人的；行长不能解除他人的（`FORBIDDEN`） |
 | `set_attendance(p_user_id, p_on)` | teacher | 柜员、财务、库管、行长可以开启；银行管理员、运维员 `INVALID_INPUT`（`field: user_id`）；行长 `FORBIDDEN` |
@@ -1329,6 +1351,7 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | `RATE_LIMITED` | 输错次数太多 | 请 10 分钟后再试。（发送时，标题「上传次数太多」：同一网络每小时至多上传 10 次，请稍后再试。） |
 | `WEALTH_DAY_SETTLED` | 这一天已计入净值 | {product} 的净值已算到 {nav_day}，{day} 已按休市计入，不能再登记。请在这一天点「更正」。（日期写「M月D日」，品种写名称） |
 | `WEALTH_DAY_USED` | 不能更正这一天 | 更正后 {product} {nav_day} 起的净值会变，已有 {holdings} 笔理财按这些净值买入、卖出或平仓。请改为给受影响的学生调账。（日期写「M月D日」，品种写名称） |
+| `LEGACY_TOTAL_MISMATCH` | 旧台账明细与期初不符 | 只由 `dolphin import-history` 返回，不在界面出现：`{"students":[{"student_no","total","opening"}]}` 按学号列出每位明细合计（存入减取出）不等于期初金额的学生，整批未写入。 |
 
 `INVALID_AMOUNT` 带 `payoff` 时（10.4）写「还清本金要连利息零头一起付，全部结清是 {payoff} HTB。」
 
@@ -1532,6 +1555,7 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | 类别 | 内容 |
 | --- | --- |
 | 数据库（pgTAP） | 信用分（`supabase/tests/23_credit.sql`）：8.1 表格每个分数的额度与系数、「再涨 N 分」、截断、每条每周规则、冻结毕业注销不变、假期里和学期第一个周一照常加减分、同一周重复执行不变、整学期补跑与每周按时运行相同、手动调整的身份与记录、参数校验、读取权限、一学期的稳定存款学生（600 → 738）；信用分开关（`supabase/tests/29_credit_switch.sql`）：只有银行管理员能切换、暂停后都是 600 分且额度和利率按 600 分算、暂停期间每周规则、还款、逾期和手动调整都不记分、补跑与按时运行相同、重新开启后恢复原分、重复切换不变；不写原因切换（`supabase/tests/58_credit_switch_no_reason.sql`）：不传或只传空白都能暂停和开启，变动、切换记录、日志和风险提醒照常写、原因为 `null`，提醒能「已查看」；锚点公式的边界与限幅、活期每天计息与结息零头（跨学期和假期每天计息、每周一结息、每周一公布锚点）、补跑与按时运行相同、利息自检（`supabase/tests/24_interest.sql`）；活期只随锚点（`supabase/tests/40_saving_rate_anchor.sql`）：各锚点、各分数下活期都等于锚点，贷款利率仍按分数，`credit_curve` 只有贷款一侧的六个键（带储蓄系数保存时 `INVALID_INPUT`，六个键能保存），`20261209000000_saving_rate_anchor.sql` 之前已计息的日子在之前、之后两次补录下都保持记下的利率和利息，更正按记下的利率计算，补跑与按时运行相同；活期计息开关（`supabase/tests/45_savings_switch.sql`）：只有银行管理员能切换，`set_setting` 不接受这个键，重复切换不变、不写日志和提醒，切换写日志、记一行切换记录、生成 `setting_change`，「终止」恢复并同样记一行，关闭时 `public_rates`、`interest_profile` 的活期为 0、锚点和贷款利率不变，开关的历史下每天按时运行与一次补跑相同、当天结束时关闭的日子利率与利息为 0、结息照常，补录在关闭的日子不更正，提前支取关闭的日子按 0 计，自检；定期的锁定利率、到期付息与零头、提前支取按天计息、各种不能开的情况、冲正与零头收回、注销、排名、存款余额与日均余额含定期、补跑与按时运行相同、自检（`supabase/tests/25_term_deposits.sql`）；定期定值：`term_rates` 的默认值、校验与谁能改，已开的定期保持原利率，跨学期与假期里到期、假期里开定期、提前支取按每一天（含假期）计活期利息、未到期的定期不影响结转（`supabase/tests/27_fixed_term.sql`）；按期限买入的理财（`supabase/tests/28_wealth.sql`）：沪深 300 日线的解析（当天 15:30 以前不写、缺上一个交易日）、休市日的判断、周基础收益的反推公式、当日基础收益、三档倍率的每日收益率与截断、锁定的参数、按天计收益与到期（假期里到期、冻结照常）、缺一个交易日时等待与手动登记后补上、补跑与按时运行相同、自检；理财六品种（`supabase/tests/47_wealth_products.sql`）：`wealth_params` 的默认值与校验（只能改倍率和加成）、日基准、每天的收益率与 ±20% 截断、周末和各品种自己的休市日只计日基准、纳斯达克 100 按美国日期、一天还不知道时只停这个品种、等当周锚点、补跑与每天按时运行相同、改参数从下一个计入的日子起生效、各品种按自己的可写入时刻取数（A 股 15:30、恒生指数 16:40、纳斯达克 100 次日 06:00，黄金 ETF 的 `qfqday`、新浪、东方财富）、行情和净值只增不改、后台按品种的每日表与待登记、按品种手动登记及其校验，柜台按当前净值买入的各种情况、报价、T+1（`WEALTH_LOCKED`）、按净值卖出的盈亏与零头、冲正卖出与买入（柜员当天、银行管理员不限当天）、冻结、读取权限、排名、频繁操作计入买卖、注销时卖出不受 T+1 限制、利率看板各品种的日期、涨跌、收益率与休市、自检；手动登记涨跌只限银行管理员（`supabase/tests/41_wealth_record_admin.sql`）：行长、财务、柜员、库管、运维员和学生 `FORBIDDEN` 且不写入，银行管理员登记并写日志 `wealth.record`；冲正开户、定期转回、理财转回、调账只限银行管理员（`supabase/tests/42_reverse_admin_only.sql`）：行长冲正这四类 `FORBIDDEN` 且不生成流水，仍能冲正存款、取款，柜员 `REVERSAL_NOT_ALLOWED`、财务 `FORBIDDEN`，银行管理员冲正四类后自检通过，风险提醒「终止」提前支取由银行管理员执行、行长 `FORBIDDEN`；贷款的等额本金计划、按天计息、估算利息、提前还款、多还重排、利息零头、自动扣款、逾期、罚息、扣分、终止、有贷款不能开定期、贷款可以跨学期末和在假期里办、未结清的贷款不影响结转、放款与还款的冲正、日均余额与排名不计借来的钱、存贷比、补跑与按时运行相同、自检（`supabase/tests/26_loans.sql`）；全员考勤与工资（`supabase/tests/30_staff_attendance.sql`）：四种身份绑定本人的工资账户与密码、银行管理员和运维员不能参与、为他人绑定的权限、开启考勤、签到与作废的权限和不能签自己、工资标准的校验与日志、按记下的身份发放（身份改了也按原来的）；考勤签到与行长权限（`supabase/tests/34_attendance_sign_in.sql`）：只有柜员、财务、库管、行长参与考勤，本人签到的身份、班次判断、待审与各种拒绝、每个班次一次（含未通过的），在表里签到的权限（本人、行长对行长、银行管理员对行长），审查和发放只限银行管理员，作废的权限与待审不能作废，作废记下 `voided_at`、`voided_by` 而审查未通过不记、按审计日志回填（不回填审查未通过的、重复执行不变），行长被收回的每个写函数都 `FORBIDDEN`、读不到日志、仍能读学生和人员，`salary_rates` 只有四种身份；手动补录与更正（`supabase/tests/31_manual_entries.sql`）：只限银行管理员、原因必填、四种类型各自的写法、时间范围（不晚于现在、不早于开户，与学期无关，已结转的学期里也能补录）、幂等、现在和历史余额不为负、现金不进柜员的上班、补录之后每个已计息的日子都按更正后的活期重算（已结息和未结息的周、学期内和假期）、更正等到下一次结息并写进说明、补录早于计息与当初就记对完全相同、跨过结息日时每天至多差 0.01 HTB、编辑生成冲正与新流水并互相关联（含改学生和类型）、不能编辑的类型、冲正调账（只限银行管理员）、报表的期初期末、柜台查询的关联、自检；取消假期限制（`supabase/tests/32_no_holidays.sql`）：没有学期时每天、每个周一都做全部的事，迁移前已处理的日子不重算，假期里和跨学期末放款，结转不受未结清贷款影响，不再有函数报 `NO_TERM`、`TERM_TOO_LONG`；轧账（`supabase/tests/33_cash_review.sql`）：下班不录实点时不比对、实点的校验、不平时必须写原因且不下班、平账不用写原因、返回的差额与逐笔现金业务、下次上班默认取柜员或复核的实点、柜员不能复核且只复核一次、与柜员一致、财务重点与柜员不同时写原因、强制下班的身份与原因、强制下班后不能办理且不记班次、强制下班由财务录入实点复核、银行管理员的冲正不进柜员的上班、早先上班的业务之后被冲正的标注、列表的身份与筛选、金额合计、隔天未复核、财务总览、上班卡片的默认备用金；银行管理员复核轧账（`supabase/tests/35_admin_cash_review.sql`）：银行管理员复核一致的、不一致的（写原因）和强制下班的上班，`reviewed_by` 与复核人姓名为银行管理员本人，柜员 `FORBIDDEN`，财务照旧能复核，谁先复核都只复核一次，总览的待复核统计；行长复核轧账（`supabase/tests/46_president_cash_review.sql`）：行长读待复核统计、轧账列表、现金表和 `cash_counts`，复核一致的、不一致的（写原因）和强制下班的上班，`reviewed_by` 与复核人姓名为行长本人，复核过的财务、银行管理员不能再复核，柜员仍 `FORBIDDEN`，行长处理风险提醒和补录仍 `FORBIDDEN`；风险提醒（`supabase/tests/36_risk_alerts.sql`）：`risk_rules` 的默认值与校验，13 种提醒各自的触发与不触发的边界（80% 的取款、50 HTB 与 600 分的贷款、前一天的冲正、10 分钟以前的业务、值不变的参数、安全库存以上、平账、银行管理员的冲正），重复提交与同一事件只记一条，每种「终止」的效果（冲正取款与提前支取、提前到期、强制下班后不能办理、恢复参数与工资标准、信用分的相反变动）与失败时保持未处理（已冲正、余额不足、已作废的贷款、已下班、参数又改过、信用分暂停），只能「已查看」的种类，只由银行管理员处理（行长、运维员 `FORBIDDEN`）、每条只处理一次，行长能读列表和总览、财务读不到，列表的筛选与翻页、总览，触发失败不影响业务；库存不足（`supabase/tests/38_stock_low_listed.sql`）：新建时已不足、未上架时降到不足、不足时上架、库存降低、安全库存调高，未处理时不重复，迁移的回填与重复执行，有未处理提醒的商品与总览的库存不足清单相同；货币登记与监控、经营看板（`supabase/tests/37_currency_dashboard.sql`）：五种登记的写法与校验、期初现金只一次、幂等、不能修改、更正（引用、为负、合计为 0）、谁能登记与读取，按类型核对每种流水的现金变动、期初现金之前的流水不计、流到学生手中可为负、按面额的银行应有现金与储蓄盒实点、电子币新增的构成、兑付能力与提示线（含参数校验），`dashboard()` 的 6 个指标、最近 12 周，与同期 `bank_report` 一致，报表的放款、还款、利息、定期与发行；已结转学期的流水不能冲正（`supabase/tests/44_closed_term_reversal.sql`）：银行管理员、行长 `TERM_CLOSED`，柜员仍是 `REVERSAL_NOT_ALLOWED`，不生成流水；编辑照常、两笔都记在原时间；未结转的学期和假期里照常冲正；免密码绑定只限管理员；`import_staff`；11-26 审查的修复：按休市计入净值的日子不能补登（`supabase/tests/50_wealth_late_day.sql`：`WEALTH_DAY_SETTLED`、取数跳过、净值不变、`inferred`），商品价格上限与超大兑换（`51_product_price_limit.sql`：柜台和补录都是业务错误），库存为 0 时更正现金兑换（`52_correct_reverse_first.sql`），按时还款只计已开始的期（`53_loan_on_time_credit.sql`：8 期同日借还不加分、提前几周还清只计已开始的期），补签要求参与考勤（`54_makeup_attendance_off.sql`），注销与买入、存款同时进行（`55_close_accounts_lock.sql`，两个会话），离线存款按收款时间记日（`56_offline_business_day.sql`：报表、时段、期初期末、看板、货币监控，超出 7 天或晚于上传按上传时间），横向读取（`05_rls.sql`：学生读不到他人的流水、账户、考勤，anon 读不到任何表）；理财行情更正（`supabase/tests/62_wealth_correct.sql`）：取数时超过 ±50% 的来源整体拒绝、换下一个来源写入，±20% 以内与 ±50% 正好照常写入，已写入的日子不再核对；更正只限银行管理员（行长、财务、柜员、学生 `FORBIDDEN`）、各项输入校验；更正收盘价后下一天的涨跌、之后的净值、持有中 1 倍与 2 倍的现值和利息与当初就取对完全相同，之后每天照常；用过会变的净值买入（含没有 `buy_nav_day` 的）、卖出、平仓时 `WEALTH_DAY_USED` 且什么都不改；日志 `wealth.correct` 每行一条；按休市计入的工作日用涨跌更正；纳斯达克 100 起点日 10.20 与 11月30日 10.01 的复现：先更正起点日净值不变，再更正 11月30日，净值 1.042610，持有中的理财按它更新；自检 |
+| 旧台账明细 | `supabase/tests/71_legacy_entries.sql`：表只读、逐行审计、只增不改；`import_history` 不对 API 开放，逐字段校验与 `INVALID_INPUT`、`STUDENT_NOT_FOUND`，日期晚于期初（没有期初时晚于今天）被拒，合计不等于期初时整批拒绝并列出全部学生（没有期初按 0、期初已冲正按 0），检查模式不写入，已有明细的学生整人跳过，台账行号已属另一位学生时拒绝；导入后流水、余额、`check_balances`、风险提醒、信用分、当天计息都不变；学生只读本人的，柜员经 `legacy_entries_of` 读任何人的，财务、银行管理员读全部，按日期、行号排列；`dolphin import-history` 由 `smoke-test.sh` 覆盖 |
 | 毕业 | `supabase/tests/68_graduation.sql`：六年级、九年级在升级前一天的任务里毕业，五年级、八年级不变，冻结的也毕业，注销的不动，第一次运行让已超出的学生毕业，系统日志 `student.graduate` 与逐行审计，补跑多天与每天按时运行相同；超出年级的学生不能改回在读或冻结；导入已毕业学生（期初余额照常）、未入学的学届报错，已存在学号的状态变化（超出年级时毕业、换学部或学届后恢复在读、学部学届不变时保持、注销不变）；已毕业、已注销的学生在计算列、`lookup_student`、`import_roster`、`reissue_passwords` 里没有年级和班级、保留学届，报表的班级行仍按班级名 |
 | 理财杠杆 | `supabase/tests/60_wealth_leverage.sql`：1 倍与原来逐位相同；10 倍、5 倍的盈亏与按净值日子计的利息；刚好亏到 0、跌穿 0 时自动平仓（金额 0、经办人系统、活期和零头不变），刚好高于 0 的不平仓；已平仓的不能再卖、不能冲正，买入也不能冲正；两周补跑与每天按时运行的现值、利息、平仓和流水相同；倍数校验、`CREDIT_TOO_LOW`、`LOAN_OUTSTANDING`；卖出与冲正卖出、注销、`wealth_quote`、`my_wealth`、`wealth_overview` 的字段；每步自检通过 |
 | 冲正已平仓的理财 | `supabase/tests/61_liquidated_reversal.sql`：当天买入当天平仓的那笔，柜员本人当天冲正买入、银行管理员冲正买入或平仓都返回 `REVERSAL_NOT_ALLOWED`（`{"status":"liquidated"}`），什么都不改；其他被拒的冲正详情仍为 `{}`，银行管理员冲正卖出照旧 |
@@ -1571,6 +1595,7 @@ create table app_private.jwt_secret (         -- Storage 的 JWT 密钥，用于
 | M29 柜台期限、配钞与以前的总结 | 新贷款只能选 2 / 4 / 12 / 24 / 48 周，选期限时显示整个还款方案，等额本金的余数分到最后几期；服务器从储蓄盒配钞（张数最少），凑不出时 `CHANGE_UNAVAILABLE`；上班中补拿备用金（`add_float`）；考勤里看以前的下班总结（`duty_history`、`duty_txns(p_duty_id)`）；所有操作二次确认，上班中退出提醒先下班，打印的总结填上实点 | 柜台与贷款测试通过 |
 | M28 理财杠杆 | 买入理财时选 1～10 倍；借来的部分按这位学生买入时的周贷款利率锁定，按净值的日子每天计息；现值 = 本金 + 倍数 × 本金 × 涨跌 − 利息，最低 0，亏到 0 时系统自动平仓（金额 0，不欠款，不能冲正）；理财本金仍按本金计入存款余额和排名 | 理财杠杆测试（`supabase/tests/60_wealth_leverage.sql`）与模拟通过，柜台和学生端显示倍数、借来的金额、利息和平仓净值 |
 | M30 理财行情更正 | 取数时某一天涨跌超过 ±50% 的来源被拒绝，改取下一个来源；银行管理员更正已计入的行情（收盘价或涨跌），之后的净值和持有中的现值随之重算；有理财用过会变的净值时拒绝，改为调账 | 更正测试通过，后台「理财」页能更正 |
+| M31 旧台账明细 | 旧纸质台账的存取明细只读迁入 `legacy_entries`（`dolphin import-history`），合计等于各人的期初，不计入任何余额与统计；学生明细与后台学生详情的期初一笔下可以展开「旧台账明细」 | 旧台账明细测试与冒烟测试通过，前端展开明细的端到端测试通过 |
 | M15 上线 | P1 §12.1 的上线步骤，加上：登记第一个学期、银行期初现金；柜员培训新业务 | P1 §12.2 与本文第 19 节验收全部通过 |
 
 M6 不依赖其他里程碑，最先做。M8 以后各里程碑依次依赖前一个。M16～M20 在 M11 之后、M12 之前完成，M16～M18 互不依赖，M19 在 M16 之后，M20 在 M19 之后，M21 在 M18 之后。M22 不依赖 M12～M14。M23 在 M19 之后。M24 在 M23 之后。M25 在 M23 之后。M27 在 M22 之后。M28 在 M24 之后。M29 在 M12 之后。
@@ -1618,6 +1643,7 @@ M6 不依赖其他里程碑，最先做。M8 以后各里程碑依次依赖前�
 - [ ] 新贷款只能选 2、4、12、24、48 周，选好金额和期限即显示每期应还日、本金、估算利息和合计；48 期的计划等额、按时计息、逾期罚息与扣分正确。
 - [ ] 取款、找零、现金放款按储蓄盒现有面额配钞（张数最少）；凑不出时提示还差多少、该补拿哪些面额，补拿备用金登记后能办理，下班总结和轧账计入补拿的备用金。
 - [ ] 考勤里能打开以前任意一次上班的下班总结：柜员看本人的，财务、行长、银行管理员看所有人的。
+- [ ] 学生和工作人员在期初那一笔下看到旧台账的每笔存取（日期、存或取、金额、经办人），合计等于期初，余额和各项统计不变。
 
 ---
 

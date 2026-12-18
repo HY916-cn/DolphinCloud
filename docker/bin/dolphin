@@ -1,5 +1,5 @@
 #!/bin/bash
-# Operations CLI: dolphin create-admin <login> | reset-admin | backup | backups | restore <file> | check | import-openings [--check] | jobs [run|fetch|clean] | status | health | ready
+# Operations CLI: dolphin create-admin <login> | reset-admin | backup | backups | restore <file> | check | import-openings [--check] | import-history [--check] | jobs [run|fetch|clean] | status | health | ready
 # With BACKUP_RECIPIENT (an age public key) backups are encrypted to it (.tar.gz.age); restoring one reads the
 # matching private key from stdin: docker exec -i dolphincloud dolphin restore <file> < backup-key.txt
 set -euo pipefail
@@ -317,6 +317,48 @@ SQL
   echo "$out"
 }
 
+# 迁入旧台账明细 (PHASE-1.md §6.5): stdin is a CSV whose first line is the header source_row,student_no,kind,date,amount,
+# handler,book_no; kind is 存 / 取 (or deposit / withdraw), date YYYY-MM-DD; blank lines are skipped. The entries are kept
+# for display under each student's opening (app_private.import_history); with --check nothing is written. A bad row, or a
+# student whose entries do not add up to their opening, refuses the whole batch.
+import_history() {
+  local check=false json lines out row
+  local header='source_row,student_no,kind,date,amount,handler,book_no'
+  case "${1:-}" in --check) check=true ;; '') ;; *) echo "usage: dolphin import-history [--check] < file.csv" >&2; exit 2 ;; esac
+  [ -t 0 ] && { echo "usage: dolphin import-history [--check] < file.csv (docker exec -i)" >&2; exit 2; }
+  # Each row as "<line>\t<row as JSON>": source_row and amount as numbers when whole, anything else as text for the
+  # function to refuse; an empty handler or book_no is null. Quotes around a field, spaces, a BOM and CR line ends are dropped.
+  out=$(sed '1s/^\xEF\xBB\xBF//; s/\r$//' | awk -F',' -v header="$header" '
+    function str(s) { gsub(/\t/, " ", s); gsub(/[\\"]/, "\\\\&", s); return "\"" s "\"" }
+    function num(s) { if (s !~ /^[+-]?[0-9]+$/) return str(s); sub(/^\+/, "", s); neg = sub(/^-/, "", s); sub(/^0+/, "", s)
+      if (s == "") return "0"; return (neg ? "-" : "") s }
+    { line = $0; gsub(/^[ \t]+|[ \t]+$/, "", line) }
+    line == "" { next }
+    { for (i = 1; i <= NF; i++) gsub(/^[ \t"]+|[ \t"]+$/, "", $i) }
+    !seen++ { got = $1; for (i = 2; i <= NF; i++) got = got "," $i
+      if (got != header) { printf "line %d: the first line must be the header %s\n", NR, header > "/dev/stderr"; bad = 1; exit }
+      next }
+    NF != 7 { printf "line %d: expected 7 columns (%s), found %d\n", NR, header, NF > "/dev/stderr"; bad = 1; next }
+    { kind = $3; if (kind == "存") kind = "deposit"; else if (kind == "取") kind = "withdraw"
+      printf "%d\t{\"source_row\":%s,\"student_no\":%s,\"kind\":%s,\"date\":%s,\"amount\":%s,\"handler\":%s,\"book_no\":%s}\n",
+        NR, num($1), str($2), str(kind), str($4), num($5), ($6 == "" ? "null" : str($6)), ($7 == "" ? "null" : str($7)) }
+    END { exit bad }') || { echo "Nothing was written." >&2; exit 1; }
+  [ -n "$out" ] || { echo "No rows on stdin; nothing was written." >&2; exit 1; }
+  lines=$(cut -f1 <<<"$out")
+  json="[$(cut -f2- <<<"$out" | paste -sd, -)]"
+  ready
+  # The rows go in the statement on stdin (a quoted literal), not as an argument: a whole ledger is larger than one may be.
+  if ! out=$( { printf '\\set SHOW_CONTEXT never\nselect jsonb_pretty(app_private.import_history('\'
+      sed "s/'/''/g" <<<"$json"; printf "'::jsonb, %s));\n" "$check"; } | psql_ -qAt 2>&1); then
+    echo "$out" >&2
+    row=$(sed -n 's/^DETAIL: .*"row": *\([0-9][0-9]*\).*/\1/p' <<<"$out")
+    [ -n "$row" ] && echo "Row $row is line $(sed -n "${row}p" <<<"$lines") of the input." >&2
+    echo "Nothing was written." >&2
+    exit 1
+  fi
+  echo "$out"
+}
+
 # The scheduled jobs (PHASE-2.md §13): how far each has got, its last success and its last failure, and the current term.
 jobs_show() {
   ready
@@ -450,6 +492,7 @@ case "${1:-}" in
   reset-admin) reset_admin ;;
   check)   check ;;
   import-openings) import_openings "${2:-}" ;;
+  import-history) import_history "${2:-}" ;;
   jobs)    case "${2:-}" in run) jobs_run ;; fetch) jobs_fetch ;; clean) jobs_clean ;; *) jobs_show ;; esac ;;
   storage-key) storage_key ;;
   backup)  backup ;;
@@ -462,5 +505,5 @@ case "${1:-}" in
            if [ -n "${BACKUP_RECIPIENT:-}" ]; then echo "backups encrypted to: $BACKUP_RECIPIENT"; else echo "backups encrypted: no (set BACKUP_RECIPIENT)"; fi
            jobs_status ;;
   health)  health ;;
-  *) echo "usage: dolphin create-admin <login> | backup | backups | restore <file> | check | import-openings [--check] < file.csv | jobs [run|fetch|clean] | status | health | ready" >&2; exit 2 ;;
+  *) echo "usage: dolphin create-admin <login> | backup | backups | restore <file> | check | import-openings [--check] < file.csv | import-history [--check] < file.csv | jobs [run|fetch|clean] | status | health | ready" >&2; exit 2 ;;
 esac

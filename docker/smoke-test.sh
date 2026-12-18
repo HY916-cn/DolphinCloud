@@ -133,6 +133,26 @@ OUT=$(printf '%s' "$CSV" | docker exec -i "$NAME" dolphin import-openings 2>&1) 
 docker exec "$NAME" dolphin check >/dev/null 2>&1 || fail "dolphin check after import-openings"
 pass "dolphin import-openings reads a CSV into one opening per student, refuses a bad batch, and runs again harmlessly"
 
+# dolphin import-history (PHASE-1.md §6.5): the paper ledger's entries of smoke1, adding up to its opening of 25, kept
+# apart from the ledger; a bad line or a total that is not the opening refuses the batch; --check writes nothing.
+CSV=$'\xEF\xBB\xBFsource_row,student_no,kind,date,amount,handler,book_no\r\n11,"smoke1",存,2020-03-02,30,经办 甲,12\r\n\r\n12,smoke1,取,2020-04-01,5,,\r\n'
+OUT=$(printf '%s13,nobody,存,2020-01-01,5,,\n' "$CSV" | docker exec -i "$NAME" dolphin import-history 2>&1) && fail "import-history passed a missing student: $OUT"
+grep -q 'STUDENT_NOT_FOUND' <<<"$OUT" && grep -q 'Row 3 is line 5 of the input' <<<"$OUT" || fail "import-history with a missing student: $OUT"
+OUT=$(printf '%s13,smoke1,存,2020-05-01,1,,\n' "$CSV" | docker exec -i "$NAME" dolphin import-history 2>&1) && fail "import-history passed a wrong total: $OUT"
+grep -q 'LEGACY_TOTAL_MISMATCH' <<<"$OUT" && grep -q '"total": 26' <<<"$OUT" || fail "import-history with a wrong total: $OUT"
+OUT=$(printf 'student_no,amount\nsmoke1,25\n' | docker exec -i "$NAME" dolphin import-history 2>&1) && fail "import-history passed no header: $OUT"
+grep -q 'the first line must be the header' <<<"$OUT" || fail "import-history with no header: $OUT"
+OUT=$(printf '%s' "$CSV" | docker exec -i "$NAME" dolphin import-history --check 2>&1) && grep -q '"rows": 2' <<<"$OUT" || fail "import-history --check: $OUT"
+[ "$(sql "select count(*) from public.legacy_entries")" = 0 ] || fail "import-history wrote without being asked"
+OUT=$(printf '%s' "$CSV" | docker exec -i "$NAME" dolphin import-history 2>&1) && grep -q '"rows": 2' <<<"$OUT" || fail "import-history: $OUT"
+OUT=$(printf '%s' "$CSV" | docker exec -i "$NAME" dolphin import-history 2>&1) && grep -q '"skipped": 1' <<<"$OUT" || fail "import-history again: $OUT"
+[ "$(sql "select string_agg(concat_ws(' ', source_row, occurred_on, kind, amount, handler, book_no), ', ' order by source_row) from public.legacy_entries")" \
+  = '11 2020-03-02 deposit 30 经办 甲 12, 12 2020-04-01 withdraw 5' ] || fail "import-history rows"
+[ "$(sql "select balance || ' ' || (select count(*) from public.txns where student_no = 'smoke1') from public.accounts where student_no = 'smoke1'")" = '25 1' ] \
+  || fail "import-history touched the ledger"
+docker exec "$NAME" dolphin check >/dev/null 2>&1 || fail "dolphin check after import-history"
+pass "dolphin import-history reads the paper ledger's entries apart from the ledger, refuses a bad batch, and runs again harmlessly"
+
 USER_ID=$(sql "select app_private.create_login('admin@staff.dolphin.internal', 'Smoke-pass-1')")
 TOKEN=$(login admin@staff.dolphin.internal Smoke-pass-1)
 [ -n "$TOKEN" ] || fail "login: $(cat "$WORK/body")"

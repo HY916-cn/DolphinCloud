@@ -153,6 +153,7 @@ docker exec -it dolphin-cloud dolphin create-admin admin
 | `dolphin restore <文件名>` | 恢复指定备份：同一时间只有一个恢复；先检查归档、比对备份与镜像的迁移（来自其他版本的备份拒绝，按 PHASE-1.md §9.5「恢复其他版本的备份」用对应版本的镜像恢复），再备份一次当前数据，任一失败即停止且不动数据；库先恢复到新库再整体替换，失败时库和图片保持原样、服务重新启动；中途被强行终止后，重启容器或重新执行即可。加密备份从标准输入读私钥 |
 | `dolphin check` | 核对余额与流水，有不一致时退出码为 1 |
 | `dolphin import-openings [--check] < 文件.csv` | 已开户学生的旧台账余额迁入：从标准输入读「学号,金额」，每人一笔期初流水，已有期初的跳过；`--check` 只校验不写入；任一行不合格整批不写（PHASE-1.md §6.5）。要加 `-i`：`docker exec -i dolphin-cloud dolphin import-openings --check < ledger.csv` |
+| `dolphin import-history [--check] < 文件.csv` | 旧台账存取明细的只读迁入（在 `import-openings` 之后）：表头 `source_row,student_no,kind,date,amount,handler,book_no`，每位学生的明细合计须等于期初，已有明细的学生跳过；不写流水、不改余额；`--check` 只校验不写入；任一行不合格或合计不符整批不写（PHASE-1.md §6.5）。要加 `-i`：`docker exec -i dolphin-cloud dolphin import-history --check < history.csv` |
 | `dolphin jobs` | 定时任务处理到哪天、最后成功时间、有没有失败，以及当前学期 |
 | `dolphin jobs run` | 立即补跑定时任务；有任务失败时退出码为 1 |
 | `dolphin jobs fetch` | 立即取理财六个品种最近 10 个交易日的日线写入 `wealth_days`（PHASE-2.md §10.10），每个品种依次试腾讯、新浪（只有 A 股）、东方财富；每个品种的某一天过了它的收盘后可写入时刻（A 股 15:30、恒生指数 16:40、纳斯达克 100 次日 06:00）才写入，写入后计入净值；某个品种都取不到时写日志 `wealth.fetch_failed`，其他品种照常，有取不到的退出码为 1。`dolphin-jobs` 每天 00:05 补跑前执行它，之后每 30 分钟执行一次 |

@@ -125,6 +125,8 @@ insert into tests.matrix values
   ('set_savings_interest_enabled(boolean)', 'select set_savings_interest_enabled(null)', '{teacher}'),
   -- 利率与利息: the student their own, the accountant, president and bank admin anyone's and the 利率 page (PHASE-2.md §3)
   ('interest_profile(text)', 'select interest_profile(coalesce(app_private.my_student_no(), ''nobody''))', '{student,accountant,president,teacher}'),
+  -- 旧台账明细: the student their own, the teller, accountant, president and bank admin anyone's (PHASE-2.md §15)
+  ('legacy_entries_of(text)', 'select legacy_entries_of(coalesce(app_private.my_student_no(), ''nobody''))', '{student,teller,accountant,president,teacher}'),
   ('rate_overview()', 'select rate_overview()', '{accountant,president,teacher}'),
   -- 定期: the counter's (PHASE-2.md §10.2); students and the back office read the term_deposits table
   ('term_quote(text)', 'select term_quote(''nobody'')', '{teller}'),
@@ -211,6 +213,7 @@ insert into tests.writes values
   ('accounts', 'update accounts set balance = balance + 1000'),
   ('txns', 'delete from txns'),
   ('txn_items', 'update txn_items set qty = qty + 1'),
+  ('legacy_entries', 'delete from legacy_entries'),
   ('products', 'update products set stock = 999'),
   ('stock_movements', 'delete from stock_movements'),
   ('students', 'update students set status = ''normal'''),
