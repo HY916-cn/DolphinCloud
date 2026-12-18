@@ -5,8 +5,10 @@ import { formatTime } from './format';
 // amount, shown instead when the balance is untouched (a cash exchange and its 冲正).
 // `after` is the balance once the business was done (txns.balance_after), when the query read it.
 // `entered` is "11月15日 补录" for a business entered or corrected after the fact (txns.entered_at), shown after its time.
+// `type` is the business's type, for a ledger line (toTxn).
 export type Txn = {
   key: string; icon: IconName; kind: string; title: string; time: string; amount: number; paid: number; note: string; after?: number; entered?: string;
+  type?: TxnRow['type'];
 };
 
 export type TxnRow = {
@@ -52,6 +54,7 @@ export function toTxn(t: TxnRow): Txn {
     : null;
   return {
     key: t.id,
+    type: t.type,
     icon: look.icon,
     kind: look.kind,
     title: [KINDS[t.type].title, detail].filter(Boolean).join(' · ') + (t.status === 'reversed' ? '（已冲正）' : ''),

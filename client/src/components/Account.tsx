@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { formatAmount, formatSigned, signClass } from '@/lib/format';
 import { useRolling } from '@/lib/motion';
 import { readAll, supabase } from '@/lib/supabase';
@@ -46,8 +47,9 @@ export function useTerm(studentNo: string) {
 }
 
 // TxnList: icon, "业务 · 详情", time, and the signed amount with a word (存入 / 取出 / 余额支付), never colour alone; a cash
-// business shows its amount unsigned, as it leaves the balance as it is.
-export function TxnList({ items, fresh }: { items: Txn[]; fresh: ReadonlySet<string> }) {
+// business shows its amount unsigned, as it leaves the balance as it is. `below` adds a row's control under its time
+// (旧台账明细 under the 期初余额).
+export function TxnList({ items, fresh, below }: { items: Txn[]; fresh: ReadonlySet<string>; below?: (t: Txn) => ReactNode }) {
   return (
     <ul className="dc-txns dc-stagger">
       {items.map((t) => (
@@ -56,6 +58,7 @@ export function TxnList({ items, fresh }: { items: Txn[]; fresh: ReadonlySet<str
           <div className="dc-txn-main">
             <div className="dc-txn-title">{t.title}</div>
             <div className="dc-txn-time">{t.time}{t.entered && ` · ${t.entered}`}</div>
+            {below?.(t)}
           </div>
           <div className={`dc-txn-amount ${signClass(t.amount)}`}>{t.amount ? formatSigned(t.amount) : formatAmount(t.paid)}<small>{t.note}</small></div>
         </li>

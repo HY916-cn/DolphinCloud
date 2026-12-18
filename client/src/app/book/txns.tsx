@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { BookPages, NO_FILTER, Notice, PassbookPage, PassbookRows, signed, TxnListLoading, useLines, useTerm } from '@/components';
+import { BookPages, LegacyEntries, NO_FILTER, Notice, PassbookPage, PassbookRows, signed, TxnListLoading, useLegacy, useLines, useTerm } from '@/components';
 import { formatAmount } from '@/lib/format';
+import { hasOpening } from '@/lib/legacy';
 import { TXN_TABS as TABS, useLedger, useMonth, type TxnTab as Tab } from '@/lib/ledger';
 import { useMe } from '@/lib/session';
 import { toTxn } from '@/lib/txns';
 
 // 明细: first this month from last month's closing balance to now and this term's money in and out; then every business
 // printed on the 存折's pages, newest first, as many lines a page as it holds, by type on the printed tabs of the first.
-// Turning to a page past the lines read so far reads the next ones.
+// Turning to a page past the lines read so far reads the next ones. 旧台账明细 open from the heading of the page printing
+// the 期初余额, or without one from the first page's, in a sheet: the 存折 itself does not scroll.
 export default function BookTxns() {
   const student = useMe().data!.student!;
   const [tab, setTab] = useState<Tab>('all');
@@ -15,8 +17,11 @@ export default function BookTxns() {
   const { m, totals } = useMonth(student.student_no);
   const term = useTerm(student.student_no).data;
   const lines = useLines();
+  const legacy = useLegacy(student.student_no);
   const rows = list.data?.pages.flat().map(toTxn);
   const n = rows?.length ?? 0;
+  const opening = rows?.findIndex((t) => t.type === 'opening') ?? -1;
+  const legacyPage = !legacy.data?.length ? -1 : !hasOpening(legacy.data) ? 0 : opening < 0 ? -1 : Math.floor(opening / lines);
   const sheets = Math.max(1, Math.ceil(n / lines) + (list.hasNextPage && n % lines === 0 ? 1 : 0));
   const value = (v: number | undefined, show = formatAmount) => (v === undefined ? '…' : show(v));
 
@@ -27,7 +32,8 @@ export default function BookTxns() {
         : items.length ? <PassbookRows items={items} lines={lines} start={k * lines} />
           : <p className="dc-pb-empty"><b>{TABS[tab].empty}</b>{TABS[tab].hint}</p>;
     return (
-      <PassbookPage key={`lines-${k}`} title="交易明细" side={k ? <small>续页</small> : undefined}>
+      <PassbookPage key={`lines-${k}`} title="交易明细"
+        side={k === legacyPage ? <LegacyEntries legacy={legacy} as="link" /> : k ? <small>续页</small> : undefined}>
         {k === 0 ? <>
           <div className="dc-pb-types" role="tablist" aria-label="交易类型">
             {(Object.keys(TABS) as Tab[]).map((t) => (

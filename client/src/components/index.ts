@@ -42,3 +42,4 @@ export { AlertRow, AlertTag, useAlertOverview } from './Alerts';
 export { Dashboard, useCurrency, useCurrencyMoves } from './Currency';
 export { Fullscreen, LoginMore } from './Public';
 export { ErrorBoundary, PageFailed } from './ErrorBoundary';
+export { LegacyEntries, useLegacy, type Legacy } from './LegacyEntries';

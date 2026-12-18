@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { FilterBar, filtered, Icon, NO_FILTER, Notice, Page, signed, TxnList, TxnListLoading, wrongTimes, type Filter } from '@/components';
+import { FilterBar, filtered, Icon, LegacyEntries, NO_FILTER, Notice, Page, signed, TxnList, TxnListLoading, useLegacy, wrongTimes, type Filter } from '@/components';
 import { formatAmount } from '@/lib/format';
+import { hasOpening } from '@/lib/legacy';
 import { TXN_TABS as TABS, useLedger, useMonth, type TxnTab as Tab } from '@/lib/ledger';
 import { useNewRows } from '@/lib/motion';
 import { useMe } from '@/lib/session';
@@ -22,7 +23,7 @@ function byDay(rows: TxnRow[]) {
 
 // 明细: every business of the account newest first, 30 at a time, under its day; by type on the tabs (存款, 取款, 兑换,
 // 工资, 利息), found by words of a 交易号 or a product and by days; beside it, this month from last month's closing balance
-// to now.
+// to now. 旧台账明细 open from the 期初余额, or without one from a notice above the list.
 export default function StudentTxns() {
   const student = useMe().data!.student!;
   const [tab, setTab] = useState<Tab>('all');
@@ -30,6 +31,7 @@ export default function StudentTxns() {
   const badTime = wrongTimes(filter);
   const list = useLedger(student.student_no, tab, filter, !badTime);
   const { m, totals } = useMonth(student.student_no);
+  const legacy = useLegacy(student.student_no);
 
   const rows = list.data?.pages.flat();
   const fresh = useNewRows(rows?.map((r) => toTxn(r).key), JSON.stringify([tab, filter]));
@@ -44,6 +46,7 @@ export default function StudentTxns() {
       ) : (
         <div className="dc-split">
           <section {...enter(1)}>
+            {legacy.data && !hasOpening(legacy.data) && <LegacyEntries legacy={legacy} as="notice" />}
             <FilterBar label="筛选明细" placeholder="搜索交易号或商品" value={filter} onChange={setFilter} />
             <div className="dc-stack">
               <div className="dc-tabs" role="tablist" aria-label="交易类型">
@@ -57,7 +60,7 @@ export default function StudentTxns() {
                   : !rows ? <TxnListLoading /> : rows.length ? byDay(rows).map(({ day, items }) => (
                   <div key={day}>
                     <p className="dc-list-title">{day}</p>
-                    <TxnList items={items} fresh={fresh} />
+                    <TxnList items={items} fresh={fresh} below={(t) => t.type === 'opening' && <LegacyEntries legacy={legacy} as="button" />} />
                   </div>
                 )) : (
                   <div className="dc-card">

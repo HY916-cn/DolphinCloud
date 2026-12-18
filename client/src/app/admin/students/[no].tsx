@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
-  Avatar, CloseSheet, ConfirmSheet, CreditPausedNotice, Desk, Icon, KvLoading, link, Notice, noticePages, PersonLoading, ResetNoticeSheet, SkeletonGroup, Summary, TxnList, TxnListLoading,
+  Avatar, CloseSheet, ConfirmSheet, CreditPausedNotice, Desk, Icon, KvLoading, LegacyEntries, link, Notice, noticePages, PersonLoading, ResetNoticeSheet, SkeletonGroup, Summary, TxnList, TxnListLoading, useLegacy,
   type NoticeAccount,
 } from '@/components';
 import { classOf } from '@/lib/counter';
@@ -39,7 +39,8 @@ const CHANGE: Record<Status, Change> = {
 
 // One student: who they are, whether they have signed in, the latest movements with the way to all of them in 流水
 // (teacher, president), 重置密码, freezing, unfreezing or marking them graduated (teacher; the counter then refuses
-// them), and 注销 (teacher, sysadmin). A president reads it only.
+// them), and 注销 (teacher, sysadmin). A president reads it only. 旧台账明细 open from the 期初余额 among the latest
+// movements, or from a notice above them when it is not among them.
 export default function Student() {
   const { no } = useLocalSearchParams<{ no: string }>();
   const me = useMe().data!;
@@ -60,6 +61,7 @@ export default function Student() {
     },
   });
   const fresh = useNewRows(txns.data?.map((t) => t.key));
+  const legacy = useLegacy(no, money);
   const [confirm, setConfirm] = useState<'reset' | 'close' | Status | null>(null);
   const [result, setResult] = useState<{ tone: 'success' | 'danger'; title: string; text: string } | null>(null);
   const [notice, setNotice] = useState<{ account: NoticeAccount; at: Date } | null>(null);
@@ -128,7 +130,10 @@ export default function Student() {
                 <h2 className="heading">最近交易</h2>
                 <a className="dc-btn dc-btn-ghost dc-btn-sm" {...link(`/admin/txns?student=${s.student_no}`)}>查看全部流水<Icon name="next" /></a>
               </div>
-              {!txns.data ? <TxnListLoading /> : txns.data.length ? <TxnList items={txns.data} fresh={fresh} /> : <p className="dc-top-sub">还没有交易记录。</p>}
+              {txns.data && !txns.data.some((t) => t.type === 'opening') && <LegacyEntries legacy={legacy} as="notice" />}
+              {!txns.data ? <TxnListLoading /> : txns.data.length ? (
+                <TxnList items={txns.data} fresh={fresh} below={(t) => t.type === 'opening' && <LegacyEntries legacy={legacy} as="button" />} />
+              ) : <p className="dc-top-sub">还没有交易记录。</p>}
             </section>
           )}
         </div>
