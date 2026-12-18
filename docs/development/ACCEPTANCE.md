@@ -2,6 +2,17 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-18 · 正式服务器升级到 5537f75 并迁入旧台账期初余额
+
+- **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，镜像 ID `sha256:22a9bde2d5433240b645d639ff361134b9276424ca6fd44c05385b24ba5cd7c4`（amd64），版本 `5537f75cd09417ef2c2b5b1f8cb2b1fd994aba18`。本次带上迁移 `20261230000200_ledger_openings` 与 `dolphin import-openings [--check]`。镜像在本机拉取后 `docker save | gzip | ssh docker load` 传到服务器（约 3.5 分钟）。
+- **升级**：替换前手动备份 `dolphin-20261218-010329.tar.gz.age`，`dolphin check` 通过；沿用全部参数（含 `DOLPHIN_PROXY_PROTOCOL`）；约 15 秒变为 healthy；`dolphin health`、`dolphin check` 通过，账户 3296；`dc`、`dcl` 的 `/config.js` 与公网 `https://dc.90016.top/` 均 200。回滚标签 `dolphin-cloud:prev-2069c50`，旧容器 `dolphin-cloud-old`（已停止）。
+- **自动毕业核对**：每日任务在 12 月 18 日 00:05 运行完毕；按 `past_division` 计算，在读学生中 2021 至 2026 届共 1605 人都没有超出小学 6 年级，应毕业 0 人，`student.graduate` 日志 0 条，二者一致。已毕业的 1691 人是名册导入时的状态。
+- **台账迁入**：旧台账（2018 年 10 月至 2026 年 12 月）按姓名与存折号对应到学号，1 元按 1 HTB，定期存款按活期本金，名字相近的按最接近的系统姓名，数据有问题的行跳过。每人合成一笔 `opening` 流水，共 1115 人（在读 500 人，已毕业 615 人），合计 73748 HTB，`cash_delta` 为 0。
+- **导入前后**：导入前备份 `dolphin-20261218-125648.tar.gz.age`，账户 3296、余额合计 0、无 `opening` 流水。`--check` 预检与正式导入的结果相同：写入 1115 笔、跳过 0 笔。导入后 `dolphin check` 通过，余额合计 73748，余额为正 1115 人、为负 0 人。
+- **逐人比对**：CSV 中 1115 人的余额与期望金额逐一相符（相符 1115、不符 0），CSV 之外没有非零余额的账户；`opening` 流水 1115 笔、合计 73748、`cash_delta` 合计 0。服务器上的 CSV 已删除。
+- **已确认的取舍**：台账中净额为 0 的 176 名学生、净额为负的 143 名学生没有迁入；总览看板的兑付能力因余额合计从 0 变为 73748 HTB 可能低于 30% 而标红，银行应有现金没变，不是风险提醒。
+- **待办**：稳定后删除 `dolphin-cloud-old`、镜像 `dolphin-cloud:local-amd64` 与回滚标签；服务器 `/home/mdsy` 下的台账、名单原始文件在用户确认后删除。
+
 ## 2026-12-17 · 正式服务器升级到 2069c50（`main`）
 
 - **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，摘要 `sha256:6de1d1911b457923bcf1fb8532feb597ba3805d953811dcce33d87d4a129f445`（amd64），版本 `2069c50a761736ec2c6a959e4a87027d7db91b41`；`bca4b30` 只改文档，镜像相同。本次带上新迁移 `20261230000100_next_cohort`（开学前导入下一学年新生，只改 `import_roster` 的学届校验）。镜像在本机拉取后 `docker save | gzip | ssh docker load` 传到服务器（约 5 分钟）。
