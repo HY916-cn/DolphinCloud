@@ -186,7 +186,7 @@ export default function Students() {
                 onClick={() => setStep({ kind: 'reissue' })}>开户通知单</button>
             )}
             {bankAdmin(me) && all.length > 0 && <button className="dc-btn dc-btn-ghost dc-btn-sm" type="button" onClick={() => setStep({ kind: 'opening' })}>期初余额核对表</button>}
-            {teacher && <a className="dc-btn dc-btn-secondary dc-btn-sm" {...link('/admin/students/import')}>导入名册</a>}
+            {teacher && <a className="dc-btn dc-btn-secondary dc-btn-sm dc-hide-phone" {...link('/admin/students/import')}>导入名册</a>}
           </span>
         </div>
       </form>
@@ -261,6 +261,11 @@ export default function Students() {
       {step?.kind === 'opening' && (
         <OutputSheet title="期初余额核对表" name={`期初余额核对表-${today()}.pdf`} text="每个班一页，列出系统里的期初余额，留空一栏与原账本逐人核对。"
           make={openings} onClose={() => setStep(null)} />
+      )}
+      {teacher && !picking && (
+        <div className="dc-actions dc-only-phone">
+          <a className="dc-btn dc-btn-primary" {...link('/admin/students/import')}>导入名册</a>
+        </div>
       )}
     </Desk>
   );
