@@ -2,6 +2,15 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-18 · 正式服务器升级到 31a0bd8 并迁入旧台账明细
+
+- **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，镜像 ID `sha256:f44834934ffe11a55da0bd010e2f60e7652a382f7c3d8f14c55a3f6357b39ee8`（amd64），版本 `31a0bd82071532114f9a57da3cb7a9c952d3c51f`。本次带上迁移 `20261231000000_legacy_entries`（只读表 `legacy_entries`）与 `dolphin import-history [--check]`。镜像在本机拉取后 `docker save | gzip | ssh docker load` 传到服务器；这次链路只有约 160～220 KB/s，传输约 25 分钟（上一次约 3.5 分钟）。
+- **升级**：替换前手动备份 `dolphin-20261218-221907.tar.gz.age`，`dolphin check` 通过，账户 3296、余额合计 73748；沿用全部参数（含 `DOLPHIN_PROXY_PROTOCOL`）；约 15 秒变为 healthy；`dolphin health`、`dolphin check` 通过，`proxy.caddy` 含 `allow 10.87.11.68/32`；`dc`、`dcl` 的 `/config.js` 与公网 `https://dc.90016.top/` 均 200。回滚标签 `dolphin-cloud:prev-5537f75`，旧容器 `dolphin-cloud-old`（已停止）。
+- **历史明细迁入**：`import-history --check` 与正式导入结果相同：5448 行、1291 名学生、跳过 0。明细按台账原日期、金额、存/取、经办人、册号写入 `legacy_entries`，不写流水，不改余额、现金、利息、风险与信用分。
+- **逐项比对**：CSV 5448 行与 `legacy_entries` 5448 行逐行一致（学号、存/取、日期、金额、经办人、册号，不符 0）；每位学生的存减取等于其期初（1291 人中 1291 人相符，其中 1115 人有期初、176 人净额为 0 且无期初），合计 73748；有期初但无明细的学生 0；导入后账户 3296、余额合计 73748、流水 1115 笔，均与导入前相同；`dolphin check` 通过；审计记录 `ledger.history` 1 条、`legacy_entries.insert` 5448 条。服务器上的 CSV 已删除。
+- **说明**：学生与工作人员查看这些明细的界面随后续前端版本上线，目前只能在数据库中查到；经办人为空的 3635 行保持为空。
+- **待办**：稳定后删除 `dolphin-cloud-old`、镜像 `dolphin-cloud:local-amd64` 与 `dolphin-cloud:prev-bd5f2d9`、`prev-2069c50`、`prev-5537f75` 等回滚标签；服务器 `/home/mdsy` 下的台账、名单原始文件在用户确认后删除。
+
 ## 2026-12-18 · 正式服务器升级到 5537f75 并迁入旧台账期初余额
 
 - **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，镜像 ID `sha256:22a9bde2d5433240b645d639ff361134b9276424ca6fd44c05385b24ba5cd7c4`（amd64），版本 `5537f75cd09417ef2c2b5b1f8cb2b1fd994aba18`。本次带上迁移 `20261230000200_ledger_openings` 与 `dolphin import-openings [--check]`。镜像在本机拉取后 `docker save | gzip | ssh docker load` 传到服务器（约 3.5 分钟）。
