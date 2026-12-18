@@ -318,6 +318,9 @@ body { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 2
   .dc-actions-total { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font: 600 16px/26px var(--font-sans); }
   .dc-hide-phone { display: none !important; }
 }
+@container app (min-width: 600px) {
+  .dc-only-phone { display: none !important; }
+}
 
 /* ChoiceCard — 图标单选卡 */
 .dc-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; border: 0; }
@@ -1320,8 +1323,8 @@ span.dc-week-btn { cursor: default; }
 .dc-batch-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @container app (max-width: 599px) {
   .dc-batch-bar { bottom: calc(108px + env(safe-area-inset-bottom)); }
-  .dc-batch-actions { flex-wrap: nowrap; width: 100%; overflow-x: auto; }
-  .dc-batch-actions > .dc-btn { flex: none; }
+  .dc-batch-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); width: 100%; }
+  .dc-batch-actions > .dc-btn { padding: 0 var(--space-3); }
 }
 
 /* Sheet：批量确认的对象列表 */
