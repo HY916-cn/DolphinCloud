@@ -43,14 +43,14 @@ function LegacySheet({ legacy, onClose }: { legacy: Legacy; onClose: () => void 
 export function LegacyEntries({ legacy, as }: { legacy: Legacy; as: 'button' | 'notice' | 'link' }) {
   const [open, setOpen] = useState(false);
   // Safari does not focus what is clicked: focus it first, so the sheet gives focus back to it.
-  const show = (e: React.MouseEvent<HTMLElement>) => { e.preventDefault(); e.currentTarget.focus(); setOpen(true); };
+  const show = (e: React.MouseEvent<HTMLButtonElement>) => { e.currentTarget.focus(); setOpen(true); };
   const n = legacy.data?.length;
   if (!n) return null;
   const label = `旧台账明细 ${n} 笔`;
   return (
     <>
       {as === 'button' && <button className="dc-btn dc-btn-ghost dc-btn-sm" type="button" onClick={show}>{label}</button>}
-      {as === 'link' && <a href="#" role="button" onClick={show}>{label}</a>}
+      {as === 'link' && <button type="button" onClick={show}>{label}</button>}
       {as === 'notice' && (
         <Notice title={label} icon="passbook"
           actions={<button className="dc-btn dc-btn-secondary dc-btn-sm" type="button" onClick={show}>查看</button>}>
