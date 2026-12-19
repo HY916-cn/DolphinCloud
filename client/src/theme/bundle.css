@@ -74,6 +74,8 @@ body { margin: 0; font-family: var(--font-sans); font-size: 16px; line-height: 2
 .dc-txn-main { flex: 1; min-width: 0; }
 .dc-txn-title { font: 600 16px/26px var(--font-sans); }
 .dc-txn-time { font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
+/* A row's own control under its time (旧台账明细 under 期初余额): its words line up with the title. */
+.dc-txn-main > .dc-btn { margin-left: calc(-1 * var(--space-2) - 3px); padding: 0 var(--space-2); } /* 3px: the border */
 .dc-txn-amount { font: 800 20px/28px var(--font-sans); text-align: right; font-variant-numeric: tabular-nums; }
 .dc-txn-amount small { display: block; font: 500 14px/20px var(--font-sans); color: var(--ink-muted); }
 
@@ -864,7 +866,10 @@ a.dc-qty-name::after { content: ""; position: absolute; inset: -9px 0; }
 .dc-pb-page + .dc-pb-page::before { content: ""; position: absolute; top: -1px; left: 24px; right: 24px; height: 2px; background: repeating-linear-gradient(90deg, rgba(13, 30, 80, .45) 0 6px, transparent 6px 22px); }
 .dc-pb-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0 0 var(--space-3); padding-bottom: var(--space-2); border-bottom: 3px double var(--pb-rule-strong); font: 800 16px/22px var(--font-sans); letter-spacing: .3em; color: var(--dolphin-deep); }
 .dc-pb-head small { font: 600 12px/16px var(--font-sans); letter-spacing: .1em; color: var(--dolphin-deep); opacity: .75; }
-.dc-pb-head a { font: 700 14px/20px var(--font-sans); letter-spacing: .04em; color: var(--dolphin-deep); }
+.dc-pb-head :is(a, button) { position: relative; font: 700 14px/20px var(--font-sans); letter-spacing: .04em; color: var(--dolphin-deep); }
+.dc-pb-head button { padding: 0; border: 0; background: none; text-decoration: underline; cursor: pointer; }
+.dc-pb-head :is(a, button)::after { content: ""; position: absolute; inset: -12px -8px; }
+.dc-pb-head :is(a, button):focus-visible { outline: none; border-radius: var(--radius-xs); box-shadow: var(--focus-ring); }
 .dc-pb-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 0; border: 1px solid var(--pb-rule-strong); }
 .dc-pb-fields dt, .dc-pb-fields dd { padding: 6px 10px; border-bottom: 1px solid var(--pb-rule); }
 .dc-pb-fields dt { border-right: 1px solid var(--pb-rule); font: 700 13px/20px var(--font-sans); letter-spacing: .2em; color: var(--dolphin-deep); }
