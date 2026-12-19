@@ -2,6 +2,13 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-19 · 正式服务器升级到 2ad11bd（旧台账明细界面）
+
+- **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，镜像 ID `sha256:15dc5f8e47b322b41cbd701dac730c4c761c02938f9ca9558002f1f00dcdd7a4`（amd64），版本 `2ad11bdd828008951f382665e8567d07ec5bbc43`。相对 31a0bd8 只改前端与设计系统，没有迁移：学生端与存折版的流水在期初旁显示“旧台账明细 N 笔”，后台学生详情仅银行管理员和行长可见。镜像经本机传到服务器；第一次传输被连接断开，重试后约 3 分钟完成。
+- **升级**：替换前手动备份 `dolphin-20261219-174724.tar.gz.age`（先前另有 `dolphin-20261219-174352.tar.gz.age`），`dolphin check` 通过；沿用全部参数（含 `DOLPHIN_PROXY_PROTOCOL`）；约 15 秒变为 healthy。回滚标签 `dolphin-cloud:prev-31a0bd8`，旧容器 `dolphin-cloud-old`（已停止）。
+- **核对**：`dolphin health`、`dolphin check` 通过；账户 3296、余额合计 73748、流水 1115 笔、`legacy_entries` 5448 行，与升级前相同；`proxy.caddy` 含 `allow 10.87.11.68/32`；`dc`、`dcl` 在 443 与 18444 上的 `/config.js` 与登录页均 200，公网 `https://dc.90016.top/` 返回 200；线上前端包含 `legacy_entries_of` 调用与“旧台账明细”文案；升级后 2 分钟内日志无错误。
+- **待办**：稳定后删除 `dolphin-cloud-old`、镜像 `dolphin-cloud:local-amd64` 以及 `prev-bd5f2d9`、`prev-2069c50`、`prev-5537f75`、`prev-31a0bd8` 等回滚标签；服务器 `/home/mdsy` 下的台账、名单原始文件在用户确认后删除。
+
 ## 2026-12-18 · 正式服务器升级到 31a0bd8 并迁入旧台账明细
 
 - **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，镜像 ID `sha256:f44834934ffe11a55da0bd010e2f60e7652a382f7c3d8f14c55a3f6357b39ee8`（amd64），版本 `31a0bd82071532114f9a57da3cb7a9c952d3c51f`。本次带上迁移 `20261231000000_legacy_entries`（只读表 `legacy_entries`）与 `dolphin import-history [--check]`。镜像在本机拉取后 `docker save | gzip | ssh docker load` 传到服务器；这次链路只有约 160～220 KB/s，传输约 25 分钟（上一次约 3.5 分钟）。
