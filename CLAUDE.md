@@ -100,10 +100,11 @@
 - Docker：`mdsy` 已在 `docker` 组，可直接用 `docker`；`sudo` 要密码，会话里不用。改 `/etc/docker/` 等需要 root 的操作，由用户执行，给出完整命令。Docker Hub 直连不通，靠 `/etc/docker/daemon.json` 的 `registry-mirrors`（4 个，最前面是 `1ms.run` 专属地址，拉 nginx 约 10 秒）；改镜像源用 `sudo systemctl reload docker`，不要 `restart`（未开 `live-restore`，会停掉生产容器）。`ghcr.io` 直连可用。
 - 现状：容器 `dolphin-cloud`，镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`（包已公开，服务器无需登录），挂载 `dolphin-data:/data`、PostgreSQL 匿名数据卷 `09ec5f50…`、`/etc/dolphin-cloud/Caddyfile`（比镜像自带的多一行 `dcl.90016.top`，镜像的 Caddyfile 变了要重新对比）、证书目录（只读）；端口 `127.0.0.1:18444`、`10.87.11.150:18444`、`10.87.11.150:443`；每天 02:00 自动备份到 `/data/backups`（age 加密）；证书到期 2027-01-26。
 - 访客真实 IP：公网用户经宿主机上的 Sakura FRP HTTPS 隧道 `dolphincloud`（#29684420，指向 `10.87.11.150:18444`）进入虚拟机，宿主机在虚拟机网络上的地址是 `10.87.11.68`。隧道在启动器的「专业用户模式」下加了自定义设置 `proxy_protocol_version = v2`，容器带 `DOLPHIN_PROXY_PROTOCOL=10.87.11.68/32`，重建容器时必须保留这个环境变量。核对方法：登录一次，`docker logs dolphin-cloud` 里 Auth 的 `remote_addr` 是访客公网 IP；业务日志 `audit_log.ip` 为 `10.87.11.68` 说明 PROXY 头没生效。
-- 拉镜像：服务器直连 ghcr 只有约 15～100 KB/s，不要在服务器上 `docker pull`。在本机 `docker pull --platform linux/amd64 ghcr.io/hy916-cn/dolphin-cloud:main`，再 `docker save <镜像> | gzip -1 | ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server mdsy@frp-lab.com 'gunzip | docker load'`（约 5 分钟）。拉取前先测速，慢就换路径，不要干等。
+- 拉镜像：服务器直连 ghcr 只有约 15～100 KB/s，不要在服务器上 `docker pull`。在本机 `docker pull --platform linux/amd64 ghcr.io/hy916-cn/dolphin-cloud:main`，再 `docker save <镜像> | gzip -1 | ssh -p 44349 -i ~/.ssh/id_ed25519_frp_server mdsy@frp-lab.com 'gunzip | docker load'`（约 5 分钟）。拉取前先测速，慢就换路径，不要干等。串流速度会波动（同一镜像 3 分钟到 25 分钟都出现过），中途断开就重试；每次传输前后核对服务器上的镜像 ID 与本机一致。
 - 部署流程：
   1. 确认 `main` 的 CI 全部通过、`ghcr.io/hy916-cn/dolphin-cloud:main` 已发布。
   2. 替换容器前检查：当前镜像与摘要、环境变量、端口、挂载（`dolphin-data:/data`、证书只读）、健康状态，并先触发备份、确认备份文件存在。
+     载入新镜像会把 `main` 标签移到新镜像上，替换前先给当前运行的镜像打回滚标签：`docker tag $(docker inspect dolphin-cloud --format '{{.Image}}') dolphin-cloud:prev-<旧版本>`；稳定后连同旧容器 `dolphin-cloud-old` 一起删除。
   3. 新容器保持原有配置：`DOLPHIN_DOMAIN`、`BACKUP_RECIPIENT`（age 公钥，缺它会产生未加密备份）、`--restart unless-stopped`、停止超时 120 秒。
   4. 启动后核对健康状态、`/config.js` 和登录页，以及公网与内网两个域名；失败按 PHASE-1.md §9.5 回滚到上一镜像。
 - 巡检：磁盘余量（20 GiB 以下要处理）、容器健康、证书到期日、最近一次备份时间。
