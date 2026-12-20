@@ -2,6 +2,12 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-20 · 正式服务器清理
+
+- **已删除**：旧容器 `dolphin-cloud-old`；镜像 `dolphin-cloud:local-amd64` 与回滚标签 `prev-bd5f2d9`、`prev-2069c50`、`prev-5537f75`、`prev-31a0bd8`；`/home/mdsy` 下的 `台账.xlsx`、`名单.xls` 与 `dolphincloud-temp/` 中的两份名册（含真实姓名）。
+- **现状**：服务器上只有运行中的 `dolphin-cloud`（镜像 `main`，版本 `2ad11bd`）；磁盘已用 5.0G / 38G；容器保持 healthy。之后升级前先在服务器上给当前镜像打回滚标签。
+- **保留**：升级前备份 `~/backup-pre-upgrade/dolphin-20261217-212245.tar.gz.age` 与容器内 `/data/backups` 的每日备份。
+
 ## 2026-12-19 · 正式服务器升级到 2ad11bd（旧台账明细界面）
 
 - **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，镜像 ID `sha256:15dc5f8e47b322b41cbd701dac730c4c761c02938f9ca9558002f1f00dcdd7a4`（amd64），版本 `2ad11bdd828008951f382665e8567d07ec5bbc43`。相对 31a0bd8 只改前端与设计系统，没有迁移：学生端与存折版的流水在期初旁显示“旧台账明细 N 笔”，后台学生详情仅银行管理员和行长可见。镜像经本机传到服务器；第一次传输被连接断开，重试后约 3 分钟完成。
