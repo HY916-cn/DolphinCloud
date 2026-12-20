@@ -10,6 +10,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Docker](https://img.shields.io/badge/Docker-one--image-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
 
+[![License](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/HY916-cn/DolphinCloud?logo=github&label=Stars)](https://github.com/HY916-cn/DolphinCloud/stargazers)
 [![Forks](https://img.shields.io/github/forks/HY916-cn/DolphinCloud?logo=github&label=Forks)](https://github.com/HY916-cn/DolphinCloud/network/members)
 [![Last Commit](https://img.shields.io/github/last-commit/HY916-cn/DolphinCloud?logo=git&logoColor=white)](https://github.com/HY916-cn/DolphinCloud/commits/main)
@@ -170,6 +171,10 @@ docker exec -i dolphin-cloud dolphin restore <文件名> < backup-key.txt
 
 备份、升级与安全细节见 [PHASE-1.md 第 9 节](docs/development/PHASE-1.md#9-部署与运维)。
 
+---
+
 ## License
 
-本项目基于 [MIT License](LICENSE) 开源。
+本项目采用 [MITNC-1.0](LICENSE) 协议授权。
+
+2026 ©DolphinCloud Contributors All rights reserved.
