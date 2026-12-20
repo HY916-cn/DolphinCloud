@@ -169,3 +169,7 @@ docker exec -i dolphin-cloud dolphin restore <文件名> < backup-key.txt
 ```
 
 备份、升级与安全细节见 [PHASE-1.md 第 9 节](docs/development/PHASE-1.md#9-部署与运维)。
+
+## License
+
+本项目基于 [MIT License](LICENSE) 开源。
