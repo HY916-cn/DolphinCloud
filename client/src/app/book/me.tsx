@@ -31,7 +31,7 @@ export default function BookMe() {
           <dt>本学期存入</dt><dd>{term ? signed(term.saved) : '…'}</dd>
           <dt>本学期支出</dt><dd>{term ? signed(term.spent) : '…'}</dd>
         </dl>
-        <div className="dc-pb-chop-box"><span>预留印鉴</span><b className={`dc-pb-chop ${seal.size}`} aria-hidden="true">{seal.text}</b></div>
+        <div className="dc-pb-chop-box"><span>预留印鉴</span><b className={`dc-pb-chop ${seal.size}`} aria-hidden="true">{Array.from(seal.text, (c, i) => <span key={i}>{c}</span>)}</b></div>
       </PassbookPage>,
       <PassbookPage key="settings" title="存折设置">
         <ViewSwitch current="book" />
