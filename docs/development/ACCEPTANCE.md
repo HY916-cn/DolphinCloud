@@ -2,6 +2,13 @@
 
 对照 [PHASE-1.md](PHASE-1.md) §12.2 的验收标准，逐条写明证据。PHASE-1.md 里只勾选完全验证过的条目。
 
+## 2026-12-21 · 正式服务器升级到 81178b7（存折版印章排版）
+
+- **本次运行**：镜像 `ghcr.io/hy916-cn/dolphin-cloud:main`，镜像 ID `sha256:89c22fc3152937000a03270faf491c3abe7b51b9c94374276813a4c222049db7`（amd64），版本 `81178b7632276961685412f0cf58e4d909d9e328`，该提交的 CI 全部通过后发布。相对 2ad11bd 只改前端与许可证、README 文档，没有迁移：存折版“我的”页的预留印鉴改为每个字一个元素、网格排列，修复 Windows Chrome 上印章文字排成一行。镜像经本机传到服务器，一次成功。
+- **升级**：替换前手动备份 `dolphin-20261221-131911.tar.gz.age`，`dolphin check` 通过；沿用全部参数（含 `DOLPHIN_PROXY_PROTOCOL`）；约 15 秒变为 healthy。回滚标签 `dolphin-cloud:prev-2ad11bd`，旧容器 `dolphin-cloud-old`（已停止）。
+- **核对**：`dolphin health`、`dolphin check` 通过；账户 3296、`legacy_entries` 5448 行；余额合计 73980、流水 1207 笔（比 12 月 19 日的 73748、1115 笔多出的是之后正常业务产生的流水，对账通过）；`proxy.caddy` 含 `allow 10.87.11.68/32`；`dc`、`dcl` 在 443 与 18444 上均 200，公网 `https://dc.90016.top/` 返回 200；升级后 2 分钟内日志无错误。
+- **待办**：Windows Chrome 或 Edge 上的印章显示由前端设计会话或用户核对；稳定后删除 `dolphin-cloud-old` 与 `prev-2ad11bd`。
+
 ## 2026-12-20 · 正式服务器清理
 
 - **已删除**：旧容器 `dolphin-cloud-old`；镜像 `dolphin-cloud:local-amd64` 与回滚标签 `prev-bd5f2d9`、`prev-2069c50`、`prev-5537f75`、`prev-31a0bd8`；`/home/mdsy` 下的 `台账.xlsx`、`名单.xls` 与 `dolphincloud-temp/` 中的两份名册（含真实姓名）。
